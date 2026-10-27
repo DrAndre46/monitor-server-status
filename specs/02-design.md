@@ -456,11 +456,11 @@ Senza storage condiviso [D-08] un contatore lato server non è affidabile. Per q
 
 - `StatusStore` è un servizio con signals: `status`, `lastError`, `isStale`. Fa polling ogni 60 s (120 s negli stati FERMA e IN_AVVIO) solo con `document.visibilityState === 'visible'`, e richiama subito l'API quando la scheda torna visibile [R-04].
 - `AnalysisStore` gestisce `analysis`, `cooldownUntil` e `loading`, e salva l'analisi in `sessionStorage` [R-14, R-40].
-- Non serve una libreria di stato: signals e servizi bastano per 5 pagine. Il concetto è vicino a un service con `$scope` condiviso in AngularJS, ma reattivo [D-04].
+- Non serve una libreria di stato: signals e servizi bastano per 5 pagine. Il concetto è vicino a un service con `$scope` condiviso in AngularJS, ma reattivo [D-22].
 
 ### 9.4 Varianti visive per lo stato del server (da scegliere)
 
-I mockup interattivi sono nell'artifact collegato al messaggio della Fase 4. In sintesi:
+I mockup in Material Design 3 sono nell'artifact collegato al messaggio della Fase 4 (pagine complete della web app; stato e tema si cambiano dai Tweaks). I disegni ASCII qui sotto sono solo un promemoria della struttura:
 
 **A · Semaforo**
 ```
@@ -495,11 +495,13 @@ Mostra dove si trova il server nel suo percorso ed è ideale per l'avvio, ma occ
 
 Il colore non è mai l'unico indicatore: ogni stato ha anche icona ed etichetta, per l'accessibilità [P-08].
 
-### 9.5 Stile [D-04, D-11]
+### 9.5 Stile [D-22, D-11]
 
-- CSS scritto a mano con variabili su `:root` e `@media (prefers-color-scheme: dark)`.
-- Layout mobile-first, con un solo breakpoint a 768 px.
-- Font di sistema, quindi nessun download di font.
+- **Angular Material con tema Material Design 3** [D-22]: palette generata da un colore di base verde (campagna), con tema chiaro e scuro scelto da `prefers-color-scheme` (`color-scheme: light dark` nel tema M3).
+- Componenti usati: `mat-sidenav`/navigation rail su desktop e barra di navigazione in basso su telefono, `mat-toolbar`, `mat-card`, `mat-chip`, `mat-list`, `mat-progress-bar`, `mat-button` (filled tonal), `mat-form-field` (login, ricerca), `mat-table` (mod), `mat-expansion-panel` (gruppi del log), `mat-snack-bar` (errori).
+- CSS scritto a mano solo per layout e per i colori degli stati, usando i token di sistema M3 (`--mat-sys-*`).
+- Layout mobile-first con i breakpoint del CDK (`BreakpointObserver`).
+- Font Roboto e icone Material Symbols, serviti in locale con il build (nessun CDN esterno, per la CSP).
 
 ---
 
@@ -549,3 +551,5 @@ Comandi: `npm run typecheck` (`tsc --noEmit` su tutti i tsconfig) e `npm test` (
 | D-19 | Hash della password con `scrypt` di `node:crypto` | bcrypt, argon2 | Nessuna dipendenza nativa da compilare su Vercel |
 | D-20 | Un solo `package.json`, con `core/` puro separato da `server/` e `api/` | monorepo con workspace | Più semplice da gestire per un progetto piccolo |
 | D-21 | Il rumore ripetitivo del log viene escluso dai conteggi | conteggio grezzo | Il 95% delle righe è rumore e falserebbe i totali |
+
+D-22 (Angular Material, M3) è già registrata in `decisioni.md`, perché scelta da Andrea.
