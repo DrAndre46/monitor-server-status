@@ -458,7 +458,11 @@ Senza storage condiviso [D-08] un contatore lato server non è affidabile. Per q
 - `AnalysisStore` gestisce `analysis`, `cooldownUntil` e `loading`, e salva l'analisi in `sessionStorage` [R-14, R-40].
 - Non serve una libreria di stato: signals e servizi bastano per 5 pagine. Il concetto è vicino a un service con `$scope` condiviso in AngularJS, ma reattivo [D-22].
 
-### 9.4 Varianti visive per lo stato del server (da scegliere)
+### 9.4 Stato del server: scelta la variante A [D-23]
+
+`ServerStatusCard` = card tonale M3 a tutta larghezza in cima alla Home: colore del contenitore per stato (verde, blu, ambra, grigio, rosso dei token M3), icona, etichetta grande, riga di supporto, chip informativi (acceso da, salvataggio, ping) e `mat-progress-bar` determinata durante l'avvio. Le altre varianti restano qui sotto come riferimento.
+
+#### Varianti valutate
 
 I mockup in Material Design 3 sono nell'artifact collegato al messaggio della Fase 4 (pagine complete della web app; stato e tema si cambiano dai Tweaks). I disegni ASCII qui sotto sono solo un promemoria della struttura:
 
