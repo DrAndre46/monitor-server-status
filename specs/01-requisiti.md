@@ -16,8 +16,8 @@ Ogni requisito indica la **fonte** del dato e cosa resta **DA VERIFICARE**. I pr
 | F-FEED | XML `dedicated-server-stats.xml` | HTTP, token | `samples/feed-acceso.xml` |
 | F-MAP | JPG `dedicated-server-stats-map.jpg` | HTTP, token | — |
 | F-SAVE | `careerSavegame` | HTTP (feed) oppure FTPS `savegame2/careerSavegame.xml` | `samples/careerSavegame.xml` |
-| F-LOGDIR | elenco di `logs/` | FTPS | — |
-| F-LOG | `logs/log_AAAA-MM-GG_HH-mm-ss.txt` | FTPS | `samples/log_2026-10-27_16-08-30.txt` |
+| F-LOGDIR | elenco dei `log_*.txt` nella radice (e in `logs/`) | FTPS | screenshot |
+| F-LOG | `/log_AAAA-MM-GG_HH-mm-ss.txt` nella **radice**: log della sessione in corso | FTPS | `samples/log_2026-10-27_16-15-33.txt` |
 | F-CONSOLE | `instance_logs/console.log` | FTPS | `samples/console.log` |
 | F-PING | connessione TCP a host e porta di gioco | TCP | — |
 
@@ -51,7 +51,8 @@ Ogni requisito indica la **fonte** del dato e cosa resta **DA VERIFICARE**. I pr
 - 540 `Error:`, 9 `Error (percorso)`, 354 `Warning (percorso)`, 105 `Warning:`, 42 `Warning (performance):`, 53 `LUA call stack`.
 - Il 95% delle righe è "rumore": 116.109 coppie `Current located pallets` + un numero, ogni 50 ms circa, senza nessuna mod citata. È questo rumore a portare il file a 10 MB.
 - Ci sono anche righe `Console command: …` e messaggi di mod senza livello, per esempio `FSN_UnloadBalesEarly: …` e `Real Dirt Color successfully applied to …`.
-- DA VERIFICARE: in quale cartella si trova questo file (`logs/` o la radice) e se nella radice c'è sempre e solo il log della sessione in corso.
+- Verificato: questo file si trova nella **radice** dell'FTP. `logs/` contiene invece 5 file del 27/10, tutti tra 560 e 685 KB (ipotesi: copie troncate o sessioni precedenti).
+- DA VERIFICARE: se nella radice c'è sempre e solo il log della sessione in corso, e cosa succede al riavvio (il file passa in `logs/`?).
 
 **F-CONSOLE**
 - Contiene una riga `<data> - Server is starting now!` con l'ora locale CET, e l'errore innocuo `XDG_RUNTIME_DIR`.
@@ -251,7 +252,7 @@ Non vanno proposti né implementati:
 | # | Cosa | Come | Requisiti |
 |---|---|---|---|
 | V-1 | Risposta del feed a partita ferma e durante l'avvio | campione `feed-fermo.xml` | R-10 |
-| V-2 | Cartella del log in corso (`logs/` o radice) | elenco dei file in `logs/` | R-10, R-11, R-40 |
+| V-2 | Il log in corso è nella radice (**verificato**). Resta da capire il ciclo di vita al riavvio e il ruolo di `logs/` | osservare la radice e `logs/` dopo un riavvio | R-10, R-11, R-40 |
 | ~~V-3~~ | Unità di `uptime` | **risolto**: minuti | R-20 |
 | ~~V-4~~ | Differenza tra mod attive e presenti | **risolto**: 1000 + 9 DLC − 2 scartate | R-30 |
 | V-5 | Altri messaggi di scarto oltre a `Missing title` | altri log | R-32 |
