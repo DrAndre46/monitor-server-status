@@ -22,3 +22,8 @@ Formato: ID · data · decisione · alternative scartate · motivo.
 | D-16 | 2026-10-27 | I campioni li scarica Andrea e li carica nel progetto | Download fatto da Claude | Rispetta la regola 8; i segreti non escono dalle env di Andrea |
 | D-22 | 2026-10-27 | Frontend in Angular moderno con **Angular Material (Material Design 3)**, tema chiaro e scuro automatico | CSS a mano in stile M3; CSS a mano libero (D-04) | Andrea vuole seguire Material Design; la libreria ufficiale offre componenti accessibili e meno codice da mantenere |
 | D-23 | 2026-10-27 | Stato del server nella Home: **variante A**, card di stato tonale M3 con icona, etichetta, chip informativi e barra di avanzamento durante l'avvio | B (ciclo di vita), C (card con mappa) | Scelta di Andrea sui mockup M3 |
+| D-17 | 2026-10-27 | Il log analizzato è il `log_*.txt` più recente nella **radice** dell'FTP | File in `logs/` | Verificato: la radice contiene la sessione completa, `logs/` file troncati |
+| D-18 | 2026-10-27 | Cooldown dell'analisi del log tramite cookie firmato, per browser | Contatore lato server | Senza storage è l'unico limite affidabile; per un sito tra amici basta |
+| D-19 | 2026-10-27 | Hash della password con `scrypt` di `node:crypto` | bcrypt, argon2 | Nessuna dipendenza nativa da compilare su Vercel |
+| D-20 | 2026-10-27 | Un solo `package.json`, con `core/` puro separato da `server/` e `api/` | Monorepo con workspace | Più semplice da gestire per un progetto piccolo |
+| D-21 | 2026-10-27 | Il rumore ripetitivo del log è escluso dai conteggi | Conteggio grezzo | Il 95% delle righe è rumore e falserebbe i totali |

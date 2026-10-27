@@ -546,7 +546,7 @@ Comandi: `npm run typecheck` (`tsc --noEmit` su tutti i tsconfig) e `npm test` (
 
 ---
 
-## 12. Nuove decisioni proposte (da registrare in `decisioni.md` all'approvazione)
+## 12. Decisioni nate dal design (approvate il 2026-10-27, registrate in `decisioni.md`)
 
 | ID | Decisione | Alternative | Motivo |
 |---|---|---|---|
