@@ -41,8 +41,17 @@ Ogni requisito indica la **fonte** del dato e cosa resta **DA VERIFICARE**. I pr
 - Ci sono righe di errore senza timestamp nell'intestazione, per esempio `Error: Missing title in mod NOME`.
 - I percorsi delle mod hanno la forma `Z:/data/mods/NOME/…`, non `/mods/NOME/`.
 - Ci sono riferimenti alla mod nella forma `'NOME.tipo'`, per esempio `vehicle type 'FS25_Crai2.Crai1000'`.
-- Il campione si ferma alle 16:11:46, durante il caricamento della mappa: mancano `Entered Gameplay` e i salvataggi. Ci sono 513 `Error:`, 283 `Warning (percorso)`, 61 `Warning:`, 41 `LUA call stack`.
-- Nella radice dell'FTP c'è un file `log_2026-10-27_1….txt` di 10,7 MB, aggiornato in serata. DA VERIFICARE se il log completo della sessione è quello e non il file in `logs/`.
+- Il campione `log_2026-10-27_16-08-30.txt` si ferma alle 16:11:46, durante il caricamento della mappa: è un avvio interrotto, seguito da un riavvio alle 16:15.
+
+**F-LOG, sessione completa** (`log_2026-10-27_16-15-33.txt`, 10,5 MB, 245.717 righe)
+- I timestamp sono in ora locale del server (CET, UTC+1), senza fuso orario.
+- Marcatori dell'avvio: `Starting multiplayer server game (Dedicated Server)` (+1:34 dal nome del file), `Started network game (10000)`, `Loading map` (+2:03), `Entered Gameplay` (+10:51). La mappa da sola impiega circa 9 minuti.
+- `Game saved successfully (savegame2)` ogni 20 minuti, più i salvataggi manuali.
+- **Il log registra ingressi e uscite**: `NOME joined the game` e `NOME left the game`. Questo contraddice il contesto iniziale. Lo storico resta fuori ambito, ma il dato serve come verifica (V-3).
+- 540 `Error:`, 9 `Error (percorso)`, 354 `Warning (percorso)`, 105 `Warning:`, 42 `Warning (performance):`, 53 `LUA call stack`.
+- Il 95% delle righe è "rumore": 116.109 coppie `Current located pallets` + un numero, ogni 50 ms circa, senza nessuna mod citata. È questo rumore a portare il file a 10 MB.
+- Ci sono anche righe `Console command: …` e messaggi di mod senza livello, per esempio `FSN_UnloadBalesEarly: …` e `Real Dirt Color successfully applied to …`.
+- DA VERIFICARE: in quale cartella si trova questo file (`logs/` o la radice) e se nella radice c'è sempre e solo il log della sessione in corso.
 
 **F-CONSOLE**
 - Contiene una riga `<data> - Server is starting now!` con l'ora locale CET, e l'errore innocuo `XDG_RUNTIME_DIR`.
@@ -139,7 +148,7 @@ Come giocatore voglio capire a colpo d'occhio se posso entrare a giocare.
 - Fonte: F-FEED (`Slots/Player`).
 - SE non c'è nessun giocatore, ALLORA il sistema DEVE mostrare "Nessun giocatore connesso".
 - Il sistema NON DEVE mostrare le coordinate `x/y/z`.
-- DA VERIFICARE: l'unità di `uptime`. Nel campione i valori vanno da 0 a 59, quindi è probabile che siano minuti.
+- Verificato: `uptime` è in **minuti** dall'ultimo ingresso. Confrontando le righe `joined the game` del log con il feed, i 5 valori coincidono.
 
 ---
 
@@ -194,13 +203,15 @@ Come giocatore voglio capire a colpo d'occhio se posso entrare a giocare.
 - DA VERIFICARE:
   - se l'FTPS di VeryGames accetta connessioni da Vercel (P-11);
   - quale file contiene il log completo;
-  - quanto dura il download di un file da 10,7 MB.
+  - quanto dura il download di un file da oltre 10 MB, che cresce di circa 2 MB l'ora a causa del rumore.
 
 ### R-41 · Messaggi spiegati in italiano
 - Il sistema DEVE riconoscere i livelli `Error`, `Warning`, `Warning (percorso)`, `Warning (performance)`, `Info`, le forme `file.lua:N: Warning:` e i tag delle mod come `[NOME_MOD]`.
 - Il sistema DEVE associare ogni messaggio a una regola (titolo, spiegazione, cosa fare, impatto) e raggruppare i messaggi uguali con un conteggio.
 - SE un messaggio non corrisponde a nessuna regola, ALLORA il sistema DEVE metterlo nel gruppo "Non classificati", così si vede quali regole aggiungere.
 - Il sistema DEVE unire al messaggio le righe `LUA call stack` che lo seguono e le righe senza timestamp che lo continuano.
+- Il sistema DEVE riconoscere le righe di rumore ripetitivo (es. `Current located pallets`), escluderle dai conteggi e mostrarne solo il totale con la probabile origine.
+- Il sistema DEVE mostrare gli orari del log come ora locale del server (CET/CEST).
 
 ### R-42 · Attribuzione alla mod
 - Il sistema DEVE attribuire ogni messaggio a una mod, seguendo quest'ordine di affidabilità:
@@ -240,8 +251,8 @@ Non vanno proposti né implementati:
 | # | Cosa | Come | Requisiti |
 |---|---|---|---|
 | V-1 | Risposta del feed a partita ferma e durante l'avvio | campione `feed-fermo.xml` | R-10 |
-| V-2 | Quale file contiene il log completo (`logs/` o il file da 10,7 MB nella radice) | nome completo e contenuto del file nella radice | R-10, R-11, R-40 |
-| V-3 | Unità di `uptime` | confronto con l'ora di ingresso di un giocatore | R-20 |
+| V-2 | Cartella del log in corso (`logs/` o radice) | elenco dei file in `logs/` | R-10, R-11, R-40 |
+| ~~V-3~~ | Unità di `uptime` | **risolto**: minuti | R-20 |
 | ~~V-4~~ | Differenza tra mod attive e presenti | **risolto**: 1000 + 9 DLC − 2 scartate | R-30 |
 | V-5 | Altri messaggi di scarto oltre a `Missing title` | altri log | R-32 |
 | V-6 | FTPS da Vercel `fra1` | primo deploy | R-40 |
