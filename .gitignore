@@ -1,0 +1,14 @@
+# Segreti
+.env
+.env.*
+!.env.example
+
+# Campioni reali (possono contenere nomi di giocatori)
+samples/
+
+# Dipendenze e build
+node_modules/
+dist/
+.angular/
+.vercel/
+coverage/

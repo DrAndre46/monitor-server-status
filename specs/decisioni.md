@@ -1,0 +1,22 @@
+# Registro delle decisioni — FS25 Monitor
+
+Formato: ID · data · decisione · alternative scartate · motivo.
+
+| ID | Data | Decisione | Alternative scartate | Motivo |
+|---|---|---|---|---|
+| D-01 | 2026-10-27 | Hosting su Vercel Hobby, regione `fra1`, frontend statico + funzioni serverless Node in `/api` | Render free, Firebase, Supabase Edge Functions | Gratuito; Render si spegne dopo 15 min; Firebase richiede il piano Blaze; FTP non verificato su Deno |
+| D-02 | 2026-10-27 | Tutto il sito è protetto da login | Home e Mod pubbliche; solo Log riservati | Un solo controllo; nessun dato dei giocatori esposto |
+| D-03 | 2026-10-27 | Login classico con un solo utente; credenziali in `AUTH_USER` e `AUTH_PASSWORD_HASH` (hash), sessione con cookie HttpOnly firmato | Credenziali scritte nel codice; più utenti; login Discord; password protection di Vercel Pro | Nessun segreto in git (regola 7); niente database; gratis; Vercel Pro costa 20 $/mese |
+| D-04 | 2026-10-27 | Frontend in Angular moderno (standalone, signals) con CSS scritto a mano | Angular + Angular Material; AngularJS | Concetti vicini ad AngularJS, TypeScript strict nativo; Material appesantisce il bundle; AngularJS non è più supportato |
+| D-05 | 2026-10-27 | Repository `DrAndre46/monitor-server-status`, privato, npm | Repository pubblico; pnpm | Contiene host e struttura del server; npm evita strumenti in più |
+| D-06 | 2026-10-27 | Deploy: `main` = produzione, `dev` e branch dei task = Preview; si rilascia con una PR su `main` | Deploy manuale con `vercel --prod` | Nessun rilascio a ogni push, senza strumenti aggiuntivi |
+| D-07 | 2026-10-27 | Dati leggeri aggiornati ogni 60 s; attesa minima di 60 s tra due clic su "Aggiorna log" | 30 s / 120 s | Non ha senso aggiornare più spesso del Web API Interval (da portare a 60 s) |
+| D-08 | 2026-10-27 | Nessuna cache condivisa nella v1 | Storage gratuito (es. Upstash Redis) | Pochi utenti; si evita una dipendenza esterna. Da rivalutare nella v2 |
+| D-09 | 2026-10-27 | Conflitti: tutti e 4 gli indizi (duplicati, prefisso `FS22_`, errore nel codice di un'altra mod, mod richieste ma assenti), ognuno con un grado di affidabilità | Solo indizi forti | Visione completa, distinguendo gli indizi forti da quelli deboli |
+| D-10 | 2026-10-27 | Le mod con soli avvisi a basso impatto sono sempre visibili | Nascoste dietro un filtro; escluse | Preferenza di Andrea |
+| D-11 | 2026-10-27 | Tema chiaro e scuro, scelto in automatico dal sistema (`prefers-color-scheme`) | Solo scuro; solo chiaro | Costo basso con variabili CSS; si adatta al telefono |
+| D-12 | 2026-10-27 | Un solo server; host, porte e salvataggio nelle variabili d'ambiente | Multi-server con selettore | Nessun valore scritto nel codice; il multi-server oggi non serve |
+| D-13 | 2026-10-27 | Dominio `*.vercel.app` | Dominio personale | Gratis, HTTPS incluso; un dominio si può aggiungere dopo |
+| D-14 | 2026-10-27 | Vitest per backend e frontend (supporto Angular DA VERIFICARE all'inizializzazione) | Vitest + runner predefinito di Angular | Un solo strumento, nativo per TypeScript |
+| D-15 | 2026-10-27 | Test con campioni reali anonimizzati in `tests/fixtures/` (in git); originali in `samples/` (fuori da git) | Solo dati scritti a mano | Test su dati veri senza esporre i nomi dei giocatori |
+| D-16 | 2026-10-27 | I campioni li scarica Andrea e li carica nel progetto | Download fatto da Claude | Rispetta la regola 8; i segreti non escono dalle env di Andrea |
