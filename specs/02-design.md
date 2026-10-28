@@ -557,3 +557,48 @@ Comandi: `npm run typecheck` (`tsc --noEmit` su tutti i tsconfig) e `npm test` (
 | D-21 | Il rumore ripetitivo del log viene escluso dai conteggi | conteggio grezzo | Il 95% delle righe è rumore e falserebbe i totali |
 
 D-22 (Angular Material, M3) è già registrata in `decisioni.md`, perché scelta da Andrea.
+
+---
+
+## 13. Convenzioni di codice [D-24…D-28, P-07]
+
+### 13.1 Strumenti
+| Cosa | Strumento | Comando |
+|---|---|---|
+| Typecheck | `tsc --noEmit` su tutti i `tsconfig` | `npm run typecheck` |
+| Lint | ESLint con `angular-eslint` e `typescript-eslint` (regole raccomandate `strict`) | `npm run lint` |
+| Formato | Prettier | `npm run format` (scrive), `npm run format:check` (controlla) |
+| Test | Vitest | `npm test` |
+| Tutto insieme | typecheck + lint + format:check + test | `npm run check` |
+
+- Nessun hook locale (husky): i controlli girano a mano con `npm run check` e in CI.
+- Prettier decide l'aspetto del codice (virgolette, spazi, a capo): non si discute a mano.
+
+### 13.2 Lingua
+- In inglese: nomi di variabili, funzioni, classi, tipi, file e cartelle.
+- In italiano: commenti, messaggi di commit, testi dell'interfaccia e messaggi d'errore mostrati all'utente.
+
+### 13.3 Commit e branch
+- Un branch per task: `task/T-xx` (es. `task/T-04`), che si unisce a `dev` con una PR; da `dev` a `main` si rilascia a fine milestone [D-06].
+- Messaggi di commit generici, in italiano, di una riga, che spiegano brevemente il lavoro fatto. Esempi: "Aggiungo il parser del feed", "Correggo il timeout del ping", "Scrivo i test dello stato del server". Niente prefissi tipo `feat:` o `fix:`.
+- Commit piccoli: uno per passo logico del task, non uno solo alla fine.
+
+### 13.4 Stile Angular e TypeScript
+- Guida di stile ufficiale di Angular: nomi dei file `nome.component.ts`, `nome.service.ts`, selettori con prefisso `app-`, una classe per file.
+- Componenti `standalone`; niente `NgModule`.
+- Stato con `signal`, `computed` ed `effect` (§9.3); `ChangeDetectionStrategy.OnPush` su ogni componente.
+- Template con la sintassi `@if`, `@for` e `@switch`, non con `*ngIf` e `*ngFor`.
+- Dipendenze con `inject()`.
+- Niente `any` (nemmeno esplicito): si usa `unknown` più un controllo del tipo; niente `!` (non-null assertion) senza un commento che spieghi perché è sicuro.
+- Tipi condivisi solo da `shared/api-types.ts`; `core/` non importa mai da `server/`, `api/` o `src/`.
+- Funzioni sotto le 40 righe; se crescono, si spezzano.
+- Un commento di una riga, in italiano, sul **perché** di ogni scelta non ovvia (non su cosa fa il codice).
+- Nessun segreto, token o URL del feed nel codice o nei log [P-04].
+
+### 13.5 Integrazione continua (GitHub Actions)
+GitHub Actions è il servizio di GitHub che esegue dei comandi in automatico ogni volta che si apre o si aggiorna una PR. Il file è `.github/workflows/ci.yml`.
+- Si attiva su ogni PR verso `dev` e `main`.
+- Passi: `npm ci`, poi `npm run typecheck`, `npm run lint`, `npm run format:check`, `npm test`.
+- Una PR si unisce solo con la CI verde.
+- Nessun segreto nella CI: i test non usano la rete né variabili d'ambiente reali.
+

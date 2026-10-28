@@ -2,7 +2,8 @@
 
 Regole:
 - Ogni task dura al massimo mezza giornata.
-- Ogni task si chiude solo con `npm run typecheck` e `npm test` verdi [P-07].
+- Ogni task si chiude solo con `npm run typecheck` e `npm test` verdi [P-07]; dopo T-30 con `npm run check` e CI verde.
+- Commit e codice seguono le convenzioni di `02-design.md` §13.
 - Ogni task si sviluppa sul suo branch `task/T-xx` e si unisce a `dev` con una PR; un rilascio su `main` avviene a fine milestone [D-06].
 - Spunta `[x]` quando Andrea conferma il task.
 - 🔒 = il task contatta il server di gioco, il feed o l'FTP: serve il permesso esplicito di Andrea prima di eseguirlo [P-03].
@@ -18,6 +19,14 @@ Regole:
   - Completato quando: `npm run build`, `npm run typecheck` e `npm test` passano; la pagina vuota mostra il tema M3 e segue il tema del sistema.
   - Test: un test di esempio in `core/` e uno di un componente Angular, per provare che Vitest funziona su entrambi (verifica di D-14).
   - Dipende da: —
+
+- [ ] **T-30 · Lint, Prettier e CI**
+  - Requisiti: P-07, D-24, D-26, D-27, D-28
+  - File: `eslint.config.js`, `.prettierrc`, `.prettierignore`, `package.json` (script `lint`, `format`, `format:check`, `check`), `.github/workflows/ci.yml`
+  - Completato quando: `npm run check` passa in locale; la CI parte su una PR di prova verso `dev` e risulta verde; una violazione voluta (es. un `any`) la fa diventare rossa.
+  - Test: nessun test nuovo; la verifica è la PR di prova, poi rimossa.
+  - Dipende da: T-01
+  - Nota: il file in `.github/workflows/` può richiedere un permesso aggiuntivo del token GitHub 👤: se il push viene rifiutato, ci si ferma e si chiede ad Andrea di creare il file.
 
 - [ ] **T-02 · Collegare Vercel** 👤
   - Requisiti: D-01, D-06, D-13, P-04
