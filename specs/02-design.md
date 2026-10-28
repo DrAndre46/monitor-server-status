@@ -69,7 +69,8 @@ monitor-server-status/
 ├─ shared/
 │  └─ api-types.ts           # contratti TypeScript condivisi da api/ e src/
 ├─ src/                      # app Angular
-│  └─ app/ …                 # vedi §9
+│  ├─ app/ …                 # vedi §9
+│  └─ styles/                # tokens.css (variabili) e base.css, vedi §9.5
 ├─ tests/
 │  ├─ fixtures/              # campioni anonimizzati e ridotti (in git)
 │  └─ …                      # test di core/ e server/
@@ -428,7 +429,7 @@ Senza storage condiviso [D-08] un contatore lato server non è affidabile. Per q
 | Rotta | Pagina | Dati |
 |---|---|---|
 | `/login` | Login | `POST /api/login` |
-| `/` | Home | `status`, `map`, analisi in `sessionStorage` |
+| `/` | Home (dashboard, §9.6) | `status`, `map`, analisi in `sessionStorage` |
 | `/utenti` | Utenti online | `status` |
 | `/mod` | Mod | `mods` + analisi |
 | `/log` | Log | analisi (con filtro da query string, es. `/log?mod=FS25_Crai2`) |
@@ -438,74 +439,182 @@ Senza storage condiviso [D-08] un contatore lato server non è affidabile. Per q
 
 ### 9.2 Componenti principali
 
+Tutti i componenti sono `standalone` e scritti in HTML e CSS nostri [D-29, D-28].
+
 | Componente | Responsabilità | Requisiti |
 |---|---|---|
-| `AppShell` | barra di navigazione: in basso su telefono, in alto su desktop | R-06 |
-| `ServerStatusCard` | stato del server (variante scelta in §9.4) | R-10, R-11 |
-| `ServerSummary` | nome, mappa, versione, slot, immagine della mappa | R-12 |
+| `AppShell` | struttura della pagina: sidebar, topbar e area dei contenuti (`<router-outlet>`) [D-30] | R-06 |
+| `Sidebar` | logo, 4 voci con icona, voce attiva evidenziata; sotto i 900 px diventa un `<dialog>` aperto dalla topbar | R-06 |
+| `Topbar` | titolo della pagina, `FreshnessBadge`, pulsante "Aggiorna ora", "Esci", pulsante del menu su telefono | R-03, R-05, R-06 |
+| `KpiCard` | indicatore della riga: etichetta, valore grande, riga di supporto, icona | R-10…R-14 |
+| `StatusKpi` | indicatore dello stato del server: icona, etichetta e colore per stato (§9.4) | R-10, R-11 |
+| `Panel` | contenitore dei pannelli della griglia: titolo, azioni, corpo | — |
+| `StartupPanel` | avanzamento dell'avvio: barra, fase, tempo trascorso; visibile solo in `IN_AVVIO` | R-10 |
+| `ServerSummary` | pannello "Partita": nome, mappa, versione, anello degli slot, immagine della mappa | R-12 |
 | `PingBadge` | ms e metodo | R-13 |
 | `FreshnessBadge` | "aggiornato alle HH:mm" / "non aggiornato" | R-05 |
-| `LogSummaryCard` | totali per impatto, prime 3 mod, pulsante di analisi | R-14 |
+| `ChartCanvas` | disegna un grafico Chart.js a partire da una configurazione (§9.7) | R-14 |
+| `LogSummaryPanel` | totali per impatto (grafico), 3 mod peggiori (grafico), pulsante di analisi | R-14 |
 | `AnalyzeButton` | cooldown, conto alla rovescia, avanzamento | R-40 |
 | `PlayerList` | nome, badge Admin, "connesso da X min" | R-20 |
-| `ModTable` | ricerca, filtri attive / non attive | R-30 |
+| `ModTable` | tabella HTML con ricerca e filtri attive / non attive | R-30 |
 | `ModIssues`, `ModDiscarded`, `ModConflicts` | liste ordinate per impatto o affidabilità | R-31…R-33 |
-| `LogFilters`, `LogGroupList` | filtri, gruppi espandibili con esempi e call stack | R-41…R-43 |
+| `LogFilters`, `LogGroupList` | filtri; gruppi espandibili con `<details>`, esempi e call stack | R-41…R-43 |
+| `Toast` | avvisi temporanei (es. errore di rete), con `role="status"` | R-05 |
+| `Icon` | icona SVG inline scelta per nome | — |
 
 ### 9.3 Stato
 
 - `StatusStore` è un servizio con signals: `status`, `lastError`, `isStale`. Fa polling ogni 60 s (120 s negli stati FERMA e IN_AVVIO) solo con `document.visibilityState === 'visible'`, e richiama subito l'API quando la scheda torna visibile [R-04].
 - `AnalysisStore` gestisce `analysis`, `cooldownUntil` e `loading`, e salva l'analisi in `sessionStorage` [R-14, R-40].
-- Non serve una libreria di stato: signals e servizi bastano per 5 pagine. Il concetto è vicino a un service con `$scope` condiviso in AngularJS, ma reattivo [D-22].
+- Non serve una libreria di stato: signals e servizi bastano per 5 pagine. Il concetto è vicino a un service con `$scope` condiviso in AngularJS, ma reattivo [D-28].
 
-### 9.4 Stato del server: scelta la variante A [D-23]
+### 9.4 Stato del server: primo indicatore della riga [D-31]
 
-`ServerStatusCard` = card tonale M3 a tutta larghezza in cima alla Home: colore del contenitore per stato (verde, blu, ambra, grigio, rosso dei token M3), icona, etichetta grande, riga di supporto, chip informativi (acceso da, salvataggio, ping) e `mat-progress-bar` determinata durante l'avvio. Le altre varianti restano qui sotto come riferimento.
+`StatusKpi` è il primo indicatore della riga della Home (§9.6). Mostra:
+- icona ed etichetta dello stato: "In gioco", "In attesa di giocatori", "In avvio", "Partita ferma", "Irraggiungibile";
+- un punto e un bordo del colore dello stato (`--status-*`, §9.5);
+- una riga di supporto, per esempio "5 giocatori connessi su 10" o "Il server risponde, ma la partita non è avviata";
+- "Acceso da …" e "Salvato alle …" quando il dato è noto [R-11].
 
-#### Varianti valutate
+Durante l'avvio compare sotto la riga lo `StartupPanel`, a tutta larghezza: barra di avanzamento determinata (un `<div role="progressbar">` con `aria-valuenow`), fase, percentuale, tempo trascorso e "avvio tipico 11 min" [R-10]. È l'unico resto del vecchio "ciclo di vita" (variante B).
 
-I mockup in Material Design 3 sono nell'artifact collegato al messaggio della Fase 4 (pagine complete della web app; stato e tema si cambiano dai Tweaks). I disegni ASCII qui sotto sono solo un promemoria della struttura:
+| Stato | Colore | Icona |
+|---|---|---|
+| `IN_GIOCO` | `--status-playing` | play |
+| `IN_ATTESA` | `--status-waiting` | pausa |
+| `IN_AVVIO` | `--status-starting` | sincronizzazione |
+| `FERMA` | `--status-stopped` | stop |
+| `IRRAGGIUNGIBILE` | `--status-unreachable` | antenna barrata |
 
-**A · Semaforo**
+Il colore non è mai l'unico indicatore: ogni stato ha anche icona ed etichetta [P-08].
+
+### 9.5 Stile [D-29, D-32, D-11]
+
+- **CSS puro** [D-29]: un file `*.component.css` per componente (incapsulamento predefinito di Angular), più `src/styles/tokens.css` (variabili) e `src/styles/base.css` (reset, tipografia, classi comuni `.card`, `.badge`, `.btn`). Niente SCSS, niente Tailwind, niente libreria di componenti.
+- **Tema** [D-11, D-32]: i valori scuri sono la base in `:root`; sotto `@media (prefers-color-scheme: light)` si ridefiniscono quelli chiari, con `color-scheme: dark light`. Nessun interruttore manuale. Nei componenti non si scrive mai un colore: solo `var(--…)`.
+- **Aspetto** [D-32]: card con bordo di 1 px e senza ombre pesanti, densità media, accento verde campagna. L'ispirazione sono dashboard come Vercel, Linear e Grafana, senza copiarne il disegno.
+- **Spazi e forme**: scala `--space-1…6` (4, 8, 12, 16, 24, 32 px); `--radius` 10 px per card e pannelli, 6 px per badge e pulsanti.
+- **Tipografia**: font di sistema (`system-ui`), quindi nessun file da scaricare; numeri degli indicatori con `font-variant-numeric: tabular-nums`.
+- **Icone**: una quindicina di SVG inline scritti da noi nel componente `Icon`; niente font di icone né librerie.
+- **Layout**: mobile-first con CSS Grid, media query e container query; il CDK di Angular non serve.
+
+Token di colore. I valori sono indicativi e si rifiniscono in T-31; i contrasti sono già calcolati: ogni colore di testo e di stato ha almeno 4,5:1 su `--bg`, `--surface` e `--surface-raised` in entrambi i temi (P-08), da riverificare in T-29.
+
+| Token | Scuro | Chiaro | Uso |
+|---|---|---|---|
+| `--bg` | `#0d1210` | `#f4f7f5` | sfondo della pagina |
+| `--surface` | `#141b17` | `#ffffff` | card e pannelli |
+| `--surface-raised` | `#1b2520` | `#eef2ef` | hover, intestazioni di tabella |
+| `--border` | `#2a3730` | `#d5ded8` | bordi decorativi di 1 px |
+| `--text` | `#e8efe9` | `#14201a` | testo |
+| `--text-muted` | `#9fb0a5` | `#4f6057` | testo secondario e bordi dei campi di input |
+| `--accent` | `#4ade80` | `#166534` | voce attiva, pulsante principale |
+| `--accent-on` | `#052e16` | `#ffffff` | testo sul colore d'accento |
+| `--status-playing` | `#4ade80` | `#166534` | In gioco |
+| `--status-waiting` | `#60a5fa` | `#1d4ed8` | In attesa |
+| `--status-starting` | `#fbbf24` | `#9a5b00` | In avvio |
+| `--status-stopped` | `#9fb0a5` | `#4f6057` | Partita ferma |
+| `--status-unreachable` | `#f87171` | `#b91c1c` | Irraggiungibile |
+| `--impact-high` | = `--status-unreachable` | = `--status-unreachable` | impatto alto |
+| `--impact-medium` | = `--status-starting` | = `--status-starting` | impatto medio |
+| `--impact-low` | = `--status-waiting` | = `--status-waiting` | impatto basso |
+
+Al posto dei componenti di Material si usa HTML nativo, che è già accessibile:
+
+| Prima (Material) | Ora |
+|---|---|
+| `mat-sidenav`, `mat-toolbar` | `Sidebar` e `Topbar` nostre; su telefono `<dialog>` |
+| `mat-card`, `mat-chip`, `mat-list` | classi `.card`, `.badge` e liste `<ul>` |
+| `mat-table` | `<table>` con CSS; sui telefoni scorre dentro il suo riquadro |
+| `mat-expansion-panel` | `<details>` e `<summary>` |
+| `mat-form-field`, `mat-button` | `<input>` con `<label>` e `<button>` con la classe `.btn` |
+| `mat-progress-bar` | `<div role="progressbar">` |
+| `mat-snack-bar` | `Toast` con `role="status"` |
+
+### 9.6 Layout della dashboard [D-30]
+
+Schermo largo (da 900 px in su):
+
 ```
-┌───────────────────────────────┐
-│ ●  In gioco                   │  colore pieno per stato
-│    5/10 giocatori · 23 ms     │
-│    acceso da 5 h 12 min       │
-│    aggiornato alle 21:22      │
-└───────────────────────────────┘
+┌──────────┬───────────────────────────────────────────────────────────────┐
+│ FS25     │ Home                        ● aggiornato alle 21:22   ⟳  Esci │
+│ Monitor  ├───────────────────────────────────────────────────────────────┤
+│          │ ┌────────┐ ┌────────┐ ┌────────┐ ┌────────┐ ┌────────┐        │
+│ ▌ Home   │ │ Stato  │ │Giocat. │ │ Ping   │ │ Mod    │ │Errori  │  riga  │
+│   Utenti │ │In gioco│ │ 5 / 10 │ │ 23 ms  │ │ 1007   │ │log: 212│  KPI   │
+│   Mod    │ └────────┘ └────────┘ └────────┘ └────────┘ └────────┘        │
+│   Log    │ ┌─ Avvio del server (solo in IN_AVVIO) ───────────────────┐   │
+│          │ │ [▓▓▓▓▓▓▓░░░] Caricamento mappa · 7 min                  │   │
+│          │ └─────────────────────────────────────────────────────────┘   │
+│          │ ┌─ Giocatori online ─┐ ┌─ Partita ──────┐ ┌─ Ultimo log ───┐  │
+│          │ │ T Tommaso   59 min │ │ [mappa]        │ │ (ciambella per │  │
+│          │ │ L LoCapocchio 43   │ │ Illschwang     │ │  impatto)      │  │
+│          │ │ C CarloSchar10 31  │ │ (ciambella     │ │ (barre delle   │  │
+│          │ │ ...                │ │  degli slot)   │ │  3 mod)        │  │
+│          │ │                    │ │                │ │ [Analizza log] │  │
+│          │ └────────────────────┘ └────────────────┘ └────────────────┘  │
+└──────────┴───────────────────────────────────────────────────────────────┘
 ```
-È la più chiara e leggibile a colpo d'occhio, ma dà poco contesto.
 
-**B · Ciclo di vita**
+Telefono (sotto i 900 px, 360 px minimo):
+
 ```
-Irraggiungibile ─ Ferma ─ Avvio ─ In attesa ─ In gioco
-                                              ▲ (qui)
-[▓▓▓▓▓▓▓▓░░] Caricamento mappa · 7 min      (solo in avvio)
+┌────────────────────────────┐
+│ ☰  Home            ⟳  Esci │
+│ ● aggiornato alle 21:22    │
+├────────────────────────────┤
+│ ┌────────────────────────┐ │
+│ │ Stato: In gioco        │ │
+│ └────────────────────────┘ │
+│ ┌──────────┐ ┌──────────┐  │
+│ │ Giocat.  │ │ Ping     │  │
+│ │ 5 / 10   │ │ 23 ms    │  │
+│ └──────────┘ └──────────┘  │
+│ ┌──────────┐ ┌──────────┐  │
+│ │ Mod      │ │ Errori   │  │
+│ └──────────┘ └──────────┘  │
+│ ┌─ Giocatori online ─────┐ │
+│ ┌─ Partita ──────────────┐ │
+│ ┌─ Ultimo log ───────────┐ │
+└────────────────────────────┘
 ```
-Mostra dove si trova il server nel suo percorso ed è ideale per l'avvio, ma occupa più spazio.
 
-**C · Card con mappa**
-```
-┌───────────────────────────────┐
-│  [immagine della mappa]       │
-│  ┌──────────┐                 │
-│  │● In gioco│   5/10  23 ms   │
-│  └──────────┘                 │
-│  Agricola Ruspante · Illschwang│
-└───────────────────────────────┘
-```
-È la più curata e unisce stato e riepilogo, ma l'immagine della mappa è un dato in più da caricare.
+Regole:
+- **Sidebar**: larga 232 px, fissa a sinistra. Sotto i 900 px sparisce e il pulsante ☰ della topbar apre un `<dialog>` modale con le stesse voci: l'elemento nativo gestisce già focus e tasto Esc. Il menu si chiude quando si sceglie una voce.
+- **Topbar**: sempre visibile in alto; contiene l'ultimo controllo (R-05), "Aggiorna ora" ed "Esci" (R-03), quindi questi tre controlli sono raggiungibili da ogni pagina.
+- **Area dei contenuti**: larghezza massima 1280 px, margine di 24 px (16 su telefono). Nessuno scroll orizzontale a 360 px [R-06].
+- **Riga degli indicatori**: CSS Grid `repeat(auto-fit, minmax(180px, 1fr))`; su telefono l'indicatore dello stato occupa tutta la riga.
+- **Pannelli**: CSS Grid `repeat(auto-fit, minmax(320px, 1fr))`, quindi 3 colonne su desktop e una su telefono senza breakpoint a mano.
+- **Altre pagine**: stesso guscio. Utenti online = un pannello con l'elenco. Mod = tre indicatori (presenti, attive, scartate), tabella e liste di problemi e conflitti. Log = filtri e gruppi espandibili.
 
-Il colore non è mai l'unico indicatore: ogni stato ha anche icona ed etichetta, per l'accessibilità [P-08].
+Indicatori della Home:
 
-### 9.5 Stile [D-22, D-11]
+| Indicatore | Valore | Riga di supporto | Fonte |
+|---|---|---|---|
+| Stato | etichetta dello stato (§9.4) | "Acceso da …" o la nota dello stato | `status` |
+| Giocatori | `5 / 10` | "Nessun giocatore connesso" se zero | `status` |
+| Ping | `23 ms` | "dal server del sito" e metodo (`tcp` o `feed`) [R-13] | `status.ping` |
+| Mod attive | `1007` | — | `status.activeModCount` |
+| Errori nel log | numero di messaggi ad alto impatto, oppure "—" | "Analizzato alle 21:10" oppure "Nessuna analisi: usa Analizza log" | analisi in `sessionStorage` |
 
-- **Angular Material con tema Material Design 3** [D-22]: palette generata da un colore di base verde (campagna), con tema chiaro e scuro scelto da `prefers-color-scheme` (`color-scheme: light dark` nel tema M3).
-- Componenti usati: `mat-sidenav`/navigation rail su desktop e barra di navigazione in basso su telefono, `mat-toolbar`, `mat-card`, `mat-chip`, `mat-list`, `mat-progress-bar`, `mat-button` (filled tonal), `mat-form-field` (login, ricerca), `mat-table` (mod), `mat-expansion-panel` (gruppi del log), `mat-snack-bar` (errori).
-- CSS scritto a mano solo per layout e per i colori degli stati, usando i token di sistema M3 (`--mat-sys-*`).
-- Layout mobile-first con i breakpoint del CDK (`BreakpointObserver`).
-- Font Roboto e icone Material Symbols, serviti in locale con il build (nessun CDN esterno, per la CSP).
+### 9.7 Grafici con Chart.js [D-33]
+
+- Si usa il pacchetto `chart.js` direttamente, senza wrapper come `ng2-charts`: per 3 grafici basta il componente `ChartCanvas` e c'è una dipendenza in meno.
+- **Registrazione selettiva**: solo `DoughnutController`, `BarController`, `ArcElement`, `BarElement`, `CategoryScale`, `LinearScale` e `Tooltip`, per tenere il bundle piccolo. La legenda è in HTML, non quella di Chart.js.
+- **Caricamento**: `ChartCanvas` importa `chart.js` con `import()` dinamico, quindi la pagina di login non lo scarica.
+
+| Grafico | Dove | Tipo | Dati |
+|---|---|---|---|
+| Slot occupati | pannello Partita | ciambella (usati / liberi) | `server.slotsUsed`, `server.slotsTotal` |
+| Messaggi per impatto | pannello Ultimo log | ciambella (alto / medio / basso) | `LogAnalysis.totals` |
+| Mod con più problemi | pannello Ultimo log | barre orizzontali impilate per impatto, prime 3 | `LogAnalysis.mods.reports[].counts` |
+
+- **Solo istantanee**: nessun grafico nel tempo, perché richiederebbe uno storico, escluso dalla v1 [D-08, P-02].
+- **Tema**: i colori si leggono dalle variabili CSS con `getComputedStyle` alla creazione e si rileggono quando cambia `prefers-color-scheme` (listener `matchMedia`); nel grafico non c'è nessun colore scritto a mano.
+- **Accessibilità**: un `<canvas>` non è leggibile da uno screen reader, quindi accanto a ogni grafico c'è una legenda HTML con etichette e numeri (es. "Alto 212 · Medio 148 · Basso 390") e il canvas ha `role="img"` con un `aria-label` riassuntivo. Il colore non è l'unico indicatore [P-08, P-09].
+- **Test**: la configurazione di ogni grafico esce da una funzione pura (es. `buildImpactChart(totals)`), che si prova con Vitest senza canvas [P-07]; il disegno si controlla a mano.
+- **CSP**: Chart.js disegna su canvas e non dovrebbe richiedere script o stili esterni. DA VERIFICARE con la CSP attiva (V-9).
 
 ---
 
@@ -515,7 +624,8 @@ Il colore non è mai l'unico indicatore: ogni stato ha anche icona ed etichetta,
 |---|---|---|
 | Unità `core/` | parser del feed, del salvataggio e del log; `derive-status`; regole; attribuzione; conflitti | Vitest con i fixture in `tests/fixtures/`, test a tabella sui casi di stato |
 | Integrazione `server/` + `api/` | handler con feed, FTP e TCP finti (mock) | Vitest; verifica di codici HTTP, cookie e assenza di segreti nelle risposte |
-| Componenti Angular | `ServerStatusCard` (tutti gli stati), `AnalyzeButton` (cooldown), filtri del Log | Vitest con Angular Testing Library o TestBed |
+| Componenti Angular | `StatusKpi` (tutti gli stati), `AnalyzeButton` (cooldown), filtri del Log | Vitest con Angular Testing Library o TestBed |
+| Configurazione dei grafici | funzioni pure che producono dati e opzioni di ogni grafico (§9.7) | Vitest, senza canvas |
 | Sicurezza | nessun token negli output: test che serializza ogni risposta e cerca il token finto | Vitest |
 | Manuale | smoke test sulla Preview Vercel prima di ogni merge su `main`; verifiche V-6, V-7, V-8 al primo deploy | checklist in `03-task.md` |
 
@@ -536,10 +646,10 @@ Comandi: `npm run typecheck` (`tsc --noEmit` su tutti i tsconfig) e `npm test` (
 |---|---|
 | R-01…R-03 | §3.2, §6.1, §6.2, §9.1 |
 | R-04, R-05 | §1, §4.4, §7, §9.3 |
-| R-06 | §9.1, §9.5 |
+| R-06 | §9.1, §9.5, §9.6 |
 | R-10, R-11 | §4, §9.4 |
 | R-12, R-13 | §3.2, §4.3, §7 |
-| R-14 | §3.1, §7, §9.2 |
+| R-14 | §3.1, §7, §9.2, §9.7 |
 | R-20 | §3.1, §9.2 |
 | R-30…R-33 | §3.2, §5.4, §5.5 |
 | R-40…R-43 | §5, §6.2, §9.2 |
@@ -556,7 +666,7 @@ Comandi: `npm run typecheck` (`tsc --noEmit` su tutti i tsconfig) e `npm test` (
 | D-20 | Un solo `package.json`, con `core/` puro separato da `server/` e `api/` | monorepo con workspace | Più semplice da gestire per un progetto piccolo |
 | D-21 | Il rumore ripetitivo del log viene escluso dai conteggi | conteggio grezzo | Il 95% delle righe è rumore e falserebbe i totali |
 
-D-22 (Angular Material, M3) è già registrata in `decisioni.md`, perché scelta da Andrea.
+D-22 (Angular Material, M3) è stata scelta da Andrea il 2026-10-27 e poi sostituita il 2026-10-28, quando ha chiesto un design più da dashboard. Le decisioni D-29…D-33 (CSS puro, sidebar e topbar, stato come indicatore, stile scuro moderno, Chart.js) sono registrate in `decisioni.md` e descritte in §9.4…§9.7. D-23 (card tonale M3) è sostituita da D-31, quindi il mockup Material della Fase 4 è superato: gli schemi di §9.6 sono il riferimento finché non c'è un nuovo mockup.
 
 ---
 
