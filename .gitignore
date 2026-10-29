@@ -12,3 +12,10 @@ dist/
 .angular/
 .vercel/
 coverage/
+out-tsc/
+*.tsbuildinfo
+npm-debug.log*
+
+# File di sistema
+.DS_Store
+Thumbs.db
