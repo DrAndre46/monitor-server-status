@@ -24,7 +24,7 @@ Vercel, regione fra1
 - Il browser parla solo con `/api`. Feed, codice, credenziali admin e indirizzo del server non arrivano mai al client [P-04, R-05, R-12].
 - Nessun processo sempre acceso: ogni chiamata a `/api` vive pochi secondi [P-02].
 - Le funzioni girano in `fra1`, vicino al nodo di BisectHosting in Germania, quindi latenza bassa [D-01, D-34].
-- Runtime: Node.js, la versione LTS supportata da Vercel, perché `node:net` (TCP) richiede Node e non l'Edge runtime [R-13].
+- Runtime: Node.js 24 LTS (`engines.node` = `24.x`), la versione LTS supportata da Vercel e richiesta da Angular 22 (almeno 24.15), perché `node:net` (TCP) richiede Node e non l'Edge runtime [R-13]. Il supporto di Vercel si conferma al collegamento (T-02).
 - Nessun FTP o SFTP: tutto ciò che serve è nell'interfaccia web GIANTS e nella porta di gioco [D-37].
 - L'interfaccia GIANTS è in HTTP semplice: il sito si limita a richieste di sola lettura da una lista chiusa (§6.4) [P-12, D-36].
 
@@ -85,7 +85,7 @@ monitor-server-status/
 ├─ specs/
 ├─ .env.example
 ├─ vercel.json               # regione fra1, durata delle funzioni, header
-└─ angular.json, tsconfig*.json, vitest.config.ts
+└─ angular.json, tsconfig*.json, vitest.config.mts
 ```
 
 - `core/` non fa I/O, quindi si testa con i soli fixture. È la parte più delicata e la più testata [P-07].
@@ -681,7 +681,7 @@ Indicatori della Home:
 
 Nessun test dipende dalla rete.
 
-Comandi: `npm run typecheck` (`tsc --noEmit` su tutti i tsconfig) e `npm test` (Vitest). Entrambi devono passare per chiudere ogni task.
+Comandi: `npm run typecheck` (`ngc --noEmit` sull'app, che controlla anche i template, e `tsc --noEmit` sugli altri tsconfig) e `npm test` (Vitest in due passi: `test:node` per `tests/` in Node, `test:app` con `ng test` per i componenti in jsdom). Entrambi devono passare per chiudere ogni task.
 
 ---
 
@@ -730,7 +730,7 @@ D-22 (Angular Material, M3) è stata scelta da Andrea il 2026-10-27 e poi sostit
 ### 13.1 Strumenti
 | Cosa | Strumento | Comando |
 |---|---|---|
-| Typecheck | `tsc --noEmit` su tutti i `tsconfig` | `npm run typecheck` |
+| Typecheck | `ngc --noEmit` sull'app (template compresi), `tsc --noEmit` sugli altri `tsconfig` | `npm run typecheck` |
 | Lint | ESLint con `angular-eslint` e `typescript-eslint` (regole raccomandate `strict`) | `npm run lint` |
 | Formato | Prettier | `npm run format` (scrive), `npm run format:check` (controlla) |
 | Test | Vitest | `npm test` |
