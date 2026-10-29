@@ -295,4 +295,4 @@ Chiusura     tutti → T-29 (rilascio v1)
 - [ ] V-8: peso dell'immagine della mappa
 - [ ] V-11: login GIANTS (metodo, sessione, effetto sul pannello di Davide) 🔒 👤
 - [ ] Password admin e codice del feed solo nelle env di Vercel; nessun valore nel repository 👤
-- [ ] Cambiare la password admin GIANTS e la password di accesso alla partita, incollate in chat il 28/10 👤
+- [x] Cambiare la password admin GIANTS e la password di accesso alla partita, incollate in chat il 28/10 👤 (fatto da Andrea il 29/10)
