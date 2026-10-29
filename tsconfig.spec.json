@@ -1,8 +1,0 @@
-/* Test dei componenti Angular, eseguiti da `ng test` con Vitest e jsdom. */
-{
-  "extends": "./tsconfig.json",
-  "compilerOptions": {
-    "types": ["vitest/globals"]
-  },
-  "include": ["src/**/*.d.ts", "src/**/*.spec.ts"]
-}
