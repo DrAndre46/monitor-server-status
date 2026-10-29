@@ -259,3 +259,4 @@ Non vanno proposti né implementati:
 | V-6 | FTPS da Vercel `fra1` | primo deploy | R-40 |
 | V-7 | Porta 10000 aperta in TCP | primo deploy | R-13 |
 | V-8 | Peso dell'immagine della mappa | primo deploy | R-12 |
+| V-9 | Chart.js funziona con la CSP `default-src 'self'` (D-33) | Preview con CSP attiva | R-14 |

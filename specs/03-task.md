@@ -14,9 +14,9 @@ Regole:
 ## M0 · Fondamenta
 
 - [ ] **T-01 · Inizializzare il progetto**
-  - Requisiti: P-07, R-06, D-04/D-22, D-14, D-20
-  - File: `package.json`, `angular.json`, `tsconfig*.json`, `vitest.config.ts`, `src/` (app vuota con tema M3 chiaro e scuro), `.env.example`, `vercel.json` (regione `fra1`), `.gitignore`
-  - Completato quando: `npm run build`, `npm run typecheck` e `npm test` passano; la pagina vuota mostra il tema M3 e segue il tema del sistema.
+  - Requisiti: P-07, D-29, D-14, D-20
+  - File: `package.json`, `angular.json`, `tsconfig*.json`, `vitest.config.ts`, `src/` (app Angular vuota), `.env.example`, `vercel.json` (regione `fra1`), `.gitignore`
+  - Completato quando: `npm run build`, `npm run typecheck` e `npm test` passano; l'app vuota si apre in locale. Colori e tema si aggiungono in T-31.
   - Test: un test di esempio in `core/` e uno di un componente Angular, per provare che Vitest funziona su entrambi (verifica di D-14).
   - Dipende da: —
 
@@ -27,6 +27,13 @@ Regole:
   - Test: nessun test nuovo; la verifica è la PR di prova, poi rimossa.
   - Dipende da: T-01
   - Nota: il file in `.github/workflows/` può richiedere un permesso aggiuntivo del token GitHub 👤: se il push viene rifiutato, ci si ferma e si chiede ad Andrea di creare il file.
+
+- [ ] **T-31 · Token CSS, stile di base e icone**
+  - Requisiti: P-08, R-06, D-11, D-29, D-32
+  - File: `src/styles/tokens.css`, `src/styles/base.css` (reset, tipografia, classi `.card`, `.badge`, `.btn`), `src/app/shared/icon.*` (componente `Icon` con le icone SVG di §9.5)
+  - Completato quando: la pagina vuota usa i token di `02-design.md` §9.5 e segue il tema del sistema (scuro come base, chiaro con `prefers-color-scheme: light`); nei componenti non c'è nessun colore scritto a mano; il contrasto di testo e colori di stato è almeno 4,5:1 in entrambi i temi.
+  - Test: componente `Icon` (mostra l'SVG giusto per nome e ignora un nome sconosciuto); colori e contrasti si controllano a mano nei due temi.
+  - Dipende da: T-01
 
 - [ ] **T-02 · Collegare Vercel** 👤
   - Requisiti: D-01, D-06, D-13, P-04
@@ -65,12 +72,19 @@ Regole:
   - Test: integrazione degli handler con richieste finte.
   - Dipende da: T-05
 
-- [ ] **T-07 · Login, guard e shell dell'app**
-  - Requisiti: R-01…R-03, R-06, D-22
-  - File: `src/app/login/*`, `src/app/core/auth.guard.ts`, `src/app/core/auth.interceptor.ts`, `src/app/shell/app-shell.*`, `src/app/app.routes.ts`
-  - Completato quando: senza sessione si vede solo il login; dopo il login appare la shell M3 con navigation rail su desktop e barra in basso su telefono; un `401` riporta al login.
+- [ ] **T-07 · Login, guard e interceptor**
+  - Requisiti: R-01…R-03, D-29
+  - File: `src/app/login/*`, `src/app/core/auth.guard.ts`, `src/app/core/auth.interceptor.ts`, `src/app/app.routes.ts`
+  - Completato quando: senza sessione si vede solo il login (campi con etichetta, errore in italiano); dopo il login si arriva alla Home, per ora vuota; un `401` riporta al login.
   - Test: componente login (errore mostrato), guard, interceptor.
-  - Dipende da: T-06
+  - Dipende da: T-06, T-31
+
+- [ ] **T-32 · Shell della dashboard: sidebar, topbar e menu mobile**
+  - Requisiti: R-03, R-06, D-30, D-32
+  - File: `src/app/shell/app-shell.*`, `src/app/shell/sidebar.*`, `src/app/shell/topbar.*`
+  - Completato quando: dopo il login appaiono la sidebar (4 voci con icona, voce attiva evidenziata) e la topbar con titolo della pagina ed "Esci"; sotto i 900 px la sidebar sparisce e il pulsante ☰ apre un `<dialog>` con le stesse voci, che si chiude con Esc o scegliendo una voce; nessuno scroll orizzontale a 360 px.
+  - Test: componente shell (voce attiva, apertura e chiusura del menu mobile, "Esci" chiama il logout).
+  - Dipende da: T-07, T-31
 
 - [ ] **T-08 · Parser del feed**
   - Requisiti: R-12, R-20, R-30
@@ -95,28 +109,35 @@ Regole:
 
 - [ ] **T-11 · StatusStore e freschezza dei dati**
   - Requisiti: R-04, R-05
-  - File: `src/app/core/status.store.ts`, `src/app/shared/freshness-badge.*`
-  - Completato quando: polling ogni 60 s solo con la scheda visibile; refresh immediato al ritorno sulla scheda; in caso di errore resta l'ultimo dato, segnato "non aggiornato".
-  - Test: store con timer finti e `visibilitychange` simulato.
-  - Dipende da: T-07, T-10
+  - File: `src/app/core/status.store.ts`, `src/app/shared/freshness-badge.*`, `src/app/shared/toast.*`, aggiornamento di `topbar` (ultimo controllo e "Aggiorna ora")
+  - Completato quando: polling ogni 60 s solo con la scheda visibile; refresh immediato al ritorno sulla scheda; la topbar mostra "aggiornato alle HH:mm" e il pulsante "Aggiorna ora"; in caso di errore resta l'ultimo dato, segnato "non aggiornato", e compare un avviso in italiano.
+  - Test: store con timer finti e `visibilitychange` simulato; componente `Toast`.
+  - Dipende da: T-32, T-10
 
-- [ ] **T-12 · Card di stato (variante A) e riepilogo nella Home**
-  - Requisiti: R-10, R-11, R-12, R-13, D-23
-  - File: `src/app/home/*`, `src/app/shared/server-status-card.*`, `src/app/shared/ping-badge.*`
-  - Completato quando: la Home mostra la card tonale M3 per ogni stato (colore, icona, etichetta, chip) e il riepilogo della partita, anche su uno schermo di 360 px.
-  - Test: componente con tutti e 5 gli stati.
+- [ ] **T-12 · Riga di indicatori e pannelli nella Home**
+  - Requisiti: R-10, R-11, R-12, R-13, R-14, D-30, D-31
+  - File: `src/app/home/*`, `src/app/shared/kpi-card.*`, `src/app/shared/status-kpi.*`, `src/app/shared/panel.*`, `src/app/shared/ping-badge.*`, `src/app/shared/server-summary.*`
+  - Completato quando: la Home mostra la riga di indicatori (Stato, Giocatori, Ping, Mod attive, Errori nel log, con "—" se non c'è un'analisi), l'`StartupPanel` solo in avvio (con dati di prova: quelli reali arrivano con T-28) e il pannello Partita; lo Stato ha colore, icona ed etichetta per tutti e 5 gli stati; il layout regge uno schermo di 360 px.
+  - Test: componente `StatusKpi` con tutti e 5 gli stati.
   - Dipende da: T-11
+
+- [ ] **T-33 · Grafici con Chart.js e anello degli slot**
+  - Requisiti: R-12, R-14, P-08, D-33
+  - File: `package.json` (dipendenza `chart.js`), `src/app/shared/chart-canvas.*`, `src/app/shared/charts/*.ts` (funzioni pure di configurazione), aggiornamento del pannello Partita
+  - Completato quando: `ChartCanvas` carica Chart.js con `import()`, registra solo i componenti di `02-design.md` §9.7, legge i colori dalle variabili CSS e si aggiorna al cambio di tema; il pannello Partita mostra la ciambella degli slot con legenda HTML e `aria-label`.
+  - Test: unità sulla funzione di configurazione degli slot; il disegno si controlla a mano nei due temi.
+  - Dipende da: T-12
 
 - [ ] **T-13 · Pagina Utenti online**
   - Requisiti: R-20
-  - File: `src/app/players/*`
-  - Completato quando: elenco con nome, badge Admin e "connesso da X min"; con zero giocatori compare un messaggio vuoto.
+  - File: `src/app/players/*`, aggiornamento della Home (pannello "Giocatori online")
+  - Completato quando: elenco con nome, badge Admin e "connesso da X min", nella pagina e nel pannello della Home; con zero giocatori compare un messaggio vuoto.
   - Test: componente con lista piena e lista vuota.
-  - Dipende da: T-11
+  - Dipende da: T-12
 
 - [ ] **T-14 · Immagine della mappa**
   - Requisiti: R-12, P-04
-  - File: `api/map.ts`, aggiornamento di `server-status-card` o del riepilogo
+  - File: `api/map.ts`, aggiornamento del pannello Partita (`server-summary`)
   - Completato quando: `/api/map` fa da proxy al JPG con `Cache-Control: private, max-age=300`; se fallisce compare un segnaposto.
   - Test: integrazione dell'handler con risposta finta.
   - Dipende da: T-09, T-12
@@ -126,7 +147,7 @@ Regole:
   - File: nessuno (PR `dev` → `main`), checklist in questo file
   - Completato quando: la produzione mostra stato e giocatori reali; il ping TCP funziona oppure si usa il fallback (V-7); il peso della mappa è annotato (V-8).
   - Test: smoke test manuale su Preview e produzione.
-  - Dipende da: T-02, T-12, T-13, T-14
+  - Dipende da: T-02, T-12, T-13, T-14, T-33
 
 ## M2 · Analisi del log
 
@@ -179,12 +200,12 @@ Regole:
   - Test: `analyze` sul fixture, handler con FTP finto, cooldown.
   - Dipende da: T-16, T-18, T-21
 
-- [ ] **T-23 · Pulsante di analisi e riepilogo nella Home**
-  - Requisiti: R-14, R-40
-  - File: `src/app/core/analysis.store.ts`, `src/app/shared/analyze-button.*`, `src/app/home/log-summary-card.*`
-  - Completato quando: il pulsante mostra avanzamento e conto alla rovescia; il riepilogo mostra i totali per impatto e le 3 mod peggiori; l'analisi resta in `sessionStorage`.
-  - Test: componente (cooldown) e store.
-  - Dipende da: T-22, T-12
+- [ ] **T-23 · Pulsante di analisi e pannello Ultimo log nella Home**
+  - Requisiti: R-14, R-40, D-33
+  - File: `src/app/core/analysis.store.ts`, `src/app/shared/analyze-button.*`, `src/app/home/log-summary-panel.*`, `src/app/shared/charts/*.ts` (configurazioni dei due grafici del log)
+  - Completato quando: il pulsante mostra avanzamento e conto alla rovescia; il pannello mostra la ciambella dei messaggi per impatto e le barre delle 3 mod peggiori, con legenda HTML; l'indicatore "Errori nel log" della riga si aggiorna; l'analisi resta in `sessionStorage`.
+  - Test: componente (cooldown), store e funzioni di configurazione dei due grafici.
+  - Dipende da: T-22, T-12, T-33
 
 - [ ] **T-24 · Pagina Log**
   - Requisiti: R-41, R-42, R-43
@@ -198,7 +219,7 @@ Regole:
 - [ ] **T-25 · API mod e tabella delle mod**
   - Requisiti: R-30
   - File: `api/mods.ts`, `src/app/mods/mod-table.*`
-  - Completato quando: la tabella M3 mostra le mod attive, con ricerca e filtro attive / non attive (le non attive arrivano dall'analisi del log).
+  - Completato quando: la tabella mostra le mod attive, con ricerca e filtro attive / non attive (le non attive arrivano dall'analisi del log).
   - Test: handler e componente.
   - Dipende da: T-10, T-19
 
@@ -227,9 +248,9 @@ Regole:
   - Bloccato finché manca V-1.
 
 - [ ] **T-29 · Sicurezza e accessibilità finali, rilascio v1** 👤
-  - Requisiti: P-04, P-05, P-08, R-06
+  - Requisiti: P-04, P-05, P-08, R-06, V-9
   - File: `vercel.json` (header CSP), `tests/no-secrets.test.ts`
-  - Completato quando: la CSP è attiva; un test serializza ogni risposta delle API e verifica che il token finto non compaia mai; c'è stato un controllo manuale di contrasto e tastiera; PR `dev` → `main`.
+  - Completato quando: la CSP è attiva e i grafici Chart.js funzionano (V-9); un test serializza ogni risposta delle API e verifica che il token finto non compaia mai; c'è stato un controllo manuale di contrasto e tastiera, compresi menu mobile e grafici; PR `dev` → `main`.
   - Test: test anti-segreti; smoke test in produzione.
   - Dipende da: tutti i task precedenti
 
@@ -238,21 +259,17 @@ Regole:
 ## Dipendenze (sintesi)
 
 ```
-T-01 ─┬─ T-02 ───────────────────────────────┐
-      ├─ T-03 ─┬─ T-08 ─┐                     │
-      │        ├─ T-17 ─┼─ T-18 ─────────┐    │
-      │        │        ├─ T-19 ─┬─ T-21 ┤    │
-      │        │        └─ T-20 ─┘       │    │
-      └─ T-04 ─┬─ T-05 ─ T-06 ─ T-07 ─┐  │    │
-               └─ T-09 ───────────────┤  │    │
-                         T-10 ◄───────┘  │    │
-                         T-11 ─ T-12 ─┬─ T-13 │
-                                      └─ T-14 ┴─ T-15 (rilascio M1)
-T-15 ─ T-16 ─┬─ T-22 ─┬─ T-23 ─ T-24 ─┐
-             │        └─ T-26 ─────────┼─ T-27
-             └─ T-28 (anche V-1)       │
-T-10 + T-19 ─ T-25 ────────────────────┘
-tutto ─ T-29 (rilascio v1)
+Fondamenta   T-01 → T-02, T-03, T-04, T-30, T-31
+Accesso      T-04 → T-05 → T-06 → T-07 (anche T-31) → T-32 (anche T-31)
+Stato        T-03 → T-08 ┐
+             T-04 → T-09 ┴→ T-10 (anche T-06) → T-11 (anche T-32) → T-12 → T-13, T-14 (anche T-09), T-33
+Rilascio M1  T-02 + T-12 + T-13 + T-14 + T-33 → T-15
+Log (core)   T-03 → T-17 → T-18, T-19, T-20;  T-19 + T-20 → T-21
+Log (API)    T-15 → T-16;  T-16 + T-18 + T-21 → T-22
+Log (UI)     T-22 + T-12 + T-33 → T-23 → T-24
+Mod          T-10 + T-19 → T-25;  T-22 → T-26;  T-25 + T-26 + T-24 → T-27
+Avvio        T-16 + T-12 + campione V-1 → T-28
+Chiusura     tutti → T-29 (rilascio v1)
 ```
 
 ## Checklist del primo deploy (T-15, T-16)
