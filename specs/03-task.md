@@ -13,7 +13,7 @@ Regole:
 
 ## M0 · Fondamenta
 
-- [ ] **T-01 · Inizializzare il progetto**
+- [x] **T-01 · Inizializzare il progetto**
   - Requisiti: P-07, D-29, D-14, D-20
   - File: `package.json`, `angular.json`, `tsconfig*.json`, `vitest.config.ts`, `src/` (app Angular vuota), `.env.example`, `vercel.json` (regione `fra1`), `.gitignore`
   - Completato quando: `npm run build`, `npm run typecheck` e `npm test` passano; l'app vuota si apre in locale. Colori e tema si aggiungono in T-31.
