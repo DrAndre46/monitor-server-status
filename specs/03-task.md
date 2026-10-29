@@ -49,6 +49,14 @@ Regole:
   - Test: test che verifica che nessun nome presente in `samples/` compaia nei fixture, anche nelle righe `joined the game`, `left the game` e `lost connection to the game` (si salta se `samples/` manca).
   - Dipende da: T-01
 
+- [ ] **T-35 · Campioni dello stesso momento** 👤
+  - Requisiti: V-3, V-4, V-5, V-12
+  - File: `samples/` (fuori da git), aggiornamento di `samples/LEGGIMI.md`
+  - Completato quando: con il server acceso e almeno due giocatori connessi, entro 5 minuti sono scaricati `feed-2.xml` (feed), `careerSavegame-2.xml` (salvataggio) e la pagina LOG FILES salvata come HTML; i codici e le credenziali non sono comparsi in chat.
+  - Test: nessuno; Claude confronta uptime, conteggio delle mod e giocatori, e aggiorna V-3, V-4 e V-5.
+  - Dipende da: — (non urgente: serve prima di T-25)
+  - 👤 Lo fa Andrea. Se serve, un secondo campione con la partita ferma (V-1) si prende con Davide, per T-28.
+
 ## M1 · Online: stato del server e giocatori (prima versione usabile)
 
 - [ ] **T-04 · Configurazione e utilità HTTP**
@@ -229,7 +237,7 @@ Regole:
   - File: `api/mods.ts`, `src/app/mods/mod-table.*`
   - Completato quando: la tabella mostra le mod attive, con ricerca e filtro per stato attive / non caricate / scartate (le ultime due arrivano dall'analisi del log).
   - Test: handler e componente.
-  - Dipende da: T-10, T-19
+  - Dipende da: T-10, T-19, T-35
 
 - [ ] **T-26 · Salvataggio e indizi di conflitto** 🔒
   - Requisiti: R-32, R-33, D-09, V-10
@@ -267,7 +275,7 @@ Regole:
 ## Dipendenze (sintesi)
 
 ```
-Fondamenta   T-01 → T-02, T-03, T-04, T-30, T-31
+Fondamenta   T-01 → T-02, T-03, T-04, T-30, T-31;  T-35 (👤, senza dipendenze) → T-25
 Accesso      T-04 → T-05 → T-06 → T-07 (anche T-31) → T-32 (anche T-31)
 Stato        T-03 → T-08 ┐
              T-04 → T-09 ┴→ T-10 (anche T-06) → T-11 (anche T-32) → T-12 → T-13, T-14 (anche T-09), T-33
@@ -287,3 +295,4 @@ Chiusura     tutti → T-29 (rilascio v1)
 - [ ] V-8: peso dell'immagine della mappa
 - [ ] V-11: login GIANTS (metodo, sessione, effetto sul pannello di Davide) 🔒 👤
 - [ ] Password admin e codice del feed solo nelle env di Vercel; nessun valore nel repository 👤
+- [ ] Cambiare la password admin GIANTS e la password di accesso alla partita, incollate in chat il 28/10 👤
