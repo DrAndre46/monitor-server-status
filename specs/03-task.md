@@ -20,7 +20,7 @@ Regole:
   - Test: un test di esempio in `core/` e uno di un componente Angular, per provare che Vitest funziona su entrambi (verifica di D-14).
   - Dipende da: —
 
-- [ ] **T-30 · Lint, Prettier e CI**
+- [x] **T-30 · Lint, Prettier e CI**
   - Requisiti: P-07, D-24, D-26, D-27, D-28
   - File: `eslint.config.js`, `.prettierrc`, `.prettierignore`, `package.json` (script `lint`, `format`, `format:check`, `check`), `.github/workflows/ci.yml`
   - Completato quando: `npm run check` passa in locale; la CI parte su una PR di prova verso `dev` e risulta verde; una violazione voluta (es. un `any`) la fa diventare rossa.
