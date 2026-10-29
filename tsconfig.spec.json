@@ -1,0 +1,8 @@
+/* Test dei componenti Angular (*.spec.ts in src/), eseguiti da ng test con Vitest (D-39). */
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "types": ["vitest/globals"]
+  },
+  "include": ["src/**/*.d.ts", "src/**/*.spec.ts"]
+}

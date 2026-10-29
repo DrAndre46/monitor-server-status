@@ -1,0 +1,16 @@
+/* Codice e test che girano in Node: core/, server/, api/, shared/, scripts/ e tests/ (D-20, D-39). */
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "types": ["node"]
+  },
+  "include": [
+    "core/**/*.ts",
+    "server/**/*.ts",
+    "api/**/*.ts",
+    "shared/**/*.ts",
+    "scripts/**/*.ts",
+    "tests/**/*.ts",
+    "vitest.config.ts"
+  ]
+}

@@ -9,6 +9,12 @@ samples/
 # Dipendenze e build
 node_modules/
 dist/
+out-tsc/
 .angular/
 .vercel/
 coverage/
+
+# Log e file di sistema
+npm-debug.log*
+.DS_Store
+Thumbs.db
