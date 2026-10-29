@@ -23,6 +23,13 @@ Leggi sempre, in quest'ordine, contesto e flusso:
 5. **Registra ogni decisione approvata** in `specs/decisioni.md`: ID successivo, data, decisione, alternative scartate, motivo. Una decisione sostituita si barra e rimanda alla nuova; non si cancella.
 6. **Chiusura del task**: `npm run typecheck` e `npm test` verdi (dopo T-30, `npm run check`); riassumi in 3 righe cosa hai fatto; spunta `[x]` in `03-task.md` solo quando Andrea conferma; chiedi conferma prima del task successivo.
 
+## Flusso dei branch (D-42)
+- `main` = produzione, `dev` = branch di lavoro. Ogni task: `task/T-xx` creato da `dev`, PR verso `dev`.
+- Prima di iniziare un task controlla che `dev` contenga `main` (`git fetch origin && git merge-base --is-ancestor origin/main origin/dev`); se non è così, fermati e chiedi ad Andrea.
+- Si prova in locale; sulla Preview di Vercel solo le verifiche che la richiedono (V-6, V-11), con il permesso di Andrea (🔒).
+- A `main` si arriva solo con la PR di rilascio `dev` → `main` (T-15, T-29), aperta quando Andrea lo chiede.
+- Mai push diretti su `main` o `dev`: pushi solo il branch del task, apri la PR e ti fermi. Vale anche per le modifiche alle sole specs e a questo file.
+
 ## Sicurezza (P-03, P-04, P-12)
 - Mai segreti nel codice, nelle spec, nei log, nei commit, nelle PR o in chat: solo variabili d'ambiente (`.env` fuori da git; `.env.example` con i soli nomi). In particolare mai la password admin GIANTS.
 - Nessun contatto con il server di gioco, il feed o l'interfaccia GIANTS senza permesso esplicito di Andrea (task con 🔒).
