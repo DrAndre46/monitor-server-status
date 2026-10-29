@@ -14,24 +14,27 @@ Vercel, regione fra1
    ├─ /           → file statici di Angular (CDN)
    └─ /api/*      → funzioni serverless Node
                       │
-        ┌─────────────┼───────────────────┬──────────────────┐
-        ▼             ▼                   ▼                  ▼
-   Feed GIANTS    Immagine mappa       FTPS (porta 21)    TCP porta 10000
-   HTTP :8080     HTTP :8080           radice + logs/     (ping)
+              ┌───────┴──────────────────────────────┐
+              ▼                                      ▼
+   Interfaccia web GIANTS (HTTP)              TCP porta di gioco
+   · feed, mappa, salvataggio (codice)        (ping)
+   · login admin + pagina dei log (sola lettura)
 ```
 
-- Il browser parla solo con `/api`. Feed, token e FTP non arrivano mai al client [P-04, R-05, R-12].
+- Il browser parla solo con `/api`. Feed, codice, credenziali admin e indirizzo del server non arrivano mai al client [P-04, R-05, R-12].
 - Nessun processo sempre acceso: ogni chiamata a `/api` vive pochi secondi [P-02].
-- Le funzioni girano in `fra1`, vicino al server in Germania, quindi latenza bassa verso feed e FTP [D-01].
-- Runtime: Node.js, la versione LTS supportata da Vercel, perché `basic-ftp` e `node:net` (TCP) richiedono Node e non l'Edge runtime [R-13, R-40].
+- Le funzioni girano in `fra1`, vicino al nodo di BisectHosting in Germania, quindi latenza bassa [D-01, D-34].
+- Runtime: Node.js, la versione LTS supportata da Vercel, perché `node:net` (TCP) richiede Node e non l'Edge runtime [R-13].
+- Nessun FTP o SFTP: tutto ciò che serve è nell'interfaccia web GIANTS e nella porta di gioco [D-37].
+- L'interfaccia GIANTS è in HTTP semplice: il sito si limita a richieste di sola lettura da una lista chiusa (§6.4) [P-12, D-36].
 
 ### Flussi principali
 
 | Flusso | Chiamate al server di gioco | Frequenza |
 |---|---|---|
-| Apertura o refresh di una pagina | feed (1) + TCP (1); FTP solo se il feed non riporta la partita (§4) | ogni 60 s con la pagina visibile [R-04] |
+| Apertura o refresh di una pagina | feed (1) + TCP (1); la pagina dei log solo se il feed non riporta la partita (§4) | ogni 60 s con la pagina visibile [R-04] |
 | Immagine della mappa | feed (1) | al massimo ogni 5 min (cache del browser) [R-12] |
-| "Analizza log" | FTP: elenco della radice + download del log | a richiesta, max 1 ogni 60 s [R-40] |
+| "Analizza log" | login admin + pagina dei log (1) + salvataggio (1, per R-33) | a richiesta, max 1 ogni 60 s [R-40] |
 
 ---
 
@@ -52,13 +55,14 @@ monitor-server-status/
 ├─ server/                   # codice solo backend, importato da api/
 │  ├─ config.ts              # lettura e validazione delle env
 │  ├─ auth/                  # hash password, cookie firmati, cooldown
-│  ├─ sources/               # feed.ts, ftp.ts, ping.ts (I/O)
+│  ├─ sources/               # feed.ts (feed, mappa, salvataggio), giants-web.ts (login e log), ping.ts (I/O)
 │  └─ http.ts                # risposte JSON, errori, header di sicurezza
 ├─ core/                     # logica pura, senza I/O: facile da testare
 │  ├─ feed/parse-feed.ts
 │  ├─ savegame/parse-savegame.ts
 │  ├─ status/derive-status.ts
 │  └─ log/
+│     ├─ parse-log-page.ts   # pagina logs.html → nome file, logActive, testo del log
 │     ├─ tokenize.ts         # righe → messaggi (timestamp, livello, testo, stack)
 │     ├─ noise.ts            # rilevamento del rumore ripetitivo
 │     ├─ rules.ts            # dizionario regola → spiegazione in italiano
@@ -116,7 +120,8 @@ export interface ApiError {
     | 'TOO_MANY_ATTEMPTS'
     | 'COOLDOWN'
     | 'FEED_UNAVAILABLE'
-    | 'FTP_UNAVAILABLE'
+    | 'GIANTS_LOGIN_FAILED'     // login admin rifiutato: utente o password nelle env
+    | 'LOG_UNAVAILABLE'         // interfaccia GIANTS non raggiungibile o pagina inattesa
     | 'TIMEOUT'
     | 'INTERNAL';
   message: string;           // in italiano, senza dati sensibili [R-05]
@@ -195,13 +200,14 @@ export interface MessageGroup {
 export interface ModReport {
   name: string;
   title: string | null;
-  status: 'attiva' | 'scartata' | 'presente';
+  status: 'attiva' | 'scartata' | 'non-caricata';  // R-32: scartata = il log dice perché
   discardReason: string | null;
+  inSavegame: boolean | null;  // null = salvataggio non letto
   counts: Record<Impact, number>;
 }
 
 export interface ConflictHint {
-  kind: 'DUPLICATO' | 'FS22' | 'STACK_ALTRA_MOD' | 'RICHIESTA_ASSENTE' | 'SPECIALIZZAZIONE_DOPPIA';
+  kind: 'DUPLICATO' | 'FS22' | 'STACK_ALTRA_MOD' | 'RICHIESTA_ASSENTE' | 'NON_CARICATA_NEL_SALVATAGGIO' | 'SPECIALIZZAZIONE_DOPPIA';
   mods: string[];
   confidence: Confidence;
   detail: string;            // italiano
@@ -219,8 +225,9 @@ export interface LogAnalysis {
   noise: { pattern: string; lines: number; probableSource: string | null }[];
   mods: {
     presentCount: number;    // Available mod
-    activeCount: number;     // adding mod + DLC
-    reports: ModReport[];    // solo mod con messaggi o scartate
+    addedCount: number;      // adding mod, DLC compresi
+    dlcCount: number;        // di cui con prefisso pdlc_
+    reports: ModReport[];    // solo mod con messaggi, scartate o non caricate
   };
   groups: MessageGroup[];
   conflicts: ConflictHint[];
@@ -237,11 +244,11 @@ export interface LogAnalysis {
 | `GET /api/status` | — | `200 StatusResponse` | `401`, `500 INTERNAL` | R-10…R-13, R-20 |
 | `GET /api/mods` | — | `200 ModsResponse` | `401`, `502 FEED_UNAVAILABLE` | R-30 |
 | `GET /api/map` | — | `200 image/jpeg` | `401`, `502` | R-12 |
-| `POST /api/log/analyze` | — | `200 LogAnalysis` | `401`, `429 COOLDOWN`, `502 FTP_UNAVAILABLE`, `504 TIMEOUT` | R-14, R-31…R-33, R-40…R-43 |
+| `POST /api/log/analyze` | — | `200 LogAnalysis` | `401`, `429 COOLDOWN`, `502 GIANTS_LOGIN_FAILED`, `502 LOG_UNAVAILABLE`, `504 TIMEOUT` | R-14, R-31…R-33, R-40…R-43 |
 
 Note:
 - `/api/status` risponde sempre 200 quando la sessione è valida: anche "Irraggiungibile" è uno stato valido, non un errore [R-10].
-- `/api/mods` è separato da `/api/status` perché l'elenco delle mod (1007 voci, circa 150 KB) non serve a ogni refresh.
+- `/api/mods` è separato da `/api/status` perché l'elenco delle mod (1001 voci, circa 150 KB) non serve a ogni refresh.
 - `/api/log/analyze` è un `POST`, perché non è idempotente (consuma il cooldown).
 
 ---
@@ -259,31 +266,35 @@ Obiettivo: il minor numero di chiamate. Nel caso normale bastano feed e ping, in
      └─ numUsed = 0 → IN_ATTESA (nota: "tempo di gioco in pausa")
 3. Feed non risponde (timeout, rete) → IRRAGGIUNGIBILE
 4. Feed risponde, ma senza partita (formato DA VERIFICARE, V-1)
-     → FTP: LIST della radice, prendo il log_*.txt più recente
-     ├─ log modificato da < 3 min e senza "Entered Gameplay" → IN_AVVIO (+ avanzamento)
+     → login GIANTS e lettura della pagina dei log (§6.4)
+     ├─ log più recente in scrittura (logActive = 1) e senza "Entered Gameplay" → IN_AVVIO (+ avanzamento)
      └─ altrimenti → FERMA
 ```
 
-- Il passo 4 è l'unico che usa l'FTP. Il risultato FTP si tiene nella memoria della funzione per 120 s (best effort) e il client, in questi stati, rallenta il refresh a 120 s: così si limitano le connessioni FTP [P-02, R-04].
-- Per sapere se c'è `Entered Gameplay` scarico il file solo se pesa meno di 3 MB. Durante l'avvio è sempre sotto 1 MB: il campione interrotto pesa 543 KB. Se pesa di più, la partita è già entrata in gioco da tempo, quindi lo stato è FERMA.
-- La regola "modificato da < 3 min" è un'ipotesi da validare con V-1 e V-2.
+- Il passo 4 è l'unico che legge il log nel flusso di stato: costa un login e una pagina da meno di 1 MB. Il client lo ripete ogni 60 s in IN_AVVIO e rallenta a 120 s in FERMA, così il login non si ripete inutilmente [P-02, R-04].
+- Un log di sessione pesa circa 0,7 MB (due campioni): si legge fino a 8 MB; se la risposta è più grande si interrompe e lo stato è FERMA, con la nota "avvio non verificabile".
+- La regola `logActive = 1` al posto di "file modificato da meno di 3 minuti" è un'ipotesi da validare con V-1 e V-2. Tra l'avvio del processo e la creazione del nuovo file la pagina mostra ancora il log precedente, quindi per qualche secondo lo stato sarà FERMA.
+- Quando la macchina intera si riavvia (dal pannello di Bisect) anche l'interfaccia GIANTS si ferma: lo stato è IRRAGGIUNGIBILE finché non torna su.
 
 ### 4.2 Avanzamento dell'avvio [R-10]
 
-Calcolato sui marcatori osservati nel log completo (tempi dal nome del file):
+Calcolato sui marcatori osservati nei due log di Bisect (tempi dal nome del file; due soli avvii misurati):
 
 | Marcatore | Fase | Tempo tipico | % mostrata |
 |---|---|---|---|
 | (file creato) | PROCESSO | 0:00 | 5 |
-| `Starting multiplayer server game` / `Started network game` | RETE | +1:34 | 15 |
-| `Info: Loading map:` | MAPPA | +2:03 | 20 → 90, interpolato sul tempo (circa 9 min tipici) |
-| `Info: Entered Gameplay` | — | +10:51 | 100 → lo stato passa a IN_ATTESA o IN_GIOCO al refresh successivo |
+| `Starting multiplayer server game` / `Started network game` | RETE | +1:22 … +1:30 | 15 |
+| `Info: Loading map:` | MAPPA | +1:35 … +1:46 | 20 → 90, interpolato sul tempo (circa 75 s tipici) |
+| `Info: Entered Gameplay` | — | +2:48 … +3:03 | 100 → lo stato passa a IN_ATTESA o IN_GIOCO al refresh successivo |
+
+- L'avvio dura circa 3 minuti; su VeryGames erano 11. `StartupPanel` mostra "avvio tipico 3 min".
+- Il nome del file è in ora locale del server: per il tempo trascorso si converte con `SERVER_TIMEZONE`.
 
 ### 4.3 Dati di contorno [R-11]
 
 | Dato | Fonte nel caso normale | Nota |
 |---|---|---|
-| Acceso da | nome del log in corso, solo se l'FTP è già stato letto (passo 4 o analisi) | altrimenti "—, disponibile dopo l'analisi del log" |
+| Acceso da | nome del log più recente, solo se il log è già stato letto (passo 4 o analisi) | altrimenti "—, disponibile dopo l'analisi del log" |
 | Ultimo salvataggio | analisi del log | con l'ora dell'analisi |
 | Ping | TCP; se fallisce, tempo di risposta del feed (`method: 'feed'`) | [R-13] |
 | Ultimo controllo | `checkedAt` | [R-05] |
@@ -294,7 +305,8 @@ Calcolato sui marcatori osservati nel log completo (tempi dal nome del file):
 |---|---|
 | Timeout del feed | stato IRRAGGIUNGIBILE; ping comunque riportato se TCP risponde (nota: "la macchina risponde, l'interfaccia web no") |
 | XML del feed non valido | `500 INTERNAL` con messaggio generico; il client mostra l'ultimo dato e il badge "non aggiornato" [R-05] |
-| FTP non raggiungibile al passo 4 | stato FERMA, con la nota "avvio non verificabile: FTP non raggiungibile" |
+| Log non raggiungibile al passo 4 | stato FERMA, con la nota "avvio non verificabile: log non raggiungibile" |
+| Login GIANTS rifiutato al passo 4 | stato FERMA, con la nota "avvio non verificabile: accesso al pannello rifiutato" |
 | Env mancanti | `500 INTERNAL`, con il nome della variabile mancante solo nei log di Vercel, mai nella risposta [P-04] |
 
 ---
@@ -304,16 +316,19 @@ Calcolato sui marcatori osservati nel log completo (tempi dal nome del file):
 ### 5.1 Pipeline (`core/log/analyze.ts`)
 
 ```
-download in streaming (FTP) → righe → tokenize → rumore → regole → attribuzione → aggregazione
-                                          └→ inventario mod → conflitti
+lettura (login GIANTS + pagina logs.html) → testo → righe → tokenize → rumore → regole → attribuzione → aggregazione
+                                                              └→ inventario mod → conflitti
 ```
 
-1. **Download**: `basic-ftp` scarica in streaming dal file più recente `log_*.txt` della radice (V-2). Le righe si analizzano man mano, senza tenere in memoria i 10 MB [R-40].
+1. **Lettura**: login GIANTS e richiesta della pagina `logs.html` (§6.4). `core/log/parse-log-page.ts` estrae il nome del file (`logFile`), `logActive` e il testo da `<div id="log_textarea">`, decodificando le entità HTML (`&amp;`, `&lt;`, …). Il testo, sotto 1 MB nei campioni, sta in memoria; il limite è 8 MB (§4.1) [R-40].
 2. **Tokenize**: riconosce
    - `AAAA-MM-GG HH:mm:ss.SSS` all'inizio, che è opzionale (l'intestazione ne è senza);
    - il livello, con le forme `Error:`, `Warning:`, `Warning (…):`, `Error (…):`, `Info:`, `file.lua:N: Warning:` e `[TAG]`;
-   - le righe rientrate `=file.lua:N funzione` dopo `LUA call stack:`, che vengono unite al messaggio precedente [R-41].
+   - le righe rientrate `=file.lua:N funzione` dopo `LUA call stack:`, che vengono unite al messaggio precedente [R-41];
+   - fine riga LF e CRLF (il file del server ha CRLF);
+   - le righe di evento senza livello (`NOME joined the game`, `NOME left the game`, `NOME lost connection to the game`, `Game saved successfully`), che alimentano `session` e non i messaggi da spiegare [R-41].
 3. **Rumore**: una riga senza livello che si ripete più di 1000 volte con lo stesso testo normalizzato (numeri → `N`) è rumore. Si conta, non si mostra. La probabile origine è la mod caricata o citata più vicina alla prima occorrenza [R-41].
+   - Nei due log di Bisect nessuna riga senza livello supera 100 ripetizioni, quindi la soglia non scatta; resta per i log con rumore come `Current located pallets` (D-21).
 4. **Regole**: lista ordinata `{ id, pattern: RegExp, title, explanation, action, impact }`. Vince la prima che corrisponde; senza corrispondenza il messaggio va in "non classificato" [R-41].
 5. **Attribuzione**: vedi §5.2 [R-42].
 6. **Aggregazione**: raggruppa per `(mod, regola, livello)` e conserva al massimo 3 esempi per gruppo, così la risposta resta sotto qualche centinaio di KB [R-43].
@@ -334,7 +349,7 @@ download in streaming (FTP) → righe → tokenize → rumore → regole → att
 
 ### 5.3 Regole iniziali (`core/log/rules.ts`)
 
-Nel primo task si ricavano dai campioni le regole che coprono i messaggi più frequenti. Esempi già osservati:
+Nel primo task si ricavano dai campioni le regole che coprono i messaggi più frequenti. Esempi già osservati nei log (le prime sei righe anche su Bisect, con 2, 5, 6, 8, 2 e 42 occorrenze nel log delle 23:54):
 
 | ID | Pattern (semplificato) | Titolo | Impatto |
 |---|---|---|---|
@@ -344,14 +359,23 @@ Nel primo task si ricavano dai campioni le regole che coprono i messaggi più fr
 | `spec-already-exists` | `Specialization '…' already exists` | Funzione registrata due volte | medio |
 | `missing-l10n` | `No l10n file(s) found` | Traduzioni mancanti | basso |
 | `perf-warning` | `Warning (performance)` | Avviso di prestazioni | basso |
+| `deprecated-api` | `… is not available anymore` | Mod con script vecchio: funzione non più disponibile (440 righe) | medio |
+| `duplicate-save-id` | `Duplicated saveId` | Identificatore di salvataggio ripetuto (80) | medio |
+| `xml-not-found` | `Failed to open xml file` | File XML non trovato (49) | medio |
+| `load-areas-missing` | `LOAD AREAS MISSING` | Area di carico mancante in un veicolo | medio |
+| `backslash-path` | `backslash in filepath` | Percorso con barre rovesciate (50) | basso |
+| `duplicate-l10n` | `Duplicate l10n entry` | Testo tradotto ripetuto (41) | basso |
+| `traffic-spline` | `abrupt change of traffic spline direction` | Curva brusca nel traffico della mappa (14) | basso |
+| `distance-textures` | `Using too many distance textures` | Troppe texture a distanza (9) | basso |
 
 - L'obiettivo della v1 è almeno l'80% dei messaggi (Error e Warning) classificati sui campioni. Il resto finisce in "non classificati".
 
 ### 5.4 Inventario e mod scartate [R-30, R-32]
 
 - **Presenti**: le righe `Available mod: (Hash: H) (Version: V) NOME`. La versione può contenere spazi, quindi il nome è l'ultimo token.
-- **Attive**: le righe `adding mod Titolo;versione;autore;NOME HASH`, più i DLC.
-- **Scartate**: presenti ma non attive, con motivo da `Error: Missing title in mod NOME` o da altre regole marcate `discards: true`.
+- **Aggiunte**: le righe `adding mod Titolo;versione;autore;NOME HASH`, DLC `pdlc_*` compresi (9 nel campione, su 11 `Available dlc`). Nome tecnico e hash sono gli ultimi due token; l'autore può contenere virgole.
+- **Caricate**: le righe `Load mod: NOME`, ma contano solo i nomi dell'inventario: esistono righe `Load mod:` che non sono mod (nel campione `Load mod: Screenshot`).
+- **Non aggiunte**: `Available mod` senza `adding mod` (14 nel campione). Sono **scartate** se il log dice perché (`Error: Missing title in mod NOME` o un'altra regola marcata `discards: true`), altrimenti **non caricate**; per queste `inSavegame` dice se il salvataggio le richiede (F-SAVE letto durante l'analisi) [R-32].
 
 ### 5.5 Conflitti [R-33, D-09]
 
@@ -360,7 +384,8 @@ Nel primo task si ricavano dai campioni le regole che coprono i messaggi più fr
 | DUPLICATO | stesso hash con nomi diversi → alta; stesso titolo e autore con nomi diversi → media | alta / media |
 | FS22 | nome che inizia con `FS22_` | media |
 | STACK_ALTRA_MOD | errore attribuito a A con percorso nel call stack di B ≠ A | media |
-| RICHIESTA_ASSENTE | `careerSavegame` `required="true"` non presente in `Available mod` (serve leggere F-SAVE via FTP durante l'analisi) | alta |
+| RICHIESTA_ASSENTE | `careerSavegame` `required="true"` non presente in `Available mod` (F-SAVE si legge dal feed web durante l'analisi, V-10) | alta |
+| NON_CARICATA_NEL_SALVATAGGIO | mod nel salvataggio, presente nel server, ma senza `adding mod` e senza motivo nel log (12 nel campione) | media |
 | SPECIALIZZAZIONE_DOPPIA | `Specialization 'X' already exists for vehicle type 'A.tipo'` | bassa |
 
 ---
@@ -384,13 +409,29 @@ Senza storage condiviso [D-08] un contatore lato server non è affidabile. Per q
 | Analizza log | cookie firmato `fs25_cooldown` con l'ora dell'ultima analisi: il server rifiuta con `429` e `retryAfterSec` se sono passati meno di 60 s. Il client mostra il conto alla rovescia | [R-40, D-07] |
 | Status | il client non chiama più spesso di 60 s; nessun blocco lato server | [R-04] |
 
-- Il cooldown vale per browser: chi cancella i cookie può aggirarlo. È accettabile per un sito tra amici, e lo registro come decisione (D-18).
+- Il cooldown vale per browser: chi cancella i cookie può aggirarlo. È accettabile per un sito con un solo utente (D-35), e lo registro come decisione (D-18).
 
 ### 6.3 Altro
 
 - Header: `Content-Security-Policy` (`default-src 'self'`, immagini `self` e `data:`), `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`, `X-Frame-Options: DENY`.
-- I messaggi di errore e i log di Vercel non includono mai URL del feed, token o credenziali: un helper `redact()` li rimuove [P-04].
-- Il download dell'FTP usa sempre FTPS esplicito, con `secure: true` [P-04].
+- I messaggi di errore e i log di Vercel non includono mai indirizzo del server, URL del feed, token o credenziali (nemmeno nella forma `password=…` di un indirizzo): un helper `redact()` li rimuove [P-04].
+
+### 6.4 Accesso all'interfaccia GIANTS, solo lettura [P-12, D-36, R-40]
+
+`server/sources/giants-web.ts` è l'unico modulo che usa le credenziali admin. Non esporta una funzione generica "invia richiesta": ogni funzione costruisce la richiesta da un modello fisso.
+
+| Richiesta ammessa | Metodo e percorso | Scopo |
+|---|---|---|
+| `login` | metodo e percorso DA VERIFICARE (V-11); nel link del pannello l'accesso passa dai parametri `login`, `username` e `password` di `index.html` | ottenere la sessione admin |
+| `logsPage` | `GET logs.html?lang=en` | pagina con il log Game più recente (e l'elenco dei file) |
+
+- Qualsiasi altro metodo o percorso fa lanciare un errore **prima** di aprire la connessione. Il testo `delete_log` non compare mai nel codice di produzione.
+- Il client non segue reindirizzamenti verso un altro host. Timeout di 8 s per richiesta, risposta limitata a 8 MB.
+- La password non finisce mai in log, errori o risposte (`redact()`), e nemmeno nell'indirizzo mostrato in un errore. Se il login passa da un indirizzo con la password (V-11), l'indirizzo non si registra mai.
+- Se la risposta alla pagina dei log è invece la pagina di accesso, l'errore è `GIANTS_LOGIN_FAILED`.
+- L'eventuale cookie di sessione GIANTS vive solo nella memoria della funzione: mai nel browser, mai in un file. Si riusa finché risponde, altrimenti si rifà il login. V-11 dirà se un accesso dal sito disconnette Davide dal pannello: in quel caso si riduce il numero di login (niente lettura del log a ogni refresh, §4.1).
+- **Rischio accettato (D-36)**: l'interfaccia è HTTP semplice, quindi utente e password viaggiano in chiaro dal sito al server, e l'account può fermare il server e cancellare i log. Se Davide ottiene da Bisect HTTPS o un utente con meno poteri, si passa a quello senza cambiare il resto.
+- **Test** (`tests/giants-readonly.test.ts`): con `fetch` finto, ogni funzione esportata emette solo richieste della lista; un metodo o un percorso diverso viene rifiutato; una ricerca nel codice di produzione non trova `delete_log`.
 
 ---
 
@@ -401,7 +442,7 @@ Senza storage condiviso [D-08] un contatore lato server non è affidabile. Per q
 | Browser (HTTP) | `/api/map` | `private, max-age=300` | [R-12] |
 | Browser (memoria, signals) | ultimo `StatusResponse` | fino al refresh successivo | usato per "non aggiornato" [R-05] |
 | Browser (`sessionStorage`) | ultima `LogAnalysis` | finché la scheda resta aperta | evita di rifare l'analisi cambiando pagina [R-14] |
-| Funzione (memoria) | risultato FTP del passo 4; immagine della mappa | 120 s / 300 s | best effort: Vercel può riusare l'istanza oppure no |
+| Funzione (memoria) | sessione GIANTS (se V-11 la rende riusabile); immagine della mappa | fino a un errore / 300 s | best effort: Vercel può riusare l'istanza oppure no |
 | Condivisa tra utenti | — | — | esclusa nella v1 [D-08] |
 
 ---
@@ -410,13 +451,14 @@ Senza storage condiviso [D-08] un contatore lato server non è affidabile. Per q
 
 | Variabile | Esempio (in `.env.example`, senza valori reali) |
 |---|---|
-| `FEED_BASE_URL` | `http://host:8080` |
-| `FEED_TOKEN` | — |
-| `FTP_HOST`, `FTP_PORT`, `FTP_USER`, `FTP_PASSWORD` | — |
-| `GAME_HOST`, `GAME_PORT` | per il ping |
-| `SAVEGAME_DIR` | `savegame2` |
+| `GIANTS_BASE_URL` | indirizzo e porta dell'interfaccia web GIANTS, per feed, mappa, salvataggio e log (era `FEED_BASE_URL`) |
+| `FEED_TOKEN` | codice del feed |
+| `GIANTS_WEB_USER`, `GIANTS_WEB_PASSWORD` | account admin dell'interfaccia GIANTS, solo per la pagina dei log (D-36, §6.4) |
+| `GAME_HOST`, `GAME_PORT` | host e porta di gioco, per il ping |
 | `AUTH_USER`, `AUTH_PASSWORD_HASH`, `SESSION_SECRET` | — |
-| `SERVER_TIMEZONE` | `Europe/Berlin` (orari del log) |
+| `SERVER_TIMEZONE` | `Europe/Berlin` (orari del log, CET) |
+
+Niente variabili per FTP o SFTP (D-37). Nessun valore di questa tabella, indirizzo e porte compresi, è scritto nelle specs o nel codice [P-04].
 
 `server/config.ts` le valida tutte all'avvio della funzione con un piccolo schema scritto a mano, senza librerie [D-12, P-04].
 
@@ -458,14 +500,14 @@ Tutti i componenti sono `standalone` e scritti in HTML e CSS nostri [D-29, D-28]
 | `AnalyzeButton` | cooldown, conto alla rovescia, avanzamento | R-40 |
 | `PlayerList` | nome, badge Admin, "connesso da X min" | R-20 |
 | `ModTable` | tabella HTML con ricerca e filtri attive / non attive | R-30 |
-| `ModIssues`, `ModDiscarded`, `ModConflicts` | liste ordinate per impatto o affidabilità | R-31…R-33 |
+| `ModIssues`, `ModDiscarded`, `ModConflicts` | liste ordinate per impatto o affidabilità; `ModDiscarded` separa le scartate con motivo dalle non caricate e avvisa se il salvataggio le richiede | R-31…R-33 |
 | `LogFilters`, `LogGroupList` | filtri; gruppi espandibili con `<details>`, esempi e call stack | R-41…R-43 |
 | `Toast` | avvisi temporanei (es. errore di rete), con `role="status"` | R-05 |
 | `Icon` | icona SVG inline scelta per nome | — |
 
 ### 9.3 Stato
 
-- `StatusStore` è un servizio con signals: `status`, `lastError`, `isStale`. Fa polling ogni 60 s (120 s negli stati FERMA e IN_AVVIO) solo con `document.visibilityState === 'visible'`, e richiama subito l'API quando la scheda torna visibile [R-04].
+- `StatusStore` è un servizio con signals: `status`, `lastError`, `isStale`. Fa polling ogni 60 s (120 s nello stato FERMA, §4.1) solo con `document.visibilityState === 'visible'`, e richiama subito l'API quando la scheda torna visibile [R-04].
 - `AnalysisStore` gestisce `analysis`, `cooldownUntil` e `loading`, e salva l'analisi in `sessionStorage` [R-14, R-40].
 - Non serve una libreria di stato: signals e servizi bastano per 5 pagine. Il concetto è vicino a un service con `$scope` condiviso in AngularJS, ma reattivo [D-28].
 
@@ -474,10 +516,10 @@ Tutti i componenti sono `standalone` e scritti in HTML e CSS nostri [D-29, D-28]
 `StatusKpi` è il primo indicatore della riga della Home (§9.6). Mostra:
 - icona ed etichetta dello stato: "In gioco", "In attesa di giocatori", "In avvio", "Partita ferma", "Irraggiungibile";
 - un punto e un bordo del colore dello stato (`--status-*`, §9.5);
-- una riga di supporto, per esempio "5 giocatori connessi su 10" o "Il server risponde, ma la partita non è avviata";
+- una riga di supporto, per esempio "5 giocatori connessi su 8" o "Il server risponde, ma la partita non è avviata";
 - "Acceso da …" e "Salvato alle …" quando il dato è noto [R-11].
 
-Durante l'avvio compare sotto la riga lo `StartupPanel`, a tutta larghezza: barra di avanzamento determinata (un `<div role="progressbar">` con `aria-valuenow`), fase, percentuale, tempo trascorso e "avvio tipico 11 min" [R-10]. È l'unico resto del vecchio "ciclo di vita" (variante B).
+Durante l'avvio compare sotto la riga lo `StartupPanel`, a tutta larghezza: barra di avanzamento determinata (un `<div role="progressbar">` con `aria-valuenow`), fase, percentuale, tempo trascorso e "avvio tipico 3 min" [R-10]. È l'unico resto del vecchio "ciclo di vita" (variante B).
 
 | Stato | Colore | Icona |
 |---|---|---|
@@ -542,15 +584,15 @@ Schermo largo (da 900 px in su):
 │ Monitor  ├───────────────────────────────────────────────────────────────┤
 │          │ ┌────────┐ ┌────────┐ ┌────────┐ ┌────────┐ ┌────────┐        │
 │ ▌ Home   │ │ Stato  │ │Giocat. │ │ Ping   │ │ Mod    │ │Errori  │  riga  │
-│   Utenti │ │In gioco│ │ 5 / 10 │ │ 23 ms  │ │ 1007   │ │log: 212│  KPI   │
+│   Utenti │ │In gioco│ │ 5 / 8  │ │ 23 ms  │ │ 1001   │ │log: 212│  KPI   │
 │   Mod    │ └────────┘ └────────┘ └────────┘ └────────┘ └────────┘        │
 │   Log    │ ┌─ Avvio del server (solo in IN_AVVIO) ───────────────────┐   │
-│          │ │ [▓▓▓▓▓▓▓░░░] Caricamento mappa · 7 min                  │   │
+│          │ │ [▓▓▓▓▓▓▓░░░] Caricamento mappa · 2 min                  │   │
 │          │ └─────────────────────────────────────────────────────────┘   │
 │          │ ┌─ Giocatori online ─┐ ┌─ Partita ──────┐ ┌─ Ultimo log ───┐  │
-│          │ │ T Tommaso   59 min │ │ [mappa]        │ │ (ciambella per │  │
-│          │ │ L LoCapocchio 43   │ │ Illschwang     │ │  impatto)      │  │
-│          │ │ C CarloSchar10 31  │ │ (ciambella     │ │ (barre delle   │  │
+│          │ │ G Giocatore1 59 min│ │ [mappa]        │ │ (ciambella per │  │
+│          │ │ G Giocatore2 43 min│ │ Illschwang     │ │  impatto)      │  │
+│          │ │ G Giocatore3 31 min│ │ (ciambella     │ │ (barre delle   │  │
 │          │ │ ...                │ │  degli slot)   │ │  3 mod)        │  │
 │          │ │                    │ │                │ │ [Analizza log] │  │
 │          │ └────────────────────┘ └────────────────┘ └────────────────┘  │
@@ -569,7 +611,7 @@ Telefono (sotto i 900 px, 360 px minimo):
 │ └────────────────────────┘ │
 │ ┌──────────┐ ┌──────────┐  │
 │ │ Giocat.  │ │ Ping     │  │
-│ │ 5 / 10   │ │ 23 ms    │  │
+│ │ 5 / 8    │ │ 23 ms    │  │
 │ └──────────┘ └──────────┘  │
 │ ┌──────────┐ ┌──────────┐  │
 │ │ Mod      │ │ Errori   │  │
@@ -593,9 +635,9 @@ Indicatori della Home:
 | Indicatore | Valore | Riga di supporto | Fonte |
 |---|---|---|---|
 | Stato | etichetta dello stato (§9.4) | "Acceso da …" o la nota dello stato | `status` |
-| Giocatori | `5 / 10` | "Nessun giocatore connesso" se zero | `status` |
+| Giocatori | `5 / 8` | "Nessun giocatore connesso" se zero | `status` |
 | Ping | `23 ms` | "dal server del sito" e metodo (`tcp` o `feed`) [R-13] | `status.ping` |
-| Mod attive | `1007` | — | `status.activeModCount` |
+| Mod attive | `1001` | "nel salvataggio"; il confronto con le mod aggiunte dal server è nella pagina Mod (R-30) | `status.activeModCount` |
 | Errori nel log | numero di messaggi ad alto impatto, oppure "—" | "Analizzato alle 21:10" oppure "Nessuna analisi: usa Analizza log" | analisi in `sessionStorage` |
 
 ### 9.7 Grafici con Chart.js [D-33]
@@ -623,14 +665,17 @@ Indicatori della Home:
 | Livello | Cosa | Come |
 |---|---|---|
 | Unità `core/` | parser del feed, del salvataggio e del log; `derive-status`; regole; attribuzione; conflitti | Vitest con i fixture in `tests/fixtures/`, test a tabella sui casi di stato |
-| Integrazione `server/` + `api/` | handler con feed, FTP e TCP finti (mock) | Vitest; verifica di codici HTTP, cookie e assenza di segreti nelle risposte |
+| Integrazione `server/` + `api/` | handler con feed, interfaccia GIANTS e TCP finti (mock) | Vitest; verifica di codici HTTP, cookie e assenza di segreti nelle risposte |
 | Componenti Angular | `StatusKpi` (tutti gli stati), `AnalyzeButton` (cooldown), filtri del Log | Vitest con Angular Testing Library o TestBed |
 | Configurazione dei grafici | funzioni pure che producono dati e opzioni di ogni grafico (§9.7) | Vitest, senza canvas |
-| Sicurezza | nessun token negli output: test che serializza ogni risposta e cerca il token finto | Vitest |
-| Manuale | smoke test sulla Preview Vercel prima di ogni merge su `main`; verifiche V-6, V-7, V-8 al primo deploy | checklist in `03-task.md` |
+| Sicurezza | nessun token né password admin negli output: test che serializza ogni risposta e cerca i valori finti | Vitest |
+| Sola lettura | il client GIANTS emette solo le richieste della lista di §6.4; `delete_log` non è nel codice di produzione | Vitest con `fetch` finto, `tests/giants-readonly.test.ts` |
+| Manuale | smoke test sulla Preview Vercel prima di ogni merge su `main`; verifiche V-6, V-7, V-8 al primo deploy e V-11 in T-16 | checklist in `03-task.md` |
 
 **Fixture**: `scripts/make-fixtures.ts` legge `samples/` e produce file ridotti e anonimizzati:
-- nomi dei giocatori sostituiti con `Giocatore1…N`, anche nelle righe `joined the game`;
+- nomi dei giocatori sostituiti con `Giocatore1…N`, anche nelle righe `joined the game`, `left the game` e `lost connection to the game`;
+- BOM e fine riga CRLF dei file originali conservati dove servono ai test del parser;
+- `logs-page.html`: la pagina `logs.html` ricostruita attorno al log anonimizzato (modulo, `log_textarea` con entità HTML, `logActive`), perché il campione reale è un salvataggio del browser con aggiunte di estensioni;
 - rumore ridotto a 200 righe;
 - log tagliato alle sezioni utili, sotto 1 MB.
 
@@ -652,7 +697,8 @@ Comandi: `npm run typecheck` (`tsc --noEmit` su tutti i tsconfig) e `npm test` (
 | R-14 | §3.1, §7, §9.2, §9.7 |
 | R-20 | §3.1, §9.2 |
 | R-30…R-33 | §3.2, §5.4, §5.5 |
-| R-40…R-43 | §5, §6.2, §9.2 |
+| R-32 | §5.4 (non aggiunte: scartate o non caricate) |
+| R-40…R-43 | §5, §6.2, §6.4, §9.2 |
 
 ---
 
@@ -660,11 +706,20 @@ Comandi: `npm run typecheck` (`tsc --noEmit` su tutti i tsconfig) e `npm test` (
 
 | ID | Decisione | Alternative | Motivo |
 |---|---|---|---|
-| D-17 | Il log analizzato è il `log_*.txt` più recente nella **radice** dell'FTP | file in `logs/` | Verificato: la radice contiene la sessione completa, `logs/` file troncati |
-| D-18 | Cooldown dell'analisi con un cookie firmato, per browser | contatore lato server | Senza storage è l'unico limite affidabile; per un sito tra amici basta |
+| ~~D-17~~ | ~~Il log analizzato è il `log_*.txt` più recente nella **radice** dell'FTP~~ (sostituita da D-36 e D-37) | file in `logs/` | Valeva su VeryGames |
+| D-18 | Cooldown dell'analisi con un cookie firmato, per browser | contatore lato server | Senza storage è l'unico limite affidabile; per un solo utente basta |
 | D-19 | Hash della password con `scrypt` di `node:crypto` | bcrypt, argon2 | Nessuna dipendenza nativa da compilare su Vercel |
 | D-20 | Un solo `package.json`, con `core/` puro separato da `server/` e `api/` | monorepo con workspace | Più semplice da gestire per un progetto piccolo |
 | D-21 | Il rumore ripetitivo del log viene escluso dai conteggi | conteggio grezzo | Il 95% delle righe è rumore e falserebbe i totali |
+
+Decisioni del 2026-10-29 per il passaggio a BisectHosting (registrate in `decisioni.md`):
+
+| ID | Decisione | Alternative | Motivo |
+|---|---|---|---|
+| D-34 | Il server passa da VeryGames a BisectHosting; fonti, accesso e campioni delle specs si riallineano | — | Cambio di hosting comunicato da Andrea |
+| D-35 | Un solo utente, Davide, proprietario del server | sito condiviso con gli amici | Scelta di Andrea |
+| D-36 | Il log si legge dalla pagina dei log dell'interfaccia GIANTS con l'account admin, solo richieste di lettura (§6.4) | caricamento manuale; v1 senza log | Scelta di Andrea: comodità di Davide. Rischi accettati e mitigati da P-12 |
+| D-37 | Nessun FTP o SFTP nella v1 | libreria SFTP per `mods/` e `instance_logs/` | Il log e il feed bastano; meno dipendenze e meno segreti |
 
 D-22 (Angular Material, M3) è stata scelta da Andrea il 2026-10-27 e poi sostituita il 2026-10-28, quando ha chiesto un design più da dashboard. Le decisioni D-29…D-33 (CSS puro, sidebar e topbar, stato come indicatore, stile scuro moderno, Chart.js) sono registrate in `decisioni.md` e descritte in §9.4…§9.7. D-23 (card tonale M3) è sostituita da D-31, quindi il mockup Material della Fase 4 è superato: gli schemi di §9.6 sono il riferimento finché non c'è un nuovo mockup.
 
