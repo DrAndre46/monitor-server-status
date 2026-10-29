@@ -533,7 +533,7 @@ Il colore non è mai l'unico indicatore: ogni stato ha anche icona ed etichetta 
 
 ### 9.5 Stile [D-29, D-32, D-11]
 
-- **CSS puro** [D-29]: un file `*.component.css` per componente (incapsulamento predefinito di Angular), più `src/styles/tokens.css` (variabili) e `src/styles/base.css` (reset, tipografia, classi comuni `.card`, `.badge`, `.btn`). Niente SCSS, niente Tailwind, niente libreria di componenti.
+- **CSS puro** [D-29]: un file `nome.css` per componente (incapsulamento predefinito di Angular) [D-40], più `src/styles/tokens.css` (variabili) e `src/styles/base.css` (reset, tipografia, classi comuni `.card`, `.badge`, `.btn`). Niente SCSS, niente Tailwind, niente libreria di componenti.
 - **Tema** [D-11, D-32]: i valori scuri sono la base in `:root`; sotto `@media (prefers-color-scheme: light)` si ridefiniscono quelli chiari, con `color-scheme: dark light`. Nessun interruttore manuale. Nei componenti non si scrive mai un colore: solo `var(--…)`.
 - **Aspetto** [D-32]: card con bordo di 1 px e senza ombre pesanti, densità media, accento verde campagna. L'ispirazione sono dashboard come Vercel, Linear e Grafana, senza copiarne il disegno.
 - **Spazi e forme**: scala `--space-1…6` (4, 8, 12, 16, 24, 32 px); `--radius` 10 px per card e pannelli, 6 px per badge e pulsanti.
@@ -749,7 +749,7 @@ D-22 (Angular Material, M3) è stata scelta da Andrea il 2026-10-27 e poi sostit
 - Commit piccoli: uno per passo logico del task, non uno solo alla fine.
 
 ### 13.4 Stile Angular e TypeScript
-- Guida di stile ufficiale di Angular: nomi dei file `nome.component.ts`, `nome.service.ts`, selettori con prefisso `app-`, una classe per file.
+- Guida di stile ufficiale di Angular (quella del 2025, default di Angular 22) [D-40]: file `nome.ts`, `nome.html`, `nome.css`, `nome.spec.ts`; classi senza suffisso (`App`, non `AppComponent`); selettori con prefisso `app-`; una classe per file. I nomi di guard, interceptor e servizi si confermano prima di T-07 (D-40).
 - Componenti `standalone`; niente `NgModule`.
 - Stato con `signal`, `computed` ed `effect` (§9.3); `ChangeDetectionStrategy.OnPush` su ogni componente.
 - Template con la sintassi `@if`, `@for` e `@switch`, non con `*ngIf` e `*ngFor`.
