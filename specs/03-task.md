@@ -6,7 +6,7 @@ Regole:
 - Commit e codice seguono le convenzioni di `02-design.md` §13.
 - Ogni task si sviluppa sul suo branch `task/T-xx` e si unisce a `dev` con una PR; un rilascio su `main` avviene a fine milestone [D-06].
 - Spunta `[x]` quando Andrea conferma il task.
-- 🔒 = il task contatta il server di gioco, il feed o l'FTP: serve il permesso esplicito di Andrea prima di eseguirlo [P-03].
+- 🔒 = il task contatta il server di gioco, il feed o l'interfaccia GIANTS: serve il permesso esplicito di Andrea prima di eseguirlo [P-03].
 - 👤 = il task richiede un'azione di Andrea (account, impostazioni, segreti).
 
 ---
@@ -38,16 +38,24 @@ Regole:
 - [ ] **T-02 · Collegare Vercel** 👤
   - Requisiti: D-01, D-06, D-13, P-04
   - File: nessuno (configurazione su Vercel), al massimo `vercel.json`
-  - Completato quando: il repo è importato su Vercel, `main` va in produzione, `dev` genera le Preview, le Environment Variables sono inserite da Andrea (mai da Claude).
+  - Completato quando: il repo è importato su Vercel, `main` va in produzione, `dev` genera le Preview, le Environment Variables di `02-design.md` §8 (account admin GIANTS compreso) sono inserite da Andrea (mai da Claude).
   - Test: manuale, verificando che un push su `dev` crei una Preview e non tocchi la produzione.
   - Dipende da: T-01
 
 - [ ] **T-03 · Fixture anonimizzate**
   - Requisiti: P-06, D-15
   - File: `scripts/make-fixtures.ts`, `tests/fixtures/*`
-  - Completato quando: i fixture (feed, savegame, log ridotto sotto 1 MB) sono in git, senza nomi reali né token.
-  - Test: test che verifica che nessun nome presente in `samples/` compaia nei fixture (si salta se `samples/` manca).
+  - Completato quando: i fixture (feed e savegame con BOM, i due log di Bisect ridotti sotto 1 MB, la pagina `logs-page.html` ricostruita) sono in git, senza nomi reali né token.
+  - Test: test che verifica che nessun nome presente in `samples/` compaia nei fixture, anche nelle righe `joined the game`, `left the game` e `lost connection to the game` (si salta se `samples/` manca).
   - Dipende da: T-01
+
+- [ ] **T-35 · Campioni dello stesso momento** 👤
+  - Requisiti: V-3, V-4, V-5, V-12
+  - File: `samples/` (fuori da git), aggiornamento di `samples/LEGGIMI.md`
+  - Completato quando: con il server acceso e almeno due giocatori connessi, entro 5 minuti sono scaricati `feed-2.xml` (feed), `careerSavegame-2.xml` (salvataggio) e la pagina LOG FILES salvata come HTML; i codici e le credenziali non sono comparsi in chat.
+  - Test: nessuno; Claude confronta uptime, conteggio delle mod e giocatori, e aggiorna V-3, V-4 e V-5.
+  - Dipende da: — (non urgente: serve prima di T-25)
+  - 👤 Lo fa Andrea. Se serve, un secondo campione con la partita ferma (V-1) si prende con Davide, per T-28.
 
 ## M1 · Online: stato del server e giocatori (prima versione usabile)
 
@@ -89,7 +97,7 @@ Regole:
 - [ ] **T-08 · Parser del feed**
   - Requisiti: R-12, R-20, R-30
   - File: `core/feed/parse-feed.ts`
-  - Completato quando: dal fixture si ottengono server, slot, giocatori (con `uptime` in minuti) e mod attive; un XML non valido genera un errore tipizzato.
+  - Completato quando: dal fixture si ottengono server, slot (8), giocatori (con `uptime` in minuti) e mod attive (1001, di cui 9 DLC); il BOM iniziale e le entità XML nei titoli (`&amp;`) non danno problemi; un XML non valido genera un errore tipizzato.
   - Test: unità sul fixture del feed acceso e su XML malformato.
   - Dipende da: T-03
 
@@ -143,39 +151,47 @@ Regole:
   - Dipende da: T-09, T-12
 
 - [ ] **T-15 · Primo rilascio e verifiche** 🔒 👤
-  - Requisiti: P-11, V-7, V-8
+  - Requisiti: P-11, V-6, V-7, V-8
   - File: nessuno (PR `dev` → `main`), checklist in questo file
-  - Completato quando: la produzione mostra stato e giocatori reali; il ping TCP funziona oppure si usa il fallback (V-7); il peso della mappa è annotato (V-8).
+  - Completato quando: la produzione mostra stato e giocatori reali, quindi il feed è raggiungibile da Vercel (V-6); il ping TCP funziona oppure si usa il fallback (V-7); il peso della mappa è annotato (V-8).
   - Test: smoke test manuale su Preview e produzione.
   - Dipende da: T-02, T-12, T-13, T-14, T-33
 
 ## M2 · Analisi del log
 
-- [ ] **T-16 · Prova FTPS da Vercel** 🔒
-  - Requisiti: R-40, P-11, V-6, D-17
-  - File: `server/sources/ftp.ts` (connessione, elenco della radice, file `log_*.txt` più recente)
-  - Completato quando: da una Preview Vercel la connessione FTPS riesce e restituisce nome e dimensione del log in corso. Se fallisce, ci si ferma e si propone una modifica alle spec.
-  - Test: integrazione con client FTP finto; prova reale una tantum, con permesso.
-  - Dipende da: T-15
+- [ ] **T-34 · Parser della pagina dei log**
+  - Requisiti: R-40, R-41, D-36
+  - File: `core/log/parse-log-page.ts`
+  - Completato quando: dalla pagina `logs.html` si ottengono nome del file (`logFile`), `logActive` e testo del log, con entità HTML decodificate e righe divise sia su LF sia su CRLF; una pagina di accesso al posto dei log genera un errore tipizzato; una pagina senza `log_textarea` genera un errore tipizzato.
+  - Test: unità su `logs-page.html` (fixture di T-03), su una pagina di accesso finta e su una pagina malformata.
+  - Dipende da: T-03
+
+- [ ] **T-16 · Client dell'interfaccia GIANTS: login e pagina dei log** 🔒 👤
+  - Requisiti: R-40, P-11, P-12, D-36, V-2, V-6, V-11
+  - File: `server/sources/giants-web.ts`, `tests/giants-readonly.test.ts`
+  - Completato quando: il client espone solo `login` e `logsPage` (`02-design.md` §6.4) e rifiuta qualsiasi altra richiesta prima di aprire la connessione; il codice di produzione non contiene `delete_log`; con permesso esplicito di Andrea, da una Preview Vercel il login riesce e la pagina restituisce nome, dimensione e `logActive` del log più recente. Si annotano metodo e percorso del login, durata della sessione e se l'accesso disconnette Davide dal pannello (V-11). Se qualcosa fallisce, ci si ferma e si propone una modifica alle spec.
+  - Test: integrazione con `fetch` finto (lista chiusa, nessun reindirizzamento verso un altro host, password assente da errori e log); prova reale una tantum, con permesso.
+  - Dipende da: T-15, T-34
+  - 👤 Andrea inserisce utente e password admin nelle env di Vercel.
 
 - [ ] **T-17 · Tokenizer del log**
   - Requisiti: R-41
   - File: `core/log/tokenize.ts`
-  - Completato quando: righe con e senza timestamp, tutti i livelli osservati, tag `[X]` e call stack uniti al messaggio.
+  - Completato quando: righe con e senza timestamp, tutti i livelli osservati, tag `[X]` e call stack uniti al messaggio; le righe di evento (`joined the game`, `left the game`, `lost connection to the game`, `Game saved successfully`) sono separate dai messaggi; LF e CRLF danno lo stesso risultato.
   - Test: unità sul fixture del log, con conteggi attesi per livello.
   - Dipende da: T-03
 
 - [ ] **T-18 · Rumore ripetitivo**
   - Requisiti: R-41, D-21
   - File: `core/log/noise.ts`
-  - Completato quando: `Current located pallets` + numero viene riconosciuto come rumore e contato, ma non mostrato.
-  - Test: unità sul fixture.
+  - Completato quando: `Current located pallets` + numero viene riconosciuto come rumore e contato, ma non mostrato; nei log di Bisect nessuna riga supera la soglia.
+  - Test: unità su righe sintetiche `Current located pallets` + numero (i log di Bisect non hanno questo rumore) e sui due log.
   - Dipende da: T-17
 
 - [ ] **T-19 · Inventario delle mod**
   - Requisiti: R-30, R-32
   - File: `core/log/inventory.ts`
-  - Completato quando: presenti = 1000, attive = 1006 + DLC, scartate = 2 con il motivo, e le versioni con spazi vengono lette correttamente (valori del campione).
+  - Completato quando: sul log delle 23:54 presenti = 995, DLC disponibili = 11, aggiunte = 990 (981 mod + 9 DLC), non aggiunte = 14 (2 scartate con `Missing title`, 12 non caricate); le versioni con spazi vengono lette bene e `Load mod: Screenshot` non è contata come mod.
   - Test: unità sul fixture.
   - Dipende da: T-17
 
@@ -196,8 +212,8 @@ Regole:
 - [ ] **T-22 · Analisi completa e API**
   - Requisiti: R-14, R-40, R-43, D-18
   - File: `core/log/analyze.ts`, `api/log/analyze.ts`, `server/auth/cooldown.ts`
-  - Completato quando: `POST /api/log/analyze` scarica in streaming il log e restituisce `LogAnalysis` (max 3 esempi per gruppo); un secondo clic entro 60 s → 429 con `retryAfterSec`.
-  - Test: `analyze` sul fixture, handler con FTP finto, cooldown.
+  - Completato quando: `POST /api/log/analyze` legge il log dall'interfaccia GIANTS e restituisce `LogAnalysis` (max 3 esempi per gruppo); login rifiutato → `502 GIANTS_LOGIN_FAILED`, interfaccia non raggiungibile → `502 LOG_UNAVAILABLE`; un secondo clic entro 60 s → 429 con `retryAfterSec`.
+  - Test: `analyze` sul fixture, handler con interfaccia GIANTS finta, cooldown.
   - Dipende da: T-16, T-18, T-21
 
 - [ ] **T-23 · Pulsante di analisi e pannello Ultimo log nella Home**
@@ -219,21 +235,21 @@ Regole:
 - [ ] **T-25 · API mod e tabella delle mod**
   - Requisiti: R-30
   - File: `api/mods.ts`, `src/app/mods/mod-table.*`
-  - Completato quando: la tabella mostra le mod attive, con ricerca e filtro attive / non attive (le non attive arrivano dall'analisi del log).
+  - Completato quando: la tabella mostra le mod attive, con ricerca e filtro per stato attive / non caricate / scartate (le ultime due arrivano dall'analisi del log).
   - Test: handler e componente.
-  - Dipende da: T-10, T-19
+  - Dipende da: T-10, T-19, T-35
 
-- [ ] **T-26 · Salvataggio e indizi di conflitto**
-  - Requisiti: R-33, D-09
-  - File: `core/savegame/parse-savegame.ts`, `core/log/conflicts.ts`, aggiornamento di `api/log/analyze.ts` (lettura di `careerSavegame.xml` via FTP)
-  - Completato quando: i 5 tipi di indizio sono rilevati con il loro grado di affidabilità.
+- [ ] **T-26 · Salvataggio e indizi di conflitto** 🔒
+  - Requisiti: R-32, R-33, D-09, V-10
+  - File: `core/savegame/parse-savegame.ts`, `core/log/conflicts.ts`, `server/sources/feed.ts` (lettura del salvataggio dal feed web), aggiornamento di `api/log/analyze.ts`
+  - Completato quando: il salvataggio si legge dal feed web (con BOM) e i 6 tipi di indizio sono rilevati con il loro grado di affidabilità; `inSavegame` è valorizzato per le mod non caricate. La richiesta esatta del salvataggio si verifica una tantum, con permesso (V-10).
   - Test: unità per tipo, sui fixture.
   - Dipende da: T-22
 
 - [ ] **T-27 · Pagina Mod: problemi, scartate e conflitti**
   - Requisiti: R-31, R-32, R-33, D-10
   - File: `src/app/mods/*`
-  - Completato quando: le liste sono ordinate per impatto o affidabilità, includono anche le mod con soli avvisi bassi e portano al Log filtrato.
+  - Completato quando: le liste sono ordinate per impatto o affidabilità, includono anche le mod con soli avvisi bassi e portano al Log filtrato; le mod non aggiunte sono divise in scartate (con motivo) e non caricate, con l'avviso se il salvataggio le richiede (R-32).
   - Test: componente.
   - Dipende da: T-25, T-26, T-24
 
@@ -242,7 +258,7 @@ Regole:
 - [ ] **T-28 · Stati "In avvio" e "Partita ferma"** 🔒
   - Requisiti: R-10, R-11, V-1, V-2
   - File: `core/status/derive-status.ts`, `core/status/startup-progress.ts`, `api/status.ts`
-  - Completato quando: con il campione del feed a partita ferma (V-1) lo stato è riconosciuto; l'avvio mostra fase e percentuale; il refresh rallenta a 120 s.
+  - Completato quando: con il campione del feed a partita ferma (V-1) lo stato è riconosciuto; l'avvio mostra fase e percentuale (circa 3 minuti tipici, `02-design.md` §4.2); il refresh resta a 60 s in avvio e rallenta a 120 s in FERMA.
   - Test: test a tabella con i nuovi fixture.
   - Dipende da: campione `feed-fermo.xml`, T-16, T-12
   - Bloccato finché manca V-1.
@@ -259,13 +275,13 @@ Regole:
 ## Dipendenze (sintesi)
 
 ```
-Fondamenta   T-01 → T-02, T-03, T-04, T-30, T-31
+Fondamenta   T-01 → T-02, T-03, T-04, T-30, T-31;  T-35 (👤, senza dipendenze) → T-25
 Accesso      T-04 → T-05 → T-06 → T-07 (anche T-31) → T-32 (anche T-31)
 Stato        T-03 → T-08 ┐
              T-04 → T-09 ┴→ T-10 (anche T-06) → T-11 (anche T-32) → T-12 → T-13, T-14 (anche T-09), T-33
 Rilascio M1  T-02 + T-12 + T-13 + T-14 + T-33 → T-15
-Log (core)   T-03 → T-17 → T-18, T-19, T-20;  T-19 + T-20 → T-21
-Log (API)    T-15 → T-16;  T-16 + T-18 + T-21 → T-22
+Log (core)   T-03 → T-17 → T-18, T-19, T-20;  T-19 + T-20 → T-21;  T-03 → T-34
+Log (API)    T-15 + T-34 → T-16;  T-16 + T-18 + T-21 → T-22
 Log (UI)     T-22 + T-12 + T-33 → T-23 → T-24
 Mod          T-10 + T-19 → T-25;  T-22 → T-26;  T-25 + T-26 + T-24 → T-27
 Avvio        T-16 + T-12 + campione V-1 → T-28
@@ -274,6 +290,9 @@ Chiusura     tutti → T-29 (rilascio v1)
 
 ## Checklist del primo deploy (T-15, T-16)
 - [ ] Web API Interval portato a 60 s nell'interfaccia GIANTS 👤
-- [ ] V-6: FTPS da Vercel `fra1`
-- [ ] V-7: porta 10000 in TCP
+- [ ] V-6: l'interfaccia GIANTS (feed) è raggiungibile da Vercel `fra1`
+- [ ] V-7: la porta di gioco accetta connessioni TCP
 - [ ] V-8: peso dell'immagine della mappa
+- [ ] V-11: login GIANTS (metodo, sessione, effetto sul pannello di Davide) 🔒 👤
+- [ ] Password admin e codice del feed solo nelle env di Vercel; nessun valore nel repository 👤
+- [x] Cambiare la password admin GIANTS e la password di accesso alla partita, incollate in chat il 28/10 👤 (fatto da Andrea il 29/10)

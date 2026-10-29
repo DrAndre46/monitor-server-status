@@ -11,58 +11,63 @@ Ogni requisito indica la **fonte** del dato e cosa resta **DA VERIFICARE**. I pr
 
 ## 0. Fonti dei dati
 
+Dal 2026-10-29 il server è su BisectHosting (D-34). Il sito non accede ai file del server: legge solo l'interfaccia web GIANTS e la porta di gioco (D-36, D-37). Indirizzo, porte e credenziali stanno solo nelle env (P-04).
+
 | ID | Fonte | Accesso | Campione |
 |---|---|---|---|
-| F-FEED | XML `dedicated-server-stats.xml` | HTTP, token | `samples/feed-acceso.xml` |
-| F-MAP | JPG `dedicated-server-stats-map.jpg` | HTTP, token | — |
-| F-SAVE | `careerSavegame` | HTTP (feed) oppure FTPS `savegame2/careerSavegame.xml` | `samples/careerSavegame.xml` |
-| F-LOGDIR | elenco dei `log_*.txt` nella radice (e in `logs/`) | FTPS | screenshot |
-| F-LOG | `/log_AAAA-MM-GG_HH-mm-ss.txt` nella **radice**: log della sessione in corso | FTPS | `samples/log_2026-10-27_16-15-33.txt` |
-| F-CONSOLE | `instance_logs/console.log` | FTPS | `samples/console.log` |
+| F-FEED | XML `dedicated-server-stats.xml` | HTTP, interfaccia web GIANTS, codice (token) | `samples/feed-acceso.xml` |
+| F-MAP | JPG `dedicated-server-stats-map.jpg` | HTTP, codice (token) | — |
+| F-SAVE | `careerSavegame` | HTTP, interfaccia web GIANTS (richiesta esatta DA VERIFICARE, V-10) | `samples/careerSavegame.xml` |
+| F-LOG | pagina `logs.html` dell'interfaccia GIANTS, tipo Game: il log più recente, anche se la sessione è in corso | HTTP, login admin, sola lettura (D-36, P-12) | `samples/log_2026-10-28_23-54-48.txt`, `samples/log_2026-10-28_22-19-16.txt` |
 | F-PING | connessione TCP a host e porta di gioco | TCP | — |
 
-### Osservazioni dai campioni (27/10/2026)
+Cadono rispetto a VeryGames: F-LOGDIR (elenco dei log nella radice dell'FTP) e F-CONSOLE (`instance_logs/console.log`: il campione `console.log.9` ha solo 126 byte).
 
-**F-FEED, partita accesa**
-- `Server`: `name`, `mapName`, `version`, `game`, `mapSize`, `mapOverviewFilename`, `dayTime`.
-- `Slots`: `capacity`, `numUsed`. Contiene un elemento `Player` per ogni slot: quelli liberi hanno solo `isUsed="false"`.
-- `Player` occupato: `isUsed`, `isAdmin`, `uptime`, `x`, `y`, `z`, con il nome come testo.
-- `Mods/Mod`: 1007 voci, cioè le mod attive nella partita (DLC inclusi). Coincidono con le voci `<mod>` di F-SAVE.
+### Osservazioni dai campioni BisectHosting (28–29/10/2026)
+
+**F-FEED, partita accesa** (`feed-acceso.xml`, circa 215 KB)
+- Il file inizia con un BOM UTF-8: il parser deve tollerarlo.
+- `Server`: `name`, `mapName`, `version`, `game`, `mapSize`, `mapOverviewFilename`, `dayTime`. Partita `Illschwang`.
+- `Slots`: `capacity="8"`, `numUsed`. Un elemento `Player` per ogni slot; quelli liberi hanno solo `isUsed="false"`.
+- `Player` occupato: `isUsed`, `isAdmin`, `uptime`, con il nome come testo; `x`, `y`, `z` ci sono solo per alcuni.
+- `Mods/Mod`: 1001 voci con `name`, `author`, `version`, `hash` e il titolo come testo (con entità XML, es. `&amp;`); 9 sono DLC (`pdlc_*`).
 - Sezioni non usate (fuori ambito): `Vehicles`, `Fields`, `Farmlands`.
-- Il campione non contiene il token.
+- Nessun token nel campione.
 
-**F-SAVE**
-- Contiene `<mod modName title version required fileHash>`: 1007 voci, di cui 1 con `required="true"`.
-- Contiene anche dati economici (`money`), che restano fuori ambito.
+**F-SAVE** (`careerSavegame.xml`)
+- Anche qui c'è il BOM. 1001 voci `<mod modName title version required fileHash>`, 9 di DLC e 1 con `required="true"` (la mappa).
+- Le 1001 voci coincidono con quelle del feed.
+- Contiene dati economici (`money`), fuori ambito.
 
-**F-LOG**
-- L'intestazione contiene 1000 righe `Available mod` e le righe `Available dlc`.
-- Ci sono 1006 righe `adding mod` e 1000 righe `Load mod:`.
-- Ci sono righe di errore senza timestamp nell'intestazione, per esempio `Error: Missing title in mod NOME`.
-- I percorsi delle mod hanno la forma `Z:/data/mods/NOME/…`, non `/mods/NOME/`.
-- Ci sono riferimenti alla mod nella forma `'NOME.tipo'`, per esempio `vehicle type 'FS25_Crai2.Crai1000'`.
-- Il campione `log_2026-10-27_16-08-30.txt` si ferma alle 16:11:46, durante il caricamento della mappa: è un avvio interrotto, seguito da un riavvio alle 16:15.
+**F-LOG, pagina `logs.html`** (analizzata sul salvataggio fatto da Andrea; il server non è stato contattato)
+- Una pagina HTML con un modulo (`log_type`: Game, Server, Webserver; `log_file`; pulsanti **Select** e **Delete**). Non ha un download.
+- Il testo del log è dentro `<div id="log_textarea">`, con le entità HTML (`&amp;`, `&lt;`). Lo script della pagina dichiara `logFile`, `logActive` (1 se il file è in scrittura) e `logReadOffset` (byte letti).
+- Il log intero è nella pagina: 733.522 byte con fine riga CRLF, che coincidono con `logReadOffset`. Un aggiornamento in diretta passa da una richiesta `log.json.longpoll` (`offset` in byte), non necessaria alla v1.
+- Il login è richiesto (provato da Andrea in incognito e da telefono). Come funziona il login è DA VERIFICARE (V-11).
+- La pagina elenca 6 file di tipo Game; il più recente è quello della sessione in corso.
 
-**F-LOG, sessione completa** (`log_2026-10-27_16-15-33.txt`, 10,5 MB, 245.717 righe)
-- I timestamp sono in ora locale del server (CET, UTC+1), senza fuso orario.
-- Marcatori dell'avvio: `Starting multiplayer server game (Dedicated Server)` (+1:34 dal nome del file), `Started network game (10000)`, `Loading map` (+2:03), `Entered Gameplay` (+10:51). La mappa da sola impiega circa 9 minuti.
-- `Game saved successfully (savegame2)` ogni 20 minuti, più i salvataggi manuali.
-- **Il log registra ingressi e uscite**: `NOME joined the game` e `NOME left the game`. Questo contraddice il contesto iniziale. Lo storico resta fuori ambito, ma il dato serve come verifica (V-3).
-- 540 `Error:`, 9 `Error (percorso)`, 354 `Warning (percorso)`, 105 `Warning:`, 42 `Warning (performance):`, 53 `LUA call stack`.
-- Il 95% delle righe è "rumore": 116.109 coppie `Current located pallets` + un numero, ogni 50 ms circa, senza nessuna mod citata. È questo rumore a portare il file a 10 MB.
-- Ci sono anche righe `Console command: …` e messaggi di mod senza livello, per esempio `FSN_UnloadBalesEarly: …` e `Real Dirt Color successfully applied to …`.
-- Verificato: questo file si trova nella **radice** dell'FTP. `logs/` contiene invece 5 file del 27/10, tutti tra 560 e 685 KB (ipotesi: copie troncate o sessioni precedenti).
-- DA VERIFICARE: se nella radice c'è sempre e solo il log della sessione in corso, e cosa succede al riavvio (il file passa in `logs/`?).
+**F-LOG, contenuto** (`log_2026-10-28_23-54-48.txt`, 726 KB, 7.283 righe; `log_2026-10-28_22-19-16.txt`, 737 KB, 7.466 righe)
+- I timestamp sono in ora locale del server (CET, UTC+1), senza fuso.
+- L'intestazione ha `Available mod` (995 righe), `Available dlc` (11) e righe `Error:` / `Warning:` senza timestamp (per esempio `Error: Missing title in mod NOME`).
+- Poi `adding mod Titolo;versione;autore;NOME HASH` (990, di cui 9 DLC `pdlc_*`) e `Load mod: NOME` (981 mod; altre righe `Load mod:` non sono mod, per esempio `Load mod: Screenshot`).
+- Marcatori dell'avvio, dal nome del file: `Starting multiplayer server game` (+1:22 / +1:30), `Started network game`, `Loading map` (+1:35 / +1:46), `Entered Gameplay` (+2:48 / +3:03). L'avvio dura circa 3 minuti, non 11 come su VeryGames.
+- `Game saved successfully (savegame2)` ogni 20 minuti.
+- Giocatori: `NOME joined the game`, `NOME left the game` e `NOME lost connection to the game`, con rientri. Nel log delle 22:19 ci sono 5 giocatori e 3 ingressi di uno stesso giocatore. Lo storico resta fuori ambito.
+- Nel log delle 23:54 ci sono circa 550 `Error` e 550 `Warning`, in gran parte ripetuti (es. `… is not available anymore`, 440 righe), più `Warning (performance)` (42) e `LUA call stack` (53).
+- Il rumore `Current located pallets` di VeryGames non compare in questi log; la regola resta (D-21).
+- Il file non ha una riga di chiusura: una sessione finisce senza marcatore.
+- Nessuna password, indirizzo o token nel log.
 
-**F-CONSOLE**
-- Contiene una riga `<data> - Server is starting now!` con l'ora locale CET, e l'errore innocuo `XDG_RUNTIME_DIR`.
+**Mod: feed, salvataggio e log non coincidono**
+- Nel log delle 23:54: 995 mod presenti, 990 aggiunte (981 mod + 9 DLC), 14 presenti ma non aggiunte. Di queste 14, 2 hanno `Missing title in mod NOME`; le altre 12 sono nel salvataggio ma il log non dà nessun motivo.
+- Feed e salvataggio sono di un'ora precedente (1001 voci): i conteggi vanno confrontati solo su campioni presi nello stesso momento (V-12).
 
 ---
 
 ## 1. Accesso
 
 ### R-01 · Login
-Come amico autorizzato voglio entrare con username e password, così vedo il sito.
+Come utente autorizzato (Davide, D-35) voglio entrare con username e password, così vedo il sito.
 - QUANDO l'utente invia credenziali corrette, il sistema DEVE creare una sessione (cookie `HttpOnly`, `Secure`, `SameSite=Lax`, firmato) e mostrare la Home.
 - SE le credenziali sono errate, ALLORA il sistema DEVE mostrare "Credenziali non valide", senza dire quale dei due campi è sbagliato.
 - SE da uno stesso client arrivano troppi tentativi falliti, ALLORA il sistema DEVE rifiutare i tentativi successivi per un certo tempo. Soglia e tempo si decidono nel design.
@@ -105,24 +110,24 @@ Come giocatore voglio capire a colpo d'occhio se posso entrare a giocare.
 |---|---|---|
 | In gioco | F-FEED risponde con la partita e `numUsed ≥ 1` | F-FEED |
 | In attesa di giocatori | F-FEED risponde con la partita e `numUsed = 0` | F-FEED |
-| In avvio | F-FEED non riporta la partita e il log più recente non contiene ancora `Entered Gameplay` | F-FEED + F-LOGDIR + F-LOG |
+| In avvio | F-FEED non riporta la partita e il log più recente è in scrittura (`logActive`) e non contiene ancora `Entered Gameplay` | F-FEED + F-LOG |
 | Partita ferma | L'interfaccia web risponde, ma la partita non è attiva | F-FEED |
 | Irraggiungibile | Il feed non risponde entro il timeout | F-FEED (+ F-PING) |
 
 - QUANDO lo stato è "In attesa di giocatori", il sistema DEVE indicare che il tempo di gioco è in pausa ("Pause Game If Empty").
 - QUANDO lo stato è "In avvio", il sistema DEVE mostrare l'avanzamento in base ai marcatori del log (`Started network game`, `Loading map`, `Entered Gameplay`) e il tempo trascorso dall'avvio.
 - DA VERIFICARE:
-  - la risposta del feed a partita ferma e durante l'avvio (manca il campione);
-  - quale file contiene il log in corso (vedi le osservazioni su F-LOG);
-  - quanto costa controllare l'FTP a ogni aggiornamento, da valutare nel design.
+  - la risposta del feed a partita ferma e durante l'avvio (manca il campione, V-1);
+  - se la pagina dei log mostra sempre per primo il file più recente e se `logActive` indica davvero un file in scrittura (V-2);
+  - quanto costa leggere il log a ogni aggiornamento: nel design lo si legge solo nello stato "senza partita".
 
 ### R-11 · Informazioni di contorno sullo stato
 - Il sistema DEVE mostrare:
-  - "acceso da", cioè l'ora dell'ultimo avvio (fonte F-LOGDIR, dal nome del file più recente, oppure F-CONSOLE);
+  - "acceso da", cioè l'ora dell'ultimo avvio (fonte F-LOG, dal nome del file più recente);
   - l'ultimo salvataggio (fonte F-LOG, ultima riga `Game saved successfully`);
   - il ping (R-13);
   - l'ora dell'ultimo controllo.
-- SE un dato di contorno non è disponibile senza FTP, ALLORA il sistema DEVE mostrarlo solo dopo un'analisi del log (R-40) e segnarlo con l'ora in cui è stato letto.
+- SE un dato di contorno richiede la lettura del log, ALLORA il sistema DEVE mostrarlo solo dopo un'analisi del log (R-40) e segnarlo con l'ora in cui è stato letto.
 
 ### R-12 · Riepilogo della partita
 - Il sistema DEVE mostrare: nome della partita, mappa, versione del gioco, slot occupati sul totale e immagine della mappa.
@@ -133,7 +138,7 @@ Come giocatore voglio capire a colpo d'occhio se posso entrare a giocare.
 ### R-13 · Ping
 - Il sistema DEVE mostrare la latenza in ms tra il backend e il server, con la dicitura "dal server del sito".
 - Fonte: F-PING. SE la porta non accetta connessioni TCP, ALLORA il sistema DEVE usare il tempo di risposta del feed e indicarlo.
-- DA VERIFICARE: se la porta 10000 accetta connessioni TCP (P-11).
+- DA VERIFICARE: se la porta di gioco accetta connessioni TCP (V-7, P-11).
 
 ### R-14 · Riepilogo dell'ultimo log
 - Il sistema DEVE mostrare: ora di avvio, ultimo salvataggio, numero di errori e avvisi divisi per impatto (alto, medio, basso) e le 3 mod con più problemi.
@@ -149,7 +154,7 @@ Come giocatore voglio capire a colpo d'occhio se posso entrare a giocare.
 - Fonte: F-FEED (`Slots/Player`).
 - SE non c'è nessun giocatore, ALLORA il sistema DEVE mostrare "Nessun giocatore connesso".
 - Il sistema NON DEVE mostrare le coordinate `x/y/z`.
-- Verificato: `uptime` è in **minuti** dall'ultimo ingresso. Confrontando le righe `joined the game` del log con il feed, i 5 valori coincidono.
+- `uptime` è in **minuti** dall'ultimo ingresso (verificato su VeryGames; su Bisect da riconfermare con feed e log dello stesso momento, V-12).
 
 ---
 
@@ -157,13 +162,14 @@ Come giocatore voglio capire a colpo d'occhio se posso entrare a giocare.
 
 ### R-30 · Mod presenti e attive
 - Il sistema DEVE mostrare:
-  - il numero di mod presenti sul server (fonte F-LOG, righe `Available mod`; nel campione sono 1000);
-  - il numero di mod attive nella partita (fonte F-FEED `Mods/Mod`, oppure F-SAVE; nel campione sono 1007, DLC inclusi).
-- Il sistema DEVE offrire una ricerca per nome o titolo e un filtro "solo attive" / "solo non attive".
+  - il numero di mod presenti sul server (fonte F-LOG, righe `Available mod`; nel campione sono 995);
+  - il numero di mod nel salvataggio, cioè le mod attive per la partita (fonte F-FEED `Mods/Mod`, oppure F-SAVE; nel campione sono 1001, DLC compresi);
+  - dopo un'analisi, il numero di mod aggiunte dal server (fonte F-LOG, righe `adding mod`; nel campione sono 990, DLC compresi).
+- Il sistema DEVE offrire una ricerca per nome o titolo e un filtro per stato: attive, non caricate, scartate.
 - Per ogni mod il sistema DEVE mostrare: titolo, nome tecnico, autore e versione.
-- La cartella `mod inutili/` NON DEVE essere considerata.
-- Verificato sui campioni: attive (1007) = presenti (1000) + DLC attivi (9) − mod scartate (2).
+- Le mod `pdlc_*` sono DLC di GIANTS e si mostrano come tali.
 - La versione può contenere spazi (es. `1.0.0.0 [RC]`): il parser deve tenerne conto.
+- Su VeryGames "attive = presenti + DLC − scartate"; su Bisect non vale (R-32): V-4 è riaperta.
 
 ### R-31 · Mod con errori
 - Il sistema DEVE elencare le mod a cui sono attribuiti errori o avvisi, ordinate per impatto e poi per numero di messaggi.
@@ -171,11 +177,13 @@ Come giocatore voglio capire a colpo d'occhio se posso entrare a giocare.
 - Per ogni mod il sistema DEVE mostrare il conteggio per impatto e un collegamento ai messaggi nel Log, già filtrati.
 - Fonte: F-LOG, tramite l'analisi R-40.
 
-### R-32 · Mod scartate
-- Il sistema DEVE elencare le mod presenti nella cartella che non sono state caricate, con il motivo se il log lo indica (per esempio `Missing title in mod NOME`).
-- Fonte: F-LOG (confronto tra `Available mod` e `Load mod:`, più gli errori dell'intestazione).
-- Verificato sui campioni: le 2 mod con `Missing title in mod NOME` sono le uniche presenti ma non attive.
-- DA VERIFICARE: se esistono altri messaggi di scarto (servono altri log).
+### R-32 · Mod non caricate e scartate
+- Il sistema DEVE elencare le mod presenti sul server che il server non ha aggiunto alla partita (righe `Available mod` senza la corrispondente `adding mod`), in due gruppi:
+  - **scartate con motivo**: il log dice perché (per esempio `Error: Missing title in mod NOME`);
+  - **non caricate senza motivo**: il log non dice nulla. Se la mod è nel salvataggio (F-SAVE o F-FEED) il sistema DEVE segnalarlo, perché il salvataggio la richiede ma il server non la usa.
+- Fonte: F-LOG (confronto tra `Available mod` e `adding mod`, più gli errori dell'intestazione) e, per il segnale, F-SAVE o F-FEED.
+- Campione (log delle 23:54): 14 mod presenti ma non aggiunte; 2 con `Missing title in mod NOME` e 12 senza motivo, tutte e 12 nel salvataggio.
+- DA VERIFICARE: perché il server non aggiunge quelle 12 mod (V-5) e se esistono altri messaggi di scarto.
 
 ### R-33 · Possibili conflitti
 - Il sistema DEVE mostrare gli indizi di conflitto, ognuno con il tipo e un grado di affidabilità (D-09):
@@ -186,25 +194,28 @@ Come giocatore voglio capire a colpo d'occhio se posso entrare a giocare.
 | Mod con prefisso `FS22_` | nome della mod | media |
 | Errore di una mod avvenuto nel codice di un'altra | `LUA call stack` | media |
 | Mod richiesta dal salvataggio ma assente sul server | F-SAVE `required="true"` contro F-LOG `Available mod` | alta |
+| Mod nel salvataggio ma non aggiunta dal server, senza motivo nel log | F-SAVE o F-FEED contro F-LOG `adding mod` | media (nuovo, dal campione Bisect; vedi R-32) |
 | Stessa specializzazione registrata più volte (`Specialization 'X' already exists`) | F-LOG | bassa |
 
 - Il sistema DEVE presentare gli indizi come "possibili conflitti", mai come certezze (P-09).
-- L'ultima riga della tabella è un indizio nuovo, emerso dal campione: va confermato nel design.
+- Le ultime due righe della tabella sono indizi nuovi, emersi dai campioni: vanno confermati nel design.
 
 ---
 
 ## 6. Log
 
 ### R-40 · Analisi del log su richiesta
-- QUANDO l'utente preme "Analizza log", il sistema DEVE scaricare via FTPS il log più recente, analizzarlo e mostrare il risultato.
+- QUANDO l'utente preme "Analizza log", il sistema DEVE entrare nell'interfaccia GIANTS con l'account admin, leggere il log Game più recente (F-LOG), analizzarlo e mostrare il risultato.
+- Il sistema DEVE usare solo richieste di sola lettura da una lista chiusa (P-12, design §6.4).
 - SE l'ultimo clic risale a meno di 60 s prima, ALLORA il sistema DEVE disabilitare il pulsante e mostrare i secondi mancanti (D-07).
 - Mentre l'analisi è in corso, il sistema DEVE mostrare un indicatore di avanzamento.
-- SE l'FTP non risponde o l'analisi supera il tempo massimo, ALLORA il sistema DEVE mostrare un errore in italiano e lasciare visibile l'analisi precedente, se c'è.
-- Il sistema DEVE mostrare il nome del file analizzato e l'ora dell'analisi.
+- SE l'interfaccia GIANTS non risponde, il login è rifiutato o l'analisi supera il tempo massimo, ALLORA il sistema DEVE mostrare un errore in italiano (senza credenziali né indirizzo) e lasciare visibile l'analisi precedente, se c'è.
+- Il sistema DEVE mostrare il nome del file analizzato, la sua dimensione e l'ora dell'analisi.
 - DA VERIFICARE:
-  - se l'FTPS di VeryGames accetta connessioni da Vercel (P-11);
-  - quale file contiene il log completo;
-  - quanto dura il download di un file da oltre 10 MB, che cresce di circa 2 MB l'ora a causa del rumore.
+  - come funziona il login dell'interfaccia GIANTS e se un accesso dal sito disconnette Davide dal pannello (V-11);
+  - se l'interfaccia è raggiungibile dai server Vercel di `fra1` (V-6);
+  - se la pagina dei log mostra sempre il file più recente (V-2);
+  - quanto dura la lettura di un log più grande: i campioni pesano meno di 1 MB, su VeryGames il rumore portava il file a oltre 10 MB.
 
 ### R-41 · Messaggi spiegati in italiano
 - Il sistema DEVE riconoscere i livelli `Error`, `Warning`, `Warning (percorso)`, `Warning (performance)`, `Info`, le forme `file.lua:N: Warning:` e i tag delle mod come `[NOME_MOD]`.
@@ -212,6 +223,8 @@ Come giocatore voglio capire a colpo d'occhio se posso entrare a giocare.
 - SE un messaggio non corrisponde a nessuna regola, ALLORA il sistema DEVE metterlo nel gruppo "Non classificati", così si vede quali regole aggiungere.
 - Il sistema DEVE unire al messaggio le righe `LUA call stack` che lo seguono e le righe senza timestamp che lo continuano.
 - Il sistema DEVE riconoscere le righe di rumore ripetitivo (es. `Current located pallets`), escluderle dai conteggi e mostrarne solo il totale con la probabile origine.
+- Il sistema DEVE riconoscere le righe di evento senza livello (`NOME joined the game`, `NOME left the game`, `NOME lost connection to the game`, `Game saved successfully`) e non contarle tra i messaggi da spiegare: servono solo alle informazioni di sessione (R-11, R-14).
+- Il sistema DEVE leggere il log con fine riga sia LF sia CRLF.
 - Il sistema DEVE mostrare gli orari del log come ora locale del server (CET/CEST).
 
 ### R-42 · Attribuzione alla mod
@@ -243,7 +256,9 @@ Non vanno proposti né implementati:
 - dati economici e di gioco: soldi, ora di gioco, veicoli, campi, terreni;
 - multi-server (D-12);
 - cache condivisa tra utenti (D-08, rimandata alla v2);
-- scraping del pannello VeryGames (P-03).
+- scraping del pannello di BisectHosting (P-03);
+- qualsiasi azione di scrittura sul server GIANTS: cancellare i log, avviare, fermare o configurare la partita (P-12);
+- accesso FTP o SFTP ai file del server (D-37).
 
 ---
 
@@ -251,12 +266,15 @@ Non vanno proposti né implementati:
 
 | # | Cosa | Come | Requisiti |
 |---|---|---|---|
-| V-1 | Risposta del feed a partita ferma e durante l'avvio | campione `feed-fermo.xml` | R-10 |
-| V-2 | Il log in corso è nella radice (**verificato**). Resta da capire il ciclo di vita al riavvio e il ruolo di `logs/` | osservare la radice e `logs/` dopo un riavvio | R-10, R-11, R-40 |
-| ~~V-3~~ | Unità di `uptime` | **risolto**: minuti | R-20 |
-| ~~V-4~~ | Differenza tra mod attive e presenti | **risolto**: 1000 + 9 DLC − 2 scartate | R-30 |
-| V-5 | Altri messaggi di scarto oltre a `Missing title` | altri log | R-32 |
-| V-6 | FTPS da Vercel `fra1` | primo deploy | R-40 |
-| V-7 | Porta 10000 aperta in TCP | primo deploy | R-13 |
+| V-1 | Risposta del feed a partita ferma e durante l'avvio | campione `feed-fermo.xml` (un avvio o uno stop dal pannello, con permesso di Andrea) | R-10 |
+| V-2 | La pagina `logs.html` mostra per primo il log Game più recente e `logActive` indica un file in scrittura | prima lettura reale da Preview (T-16) | R-10, R-11, R-40 |
+| V-3 | `uptime` del feed in minuti (verificato su VeryGames) | confronto tra feed e log dello stesso momento (V-12) | R-20 |
+| V-4 | Relazione tra mod nel salvataggio, aggiunte e caricate: su VeryGames "1000 + 9 − 2 = 1007" (**riaperta**: su Bisect 995 presenti, 990 aggiunte, 1001 nel salvataggio) | campioni dello stesso momento (V-12) | R-30 |
+| V-5 | Perché il server non aggiunge 12 mod del salvataggio senza messaggi; altri messaggi di scarto oltre a `Missing title` | altri log, domanda a Davide | R-32 |
+| V-6 | L'interfaccia GIANTS (HTTP, porta non standard) è raggiungibile dai server Vercel `fra1` | primo deploy (T-15) | R-40 |
+| V-7 | La porta di gioco accetta connessioni TCP | primo deploy (T-15) | R-13 |
 | V-8 | Peso dell'immagine della mappa | primo deploy | R-12 |
 | V-9 | Chart.js funziona con la CSP `default-src 'self'` (D-33) | Preview con CSP attiva | R-14 |
+| V-10 | Richiesta esatta per il salvataggio (`dedicated-server-savegame.xml`): parametri, codice del feed o sessione admin | prova reale con permesso di Andrea, oppure dal pannello | R-33 |
+| V-11 | Login dell'interfaccia GIANTS: metodo (GET con parametri nell'indirizzo, o POST), cookie o legame con l'IP, durata della sessione, se un accesso dal sito disconnette Davide | prova reale con permesso di Andrea (T-16) | R-40 |
+| V-12 | Campioni dello stesso momento: feed, salvataggio e log presi a distanza di pochi minuti, con giocatori connessi | Andrea li scarica insieme | R-20, R-30, R-32 |
