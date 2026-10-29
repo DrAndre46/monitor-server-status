@@ -27,7 +27,7 @@ Leggi sempre, in quest'ordine, contesto e flusso:
 - `main` = produzione, `dev` = branch di lavoro. Ogni task: `task/T-xx` creato da `dev`, PR verso `dev`.
 - Prima di iniziare un task controlla che `dev` contenga `main` (`git fetch origin && git merge-base --is-ancestor origin/main origin/dev`); se non è così, fermati e chiedi ad Andrea.
 - Si prova in locale; sulla Preview di Vercel solo le verifiche che la richiedono (V-6, V-11), con il permesso di Andrea (🔒).
-- A `main` si arriva solo con la PR di rilascio `dev` → `main` (T-15, T-29), aperta quando Andrea lo chiede.
+- A `main` si arriva solo con la PR di rilascio `dev` → `main` (T-15, T-29), aperta quando Andrea lo chiede e unita con un merge commit (mai squash); dopo il rilascio `dev` si riporta a `main` con un fast-forward.
 - Mai push diretti su `main` o `dev`: pushi solo il branch del task, apri la PR e ti fermi. Vale anche per le modifiche alle sole specs e a questo file.
 
 ## Sicurezza (P-03, P-04, P-12)
