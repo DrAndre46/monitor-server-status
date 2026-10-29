@@ -1,0 +1,23 @@
+# Controlli automatici su ogni PR verso dev e main (D-27, design §13.5).
+# Nessun segreto: i test non usano la rete né variabili d'ambiente reali.
+name: CI
+
+on:
+  pull_request:
+    branches: [dev, main]
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      # Stessa versione di Node di Vercel (D-38)
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24.x
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run lint
+      - run: npm run format:check
+      - run: npm test
