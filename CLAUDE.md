@@ -16,19 +16,21 @@ Leggi sempre, in quest'ordine, contesto e flusso:
 - Se `samples/` manca nella tua sessione, non inventare dati: chiedi ad Andrea.
 
 ## Regole di lavoro
-1. **Un solo task**: quello che Andrea indica, preso da `specs/03-task.md`. Non anticipare altri task. Branch `task/T-xx`, PR verso `dev`.
+1. **Un solo task**: quello che Andrea indica, preso da `specs/03-task.md`. Non anticipare altri task. Si lavora su `dev` (vedi «Flusso dei branch»).
 2. **Fermati e chiedi** se trovi un problema, un conflitto con principi, requisiti o design, una scelta non coperta dalle specifiche, oppure qualcosa segnato `DA VERIFICARE`. Non decidere da solo.
 3. **Come chiedere**: al massimo 4 domande per volta, a scelta multipla, con 2–4 opzioni; la prima è quella che consigli, con il motivo in una riga.
 4. **Non modificare le specifiche di tua iniziativa.** Se una spec è sbagliata, proponi la modifica e aspetta l'ok di Andrea; solo dopo si corregge la spec e poi il codice (P-10).
 5. **Registra ogni decisione approvata** in `specs/decisioni.md`: ID successivo, data, decisione, alternative scartate, motivo. Una decisione sostituita si barra e rimanda alla nuova; non si cancella.
-6. **Chiusura del task**: `npm run typecheck` e `npm test` verdi (dopo T-30, `npm run check`); riassumi in 3 righe cosa hai fatto; spunta `[x]` in `03-task.md` solo quando Andrea conferma; chiedi conferma prima del task successivo.
+6. **Chiusura del task**: `npm run typecheck` e `npm test` verdi (dopo T-30, `npm run check`); riassumi in 3 righe cosa hai fatto e fermati. Spunta `[x]` in `03-task.md`, in un commit a parte, solo quando Andrea conferma; chiedi conferma prima del task successivo.
 
-## Flusso dei branch (D-42)
-- `main` = produzione, `dev` = branch di lavoro. Ogni task: `task/T-xx` creato da `dev`, PR verso `dev`.
-- Prima di iniziare un task controlla che `dev` contenga `main` (`git fetch origin && git merge-base --is-ancestor origin/main origin/dev`); se non è così, fermati e chiedi ad Andrea.
+## Flusso dei branch (D-42, D-44)
+- **Regola ferma: nessuna chat e nessun Claude fa push su `dev` o `main` senza che Andrea lo decida esplicitamente in quel momento.** Un'approvazione data prima, la conferma di un task o l'ok a una decisione non sono un via al push; il via vale per quel solo push. Andrea è sempre l'ultimo a decidere. Vale anche per le modifiche alle sole specs e a questo file.
+- `main` = produzione, `dev` = branch di lavoro. Si lavora direttamente su `dev`, senza un branch né una PR per ogni task. Solo per i task grandi o rischiosi di cui Andrea vuole rivedere il diff, e solo se lo chiede lui: `task/T-xx` creato da `dev` e PR verso `dev`.
+- Parti sempre da `origin/dev`, mai da `main` (è indietro, D-45). Prima di iniziare un task controlla che `dev` contenga `main` (`git fetch origin && git merge-base --is-ancestor origin/main origin/dev`); se non è così, fermati e chiedi ad Andrea.
+- Fai commit piccoli, lancia `npm run check` e **fermati prima del push**: mostra ad Andrea il riepilogo e il diff e aspetta il suo via. Non pushare nemmeno il branch della sessione (`claude/…`) se Andrea non lo chiede in quel momento. Il contenitore della chat è temporaneo: i commit non pushati si perdono se la chat si chiude, quindi non lasciare lavoro importante senza averlo mostrato.
+- Dopo il via di Andrea: `git fetch origin dev`; se `dev` è avanzato, riporta i tuoi commit sopra `origin/dev` con un rebase e rilancia `npm run check`; poi `git push origin HEAD:dev` (spinge il commit corrente sul branch remoto `dev`, qualunque nome abbia il tuo branch locale). Mai `--force`, mai su `main`.
 - Si prova in locale; sulla Preview di Vercel solo le verifiche che la richiedono (V-6, V-11), con il permesso di Andrea (🔒).
-- A `main` si arriva solo con la PR di rilascio `dev` → `main` (T-15, T-29), aperta quando Andrea lo chiede e unita con un merge commit (mai squash); dopo il rilascio `dev` si riporta a `main` con un fast-forward.
-- Mai push diretti su `main` o `dev`: pushi solo il branch del task, apri la PR e ti fermi. Vale anche per le modifiche alle sole specs e a questo file.
+- A `main` si arriva solo con la PR di rilascio `dev` → `main` (T-15, T-29), aperta quando Andrea lo chiede e unita con un merge commit (mai squash); dopo il rilascio `dev` si riporta a `main` con un fast-forward. Fino alla prima pubblicazione `main` non si tocca; poi `specs/` resta fuori da `main` (D-45).
 
 ## Sicurezza (P-03, P-04, P-12)
 - Mai segreti nel codice, nelle spec, nei log, nei commit, nelle PR o in chat: solo variabili d'ambiente (`.env` fuori da git; `.env.example` con i soli nomi). In particolare mai la password admin GIANTS.
