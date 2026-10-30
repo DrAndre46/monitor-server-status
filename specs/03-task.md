@@ -4,8 +4,8 @@ Regole:
 - Ogni task dura al massimo mezza giornata.
 - Ogni task si chiude solo con `npm run typecheck` e `npm test` verdi [P-07]; dopo T-30 con `npm run check` e CI verde.
 - Commit e codice seguono le convenzioni di `02-design.md` §13.
-- Ogni task si sviluppa sul suo branch `task/T-xx` e si unisce a `dev` con una PR; un rilascio su `main` avviene a fine milestone [D-06].
-- Spunta `[x]` quando Andrea conferma il task.
+- Ogni task si sviluppa direttamente su `dev` [D-44]; il branch `task/T-xx` con una PR verso `dev` si usa solo se Andrea lo chiede per quel task. Il push lo decide sempre Andrea. Un rilascio su `main` avviene a fine milestone [D-06].
+- Spunta `[x]`, in un commit a parte, quando Andrea conferma il task.
 - 🔒 = il task contatta il server di gioco, il feed o l'interfaccia GIANTS: serve il permesso esplicito di Andrea prima di eseguirlo [P-03].
 - 👤 = il task richiede un'azione di Andrea (account, impostazioni, segreti).
 
