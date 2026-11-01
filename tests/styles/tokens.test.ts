@@ -1,0 +1,96 @@
+import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { describe, expect, it } from 'vitest';
+
+// Criteri di T-31: contrasto almeno 4,5:1 in entrambi i temi e nessun colore scritto a mano.
+const SRC = join(__dirname, '../../src');
+const tokensCss = readFileSync(join(SRC, 'styles/tokens.css'), 'utf8');
+
+type Theme = Record<string, string>;
+
+function readVars(css: string): Theme {
+  const vars: Theme = {};
+  for (const [, name, value] of css.matchAll(/--([\w-]+):\s*([^;]+);/g)) {
+    vars[name as string] = (value as string).trim();
+  }
+  return vars;
+}
+
+// Sostituisce `var(--x)` con il valore finale, perché --impact-* riusa i colori di stato
+function resolve(theme: Theme, name: string): string {
+  const value = theme[name] ?? '';
+  const ref = /^var\(--([\w-]+)\)$/.exec(value);
+  return ref ? resolve(theme, ref[1] as string) : value;
+}
+
+const [darkCss = '', lightCss = ''] = tokensCss.split('@media');
+const dark = readVars(darkCss);
+const light = { ...dark, ...readVars(lightCss) };
+
+function luminance(hex: string): number {
+  const [r = 0, g = 0, b = 0] = [1, 3, 5]
+    .map((i) => parseInt(hex.slice(i, i + 2), 16) / 255)
+    .map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+function contrast(a: string, b: string): number {
+  const [hi = 0, lo = 0] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+  return (hi + 0.05) / (lo + 0.05);
+}
+
+const TEXT_COLORS = [
+  'text',
+  'text-muted',
+  'accent',
+  'status-playing',
+  'status-waiting',
+  'status-starting',
+  'status-stopped',
+  'status-unreachable',
+  'impact-high',
+  'impact-medium',
+  'impact-low',
+];
+const BACKGROUNDS = ['bg', 'surface', 'surface-raised'];
+
+describe.each([
+  ['scuro', dark],
+  ['chiaro', light],
+])('contrasto, tema %s', (_label, theme) => {
+  it.each(TEXT_COLORS)('%s ha almeno 4,5:1 su sfondo, card e superficie rialzata', (color) => {
+    for (const bg of BACKGROUNDS) {
+      expect(contrast(resolve(theme, color), resolve(theme, bg))).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+
+  it('il testo sul colore d’accento ha almeno 4,5:1', () => {
+    expect(contrast(resolve(theme, 'accent-on'), resolve(theme, 'accent'))).toBeGreaterThanOrEqual(
+      4.5,
+    );
+  });
+
+  it('il bordo dei controlli (--text-muted) ha almeno 3:1 sulla card', () => {
+    expect(
+      contrast(resolve(theme, 'text-muted'), resolve(theme, 'surface')),
+    ).toBeGreaterThanOrEqual(3);
+  });
+});
+
+function listFiles(dir: string): string[] {
+  return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+    const path = join(dir, entry.name);
+    return entry.isDirectory() ? listFiles(path) : [path];
+  });
+}
+
+describe('colori scritti a mano', () => {
+  it('compaiono solo in tokens.css', () => {
+    const hardcoded = /#[0-9a-f]{3,8}\b|\b(?:rgb|rgba|hsl|hsla|oklch|oklab|color-mix)\(/i;
+    const offenders = listFiles(SRC)
+      .filter((file) => /\.(css|html|ts)$/.test(file) && !file.endsWith('tokens.css'))
+      .filter((file) => !file.endsWith('.spec.ts'))
+      .filter((file) => hardcoded.test(readFileSync(file, 'utf8')));
+    expect(offenders).toEqual([]);
+  });
+});
