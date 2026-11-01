@@ -28,7 +28,7 @@ Regole:
   - Dipende da: T-01
   - Nota: il file in `.github/workflows/` può richiedere un permesso aggiuntivo del token GitHub 👤: se il push viene rifiutato, ci si ferma e si chiede ad Andrea di creare il file.
 
-- [ ] **T-31 · Token CSS, stile di base e icone**
+- [x] **T-31 · Token CSS, stile di base e icone**
   - Requisiti: P-08, R-06, D-11, D-29, D-32
   - File: `src/styles/tokens.css`, `src/styles/base.css` (reset, tipografia, classi `.card`, `.badge`, `.btn`), `src/app/shared/icon.*` (componente `Icon` con le icone SVG di §9.5)
   - Completato quando: la pagina vuota usa i token di `02-design.md` §9.5 e segue il tema del sistema (scuro come base, chiaro con `prefers-color-scheme: light`); nei componenti non c'è nessun colore scritto a mano; il contrasto di testo e colori di stato è almeno 4,5:1 in entrambi i temi.
