@@ -1,0 +1,65 @@
+/*
+ * Token di design (02-design.md §9.5, D-11, D-32).
+ * Il tema scuro è la base in :root; il chiaro ridefinisce solo i colori che cambiano.
+ * Nei componenti non si scrive mai un colore: solo var(--…).
+ */
+:root {
+  /* Il browser sceglie lo schema del sistema anche per scrollbar e campi nativi */
+  color-scheme: dark light;
+
+  /* Colori (scuro) */
+  --bg: #0d1210;
+  --surface: #141b17;
+  --surface-raised: #1b2520;
+  --border: #2a3730;
+  --text: #e8efe9;
+  --text-muted: #9fb0a5;
+  --accent: #4ade80;
+  --accent-on: #052e16;
+
+  /* Stati del server */
+  --status-playing: #4ade80;
+  --status-waiting: #60a5fa;
+  --status-starting: #fbbf24;
+  --status-stopped: #9fb0a5;
+  --status-unreachable: #f87171;
+
+  /* Impatto dei messaggi del log: riusa i colori di stato, quindi segue il tema da solo */
+  --impact-high: var(--status-unreachable);
+  --impact-medium: var(--status-starting);
+  --impact-low: var(--status-waiting);
+
+  /* Spazi: 4, 8, 12, 16, 24, 32 px */
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.5rem;
+  --space-6: 2rem;
+
+  /* Forme */
+  --radius: 10px;
+  --radius-sm: 6px;
+
+  /* Tipografia: font di sistema, nessun file da scaricare */
+  --font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+}
+
+@media (prefers-color-scheme: light) {
+  :root {
+    --bg: #f4f7f5;
+    --surface: #ffffff;
+    --surface-raised: #eef2ef;
+    --border: #d5ded8;
+    --text: #14201a;
+    --text-muted: #4f6057;
+    --accent: #166534;
+    --accent-on: #ffffff;
+
+    --status-playing: #166534;
+    --status-waiting: #1d4ed8;
+    --status-starting: #9a5b00;
+    --status-stopped: #4f6057;
+    --status-unreachable: #b91c1c;
+  }
+}
