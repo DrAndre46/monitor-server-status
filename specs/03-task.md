@@ -59,7 +59,7 @@ Regole:
 
 ## M1 · Online: stato del server e giocatori (prima versione usabile)
 
-- [ ] **T-04 · Configurazione e utilità HTTP**
+- [x] **T-04 · Configurazione e utilità HTTP**
   - Requisiti: P-04, R-05, D-12
   - File: `server/config.ts`, `server/http.ts` (risposte JSON, `ApiError`, `redact()`, header di sicurezza), `shared/api-types.ts`
   - Completato quando: le env mancanti generano un errore senza mostrarne i valori; `redact()` rimuove token e credenziali da qualsiasi testo.
