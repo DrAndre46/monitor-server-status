@@ -83,12 +83,14 @@ const MIN_KNOWN_LENGTH = 3;
 const AUTH_HEADER = /\b(authorization|proxy-authorization|cookie|set-cookie)\s*:[^\r\n]*/gi;
 const BEARER = /\bBearer\s+[\w.~+/=-]+/gi;
 const ANY_URL = /https?:\/\/[^\s"'<>]+/gi;
-// Chiavi che portano un segreto: `code` e `user` sono i parametri del feed e del login GIANTS
+// Chiavi che portano un segreto: `code` e `user` sono i parametri del feed e del login GIANTS.
+// Si parte dalla parola chiave, senza prefisso, e il suffisso è limitato a 64 caratteri: con
+// `[\w-]*` prima e dopo, un testo come `token-token-…` faceva crescere il tempo in modo cubico (ReDoS).
 const KEY_VALUE =
-  /\b([\w-]*(?:token|password|passwd|secret|session|cookie)[\w-]*|code|user|username|pwd)(\s*=\s*)("[^"]*"|'[^']*'|[^\s&;,"']+)/gi;
+  /((?:token|password|passwd|secret|session|cookie)[\w-]{0,64}|\bcode|\buser|\busername|\bpwd)(\s*=\s*)("[^"]*"|'[^']*'|[^\s&;,"']+)/gi;
 // Forma JSON o di oggetto (`"password": "x"`). Qui `code` manca: `code: 'ECONNREFUSED'` serve a capire l'errore
 const KEY_COLON =
-  /(["']?\b[\w-]*(?:token|password|passwd|secret)[\w-]*["']?\s*:\s*)("[^"]*"|'[^']*'|[^\s,}&]+)/gi;
+  /((?:token|password|passwd|secret)[\w-]{0,64}["']?\s*:\s*)("[^"]*"|'[^']*'|[^\s,}&]+)/gi;
 const IPV4 = /\b(?:\d{1,3}\.){3}\d{1,3}(?::\d{1,5})?\b/g;
 
 /** Un valore può comparire così com'è o codificato in un indirizzo (`%20`, `+`). */

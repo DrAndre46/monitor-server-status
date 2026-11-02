@@ -219,6 +219,20 @@ describe('redact: modelli riconoscibili senza configurazione', () => {
     expect(redact(plain)).toBe(plain);
   });
 
+  it('nasconde il valore anche quando la chiave ha un prefisso molto lungo', () => {
+    const prefix = 'x'.repeat(200);
+    expect(redact(`${prefix}token=abc123`)).toBe(`${prefix}token=[nascosto]`);
+  });
+
+  it('resta veloce con testi lunghi fatti di parole chiave ripetute (niente ReDoS)', () => {
+    // Con le espressioni di prima `token-` x 800 (circa 5 KB) impiegava oltre 4 secondi
+    for (const text of ['token-'.repeat(800), 'a-'.repeat(20_000), 'password'.repeat(2_000)]) {
+      const start = performance.now();
+      redact(text);
+      expect(performance.now() - start).toBeLessThan(500);
+    }
+  });
+
   it('è idempotente', () => {
     const once = redact('GET http://h.example.test/x?code=abc password=pw Bearer abc', CONFIG);
     expect(redact(once, CONFIG)).toBe(once);
