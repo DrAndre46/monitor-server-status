@@ -95,9 +95,10 @@ const LOGS_PAGE_NOTICE = `<!--
   modulo con log_type e log_file, il contenitore log_textarea con il log e le entità HTML, e uno script con
   logFile, logActive e logReadOffset. Metodo e azione del modulo, nomi dei pulsanti e il resto del markup
   sono inventati e non vanno presi come il formato vero (P-09). Il log è quello anonimizzato, con fine riga CRLF.
+  Delle entità §0 documenta solo &amp; e &lt;: scrivere > come &gt; è un'ipotesi, DA VERIFICARE sulla pagina reale (V-2).
 -->`;
 
-/** Entità HTML del testo del log (§0: `&amp;`, `&lt;`); `>` non serve ma il server lo codifica di solito. */
+/** Entità HTML del testo del log (§0: `&amp;`, `&lt;`); `&gt;` per `>` è un'ipotesi, DA VERIFICARE (V-2). */
 function escapeHtml(text: string): string {
   return text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 }
