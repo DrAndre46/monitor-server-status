@@ -42,7 +42,7 @@ Regole:
   - Test: manuale, verificando che un push su `dev` crei una Preview e non tocchi la produzione.
   - Dipende da: T-01
 
-- [ ] **T-03 · Fixture anonimizzate**
+- [x] **T-03 · Fixture anonimizzate**
   - Requisiti: P-06, D-15
   - File: `scripts/make-fixtures.ts`, `tests/fixtures/*`
   - Completato quando: i fixture (feed e savegame con BOM, i due log di Bisect ridotti sotto 1 MB, la pagina `logs-page.html` ricostruita) sono in git, senza nomi reali né token.
