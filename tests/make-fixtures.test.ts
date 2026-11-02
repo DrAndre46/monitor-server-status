@@ -3,10 +3,13 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import {
+  LOGS_PAGE_FILE,
+  LOGS_PAGE_SOURCE,
   SAMPLE_FILES,
   anonymize,
   assertNoNames,
   buildFixtures,
+  buildLogsPage,
   extractPlayerNames,
 } from '../scripts/make-fixtures';
 
@@ -103,6 +106,45 @@ describe.skipIf(!existsSync(samplesDir))('fixture contro i campioni reali (serve
     const fixtures = buildFixtures(samples);
     for (const file of SAMPLE_FILES)
       expect(read(fixturesDir, file) === fixtures[file], file).toBe(true);
+  });
+});
+
+describe('logs-page.html ricostruita', () => {
+  const page = read(fixturesDir, LOGS_PAGE_FILE);
+  const textarea = /<div id="log_textarea">([\s\S]*?)<\/div>/.exec(page)?.[1] ?? '';
+  const decode = (t: string): string =>
+    t.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
+
+  it('dichiara in un commento di essere ricostruita e non copiata dal server', () => {
+    expect(page).toMatch(/<!--[\s\S]*RICOSTRUITO[\s\S]*NON è copiato dal server[\s\S]*-->/);
+  });
+
+  it('ha il modulo con log_type e log_file', () => {
+    expect(page).toMatch(/<form[^>]*>[\s\S]*name="log_type"[\s\S]*name="log_file"[\s\S]*<\/form>/);
+    expect(page).toContain('<option value="Game" selected>');
+  });
+
+  it('il testo del log nel div, una volta decodificate le entità, è il log anonimizzato con CRLF', () => {
+    const log = read(fixturesDir, LOGS_PAGE_SOURCE).replace(/\n/g, '\r\n');
+    expect(decode(textarea) === log).toBe(true);
+    // Il log ha `&` e `>`: nel contenitore devono essere entità e nessun `<` può restare grezzo
+    expect(textarea).toContain('&amp;');
+    expect(textarea).toContain('&gt;');
+    expect(textarea).not.toMatch(/[<>]|&(?!amp;|lt;|gt;)/);
+  });
+
+  it('lo script dichiara logFile, logActive e logReadOffset uguale ai byte del testo', () => {
+    const script = /<script>([\s\S]*?)<\/script>/.exec(page)?.[1] ?? '';
+    expect(script).toContain(`var logFile = "${LOGS_PAGE_SOURCE}"`);
+    expect(script).toContain('var logActive = 1');
+    const offset = Number(/var logReadOffset = (\d+)/.exec(script)?.[1]);
+    expect(offset).toBe(Buffer.byteLength(decode(textarea), 'utf8'));
+  });
+
+  it('buildLogsPage codifica & e < nel testo e conta i byte dopo il CRLF', () => {
+    const out = buildLogsPage('a & b <c>\nx', 'log_2026-10-28_23-54-48.txt');
+    expect(out).toContain('<div id="log_textarea">a &amp; b &lt;c&gt;\r\nx</div>');
+    expect(out).toContain('var logReadOffset = 12;');
   });
 });
 

@@ -85,6 +85,51 @@ export function assertNoNames(text: string, names: string[], file: string): void
   });
 }
 
+/** Log più recente: è quello che la pagina ricostruita mostra come «in scrittura». */
+export const LOGS_PAGE_SOURCE = 'log_2026-10-28_23-54-48.txt';
+export const LOGS_PAGE_FILE = 'logs-page.html';
+
+const LOGS_PAGE_NOTICE = `<!--
+  RICOSTRUITO da zero con scripts/make-fixtures.ts: NON è copiato dal server.
+  Il campione reale di logs.html non è disponibile, quindi qui c'è solo ciò che 01-requisiti.md §0 descrive:
+  modulo con log_type e log_file, il contenitore log_textarea con il log e le entità HTML, e uno script con
+  logFile, logActive e logReadOffset. Metodo e azione del modulo, nomi dei pulsanti e il resto del markup
+  sono inventati e non vanno presi come il formato vero (P-09). Il log è quello anonimizzato, con fine riga CRLF.
+-->`;
+
+/** Entità HTML del testo del log (§0: `&amp;`, `&lt;`); `>` non serve ma il server lo codifica di solito. */
+function escapeHtml(text: string): string {
+  return text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+
+/** Ricostruisce la pagina dei log attorno a un log già anonimizzato (design §10). */
+export function buildLogsPage(logText: string, logFile: string): string {
+  // Nella pagina reale il testo ha CRLF e `logReadOffset` coincide con i suoi byte (§0)
+  const crlf = logText.replace(/\r?\n/g, '\r\n');
+  const offset = Buffer.byteLength(crlf, 'utf8');
+  const others = SAMPLE_FILES.filter((f) => f.startsWith('log_') && f !== logFile);
+  const option = (file: string, selected: boolean): string =>
+    `<option value="${file}"${selected ? ' selected' : ''}>${file}</option>`;
+  return [
+    '<!doctype html>',
+    LOGS_PAGE_NOTICE,
+    '<html lang="en">',
+    '<head><meta charset="utf-8"><title>Logs</title></head>',
+    '<body>',
+    '<form method="get" action="logs.html">',
+    '<select name="log_type"><option value="Game" selected>Game</option><option value="Server">Server</option><option value="Webserver">Webserver</option></select>',
+    `<select name="log_file">${option(logFile, true)}${others.map((f) => option(f, false)).join('')}</select>`,
+    '<button type="submit">Select</button>',
+    '<button type="submit">Delete</button>',
+    '</form>',
+    `<div id="log_textarea">${escapeHtml(crlf)}</div>`,
+    `<script>var logFile = "${logFile}"; var logActive = 1; var logReadOffset = ${offset};</script>`,
+    '</body>',
+    '</html>',
+    '',
+  ].join('\n');
+}
+
 /** Funzione pura: campioni in ingresso, fixture in uscita (stessi nomi di file, BOM e fine riga invariati). */
 export function buildFixtures(samples: Record<string, string>): Record<string, string> {
   const names = extractPlayerNames(samples);
@@ -93,6 +138,11 @@ export function buildFixtures(samples: Record<string, string>): Record<string, s
     fixtures[file] = anonymize(text, names);
     assertNoNames(fixtures[file], names, file);
   }
+  // La pagina nasce dal log già anonimizzato, ma il controllo sui nomi vale anche per lei
+  const source = fixtures[LOGS_PAGE_SOURCE];
+  if (source === undefined) throw new Error(`Manca ${LOGS_PAGE_SOURCE} tra i campioni.`);
+  fixtures[LOGS_PAGE_FILE] = buildLogsPage(source, LOGS_PAGE_SOURCE);
+  assertNoNames(fixtures[LOGS_PAGE_FILE], names, LOGS_PAGE_FILE);
   return fixtures;
 }
 
