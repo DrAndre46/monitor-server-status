@@ -66,7 +66,7 @@ Regole:
   - Test: unità su validazione della config e su `redact()`.
   - Dipende da: T-01
 
-- [ ] **T-05 · Hash della password e sessione firmata**
+- [x] **T-05 · Hash della password e sessione firmata**
   - Requisiti: R-01, R-02, D-03, D-19
   - File: `server/auth/password.ts`, `server/auth/session.ts`, `scripts/hash-password.ts`
   - Completato quando: `npm run hash-password` genera l'hash; il cookie si firma, si verifica e scade; una firma alterata viene rifiutata.
