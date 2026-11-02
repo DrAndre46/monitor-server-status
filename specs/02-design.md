@@ -672,12 +672,11 @@ Indicatori della Home:
 | Sola lettura | il client GIANTS emette solo le richieste della lista di §6.4; `delete_log` non è nel codice di produzione | Vitest con `fetch` finto, `tests/giants-readonly.test.ts` |
 | Manuale | smoke test sulla Preview Vercel prima di ogni merge su `main`; verifiche V-6, V-7, V-8 al primo deploy e V-11 in T-16 | checklist in `03-task.md` |
 
-**Fixture**: `scripts/make-fixtures.ts` legge `samples/` e produce file ridotti e anonimizzati:
+**Fixture**: `scripts/make-fixtures.ts` legge `samples/` e produce file anonimizzati:
 - nomi dei giocatori sostituiti con `Giocatore1…N`, anche nelle righe `joined the game`, `left the game` e `lost connection to the game`;
 - BOM e fine riga CRLF dei file originali conservati dove servono ai test del parser;
 - `logs-page.html`: la pagina `logs.html` ricostruita attorno al log anonimizzato (modulo, `log_textarea` con entità HTML, `logActive`), perché il campione reale è un salvataggio del browser con aggiunte di estensioni;
-- rumore ridotto a 200 righe;
-- log tagliato alle sezioni utili, sotto 1 MB.
+- log interi, senza tagli [D-47]: i due log di Bisect pesano già meno di 1 MB (726–737 KB) e non hanno rumore ripetitivo (§5.3). Un log più grande o con rumore, come quelli di VeryGames, andrebbe ridotto a 200 righe di rumore e tagliato alle sezioni utili, sotto 1 MB: lo si aggiunge allo script solo se serve.
 
 Nessun test dipende dalla rete.
 
