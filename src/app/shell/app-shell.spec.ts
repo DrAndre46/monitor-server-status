@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Auth } from '../core/auth';
 import { AppShell } from './app-shell';
 
@@ -46,6 +46,12 @@ function pressEscape(dialog: HTMLDialogElement): void {
   if (!cancel.defaultPrevented) dialog.close();
 }
 
+// La finestra di jsdom è larga 1024 px: la larghezza si imposta a mano, poi si avvisa con "resize"
+function resizeWindowTo(width: number): void {
+  Object.defineProperty(window, 'innerWidth', { configurable: true, value: width });
+  window.dispatchEvent(new Event('resize'));
+}
+
 function text(element: Element | null | undefined): string {
   return element?.textContent?.trim() ?? '';
 }
@@ -71,6 +77,11 @@ describe('AppShell', () => {
   let fixture: ComponentFixture<AppShell>;
   let element: HTMLElement;
   let dialog: HTMLDialogElement;
+  const originalWidth = window.innerWidth;
+
+  afterEach(() => {
+    Object.defineProperty(window, 'innerWidth', { configurable: true, value: originalWidth });
+  });
 
   beforeEach(async () => {
     logout.mockReset();
@@ -109,6 +120,10 @@ describe('AppShell', () => {
     ]);
 
     expect(items).toEqual(EXPECTED_ITEMS);
+  });
+
+  it('il nome del sito sta dentro il nav, quindi dentro un landmark', () => {
+    expect(text(sidebar()?.querySelector('nav .brand'))).toBe('FS25 Monitor');
   });
 
   it('evidenzia solo la voce della pagina aperta e ne mostra il titolo nella topbar', async () => {
@@ -158,6 +173,23 @@ describe('AppShell', () => {
     pressEscape(dialog);
 
     expect(dialog.open).toBe(false);
+  });
+
+  it('il menu aperto si chiude se la finestra raggiunge i 900 px (la sidebar fissa torna visibile)', async () => {
+    await openMenu();
+
+    resizeWindowTo(900);
+
+    expect(dialog.open).toBe(false);
+  });
+
+  it('il menu aperto resta aperto se la finestra resta sotto i 900 px', async () => {
+    await openMenu();
+
+    resizeWindowTo(899);
+
+    expect(dialog.open).toBe(true);
+    expect(dialog.close).not.toHaveBeenCalled();
   });
 
   it('il menu si chiude con il pulsante ✕', async () => {

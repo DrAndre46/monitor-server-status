@@ -11,6 +11,9 @@ import { Icon } from '../shared/icon';
 import { NAV_ITEMS, NAV_MATCH, Sidebar } from './sidebar';
 import { Topbar } from './topbar';
 
+// Larghezza da cui la sidebar è fissa: la stessa del `@media (min-width: 900px)` di app-shell.css e topbar.css
+const DESKTOP_MIN_WIDTH = 900;
+
 /** Struttura delle pagine protette: sidebar, topbar, contenuto e menu mobile (D-30, 02-design.md §9.6). */
 @Component({
   selector: 'app-shell',
@@ -18,6 +21,8 @@ import { Topbar } from './topbar';
   templateUrl: './app-shell.html',
   styleUrl: './app-shell.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  // Ascolta il resize della finestra, come $(window).on('resize', …) in AngularJS
+  host: { '(window:resize)': 'closeMenuOnDesktop()' },
 })
 export class AppShell {
   private readonly router = inject(Router);
@@ -41,5 +46,12 @@ export class AppShell {
 
   protected closeMenu(): void {
     this.menu().nativeElement.close();
+  }
+
+  // Se la finestra si allarga a menu aperto (es. si ruota un tablet) la sidebar fissa torna visibile:
+  // il dialog modale resterebbe sopra la pagina senza più il ☰ per chiuderlo
+  protected closeMenuOnDesktop(): void {
+    const dialog = this.menu().nativeElement;
+    if (dialog.open && window.innerWidth >= DESKTOP_MIN_WIDTH) dialog.close();
   }
 }
