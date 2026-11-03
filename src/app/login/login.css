@@ -1,0 +1,49 @@
+.login {
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  padding: var(--space-4);
+}
+
+.login-card {
+  width: 100%;
+  max-width: 24rem;
+  display: grid;
+  gap: var(--space-4);
+}
+
+.intro {
+  color: var(--text-muted);
+}
+
+.field {
+  display: grid;
+  gap: var(--space-1);
+}
+
+label {
+  font-weight: 500;
+}
+
+/* Bordo con --text-muted: il campo si distingue dalla card anche con poco contrasto (P-08) */
+input {
+  width: 100%;
+  min-height: 2.5rem;
+  padding: var(--space-2) var(--space-3);
+  background: var(--bg);
+  border: 1px solid var(--text-muted);
+  border-radius: var(--radius-sm);
+}
+
+/* L'errore ha icona e testo: il colore non è l'unico indicatore (P-08) */
+.error {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  color: var(--status-unreachable);
+}
+
+.error app-icon {
+  flex: none;
+  margin-top: 0.125rem;
+}
