@@ -64,6 +64,9 @@
   opacity: 0.75;
 }
 
+/* Almeno 44 × 44 px, come il ☰ della topbar */
 .close-button {
+  min-width: 2.75rem;
+  min-height: 2.75rem;
   padding-inline: var(--space-2);
 }

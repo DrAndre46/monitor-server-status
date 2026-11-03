@@ -1,10 +1,11 @@
-<div class="brand-row">
-  <p class="brand">FS25 Monitor</p>
-  <!-- Qui il menu mobile inserisce il pulsante ✕ (come ng-transclude in AngularJS) -->
-  <ng-content />
-</div>
-
+<!-- Il nome del sito sta dentro il nav: così nessun contenuto resta fuori da un landmark (a11y) -->
 <nav aria-label="Pagine del sito">
+  <div class="brand-row">
+    <p class="brand">FS25 Monitor</p>
+    <!-- Qui il menu mobile inserisce il pulsante ✕ (come ng-transclude in AngularJS) -->
+    <ng-content />
+  </div>
+
   <ul>
     @for (item of items; track item.path) {
     <li>
