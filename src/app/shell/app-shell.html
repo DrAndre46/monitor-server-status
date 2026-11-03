@@ -1,0 +1,24 @@
+<div class="layout">
+  <app-sidebar class="sidebar" />
+
+  <div class="main">
+    <app-topbar [heading]="heading()" (menuOpen)="openMenu()" />
+    <main class="content">
+      <router-outlet />
+    </main>
+  </div>
+</div>
+
+<!-- Menu dei telefoni: il <dialog> nativo gestisce già focus e tasto Esc (02-design.md §9.6) -->
+<dialog #menu class="menu" aria-label="Menu">
+  <app-sidebar (itemSelected)="closeMenu()">
+    <button
+      class="btn close-button"
+      type="button"
+      aria-label="Chiudi il menu"
+      (click)="closeMenu()"
+    >
+      <app-icon name="close" />
+    </button>
+  </app-sidebar>
+</dialog>

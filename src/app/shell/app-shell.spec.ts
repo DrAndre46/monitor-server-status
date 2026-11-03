@@ -1,0 +1,205 @@
+import { ChangeDetectionStrategy, Component } from '@angular/core';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { Router, provideRouter } from '@angular/router';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { Auth } from '../core/auth';
+import { AppShell } from './app-shell';
+
+// Pagina finta: qui conta solo la shell, non il contenuto delle pagine
+@Component({
+  selector: 'app-fake-page',
+  template: '',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+class FakePage {}
+
+// Nel test le 4 rotte esistono tutte, così si prova la voce attiva anche per le pagine future
+const ROUTES = [
+  { path: '', pathMatch: 'full' as const, component: FakePage },
+  { path: 'utenti', component: FakePage },
+  { path: 'mod', component: FakePage },
+  { path: 'log', component: FakePage },
+];
+
+const EXPECTED_ITEMS = [
+  ['Home', '/', 'home'],
+  ['Utenti online', '/utenti', 'users'],
+  ['Mod', '/mod', 'mods'],
+  ['Log', '/log', 'log'],
+];
+
+// jsdom non implementa showModal() e close() di <dialog>: li si imita come fa il browser,
+// che con showModal() apre il dialog in modo modale e con close() lo chiude.
+function fakeDialogMethods(dialog: HTMLDialogElement): void {
+  dialog.showModal = vi.fn(() => {
+    dialog.open = true;
+  });
+  dialog.close = vi.fn(() => {
+    dialog.open = false;
+  });
+}
+
+// Esc su un dialog modale: il browser emette "cancel" e, se nessuno lo annulla, chiude il dialog
+function pressEscape(dialog: HTMLDialogElement): void {
+  const cancel = new Event('cancel', { cancelable: true });
+  dialog.dispatchEvent(cancel);
+  if (!cancel.defaultPrevented) dialog.close();
+}
+
+function text(element: Element | null | undefined): string {
+  return element?.textContent?.trim() ?? '';
+}
+
+function links(scope: Element | null): HTMLAnchorElement[] {
+  return Array.from(scope?.querySelectorAll('a') ?? []);
+}
+
+function buttonByText(element: HTMLElement, label: string): HTMLButtonElement {
+  const button = Array.from(element.querySelectorAll('button')).find((b) => text(b) === label);
+  if (button === undefined) throw new Error(`Pulsante «${label}» non trovato`);
+  return button;
+}
+
+function buttonByLabel(element: HTMLElement, label: string): HTMLButtonElement {
+  const button = element.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`);
+  if (button === null) throw new Error(`Pulsante «${label}» non trovato`);
+  return button;
+}
+
+describe('AppShell', () => {
+  const logout = vi.fn<() => Promise<void>>();
+  let fixture: ComponentFixture<AppShell>;
+  let element: HTMLElement;
+  let dialog: HTMLDialogElement;
+
+  beforeEach(async () => {
+    logout.mockReset();
+    TestBed.configureTestingModule({
+      providers: [provideRouter(ROUTES), { provide: Auth, useValue: { logout } }],
+    });
+    fixture = TestBed.createComponent(AppShell);
+    element = fixture.nativeElement as HTMLElement;
+    await navigate('/');
+    const found = element.querySelector('dialog');
+    if (found === null) throw new Error('Menu mobile non trovato');
+    dialog = found;
+    fakeDialogMethods(dialog);
+  });
+
+  async function navigate(url: string): Promise<void> {
+    await TestBed.inject(Router).navigateByUrl(url);
+    await fixture.whenStable();
+  }
+
+  // La sidebar fissa, quella visibile da 900 px in su; l'altra copia sta nel menu mobile
+  function sidebar(): Element | null {
+    return element.querySelector('.layout app-sidebar');
+  }
+
+  async function openMenu(): Promise<void> {
+    buttonByLabel(element, 'Apri il menu').click();
+    await fixture.whenStable();
+  }
+
+  it('mostra le 4 voci, ognuna con la sua icona e il suo indirizzo', () => {
+    const items = links(sidebar()).map((a) => [
+      text(a),
+      a.getAttribute('href'),
+      a.querySelector('svg')?.getAttribute('data-icon'),
+    ]);
+
+    expect(items).toEqual(EXPECTED_ITEMS);
+  });
+
+  it('evidenzia solo la voce della pagina aperta e ne mostra il titolo nella topbar', async () => {
+    const cases: [url: string, label: string][] = [
+      ['/', 'Home'],
+      ['/utenti', 'Utenti online'],
+      ['/mod', 'Mod'],
+      ['/log?mod=FS25_Prova', 'Log'], // il filtro del Log (§9.1) non spegne la voce
+    ];
+    for (const [url, label] of cases) {
+      await navigate(url);
+
+      const active = links(sidebar()).filter((a) => a.classList.contains('active'));
+      expect(active.map(text)).toEqual([label]);
+      expect(active[0]?.getAttribute('aria-current')).toBe('page');
+      expect(text(element.querySelector('h1'))).toBe(label);
+    }
+  });
+
+  it('il pulsante ☰ apre il menu mobile, modale, con le stesse voci', async () => {
+    expect(dialog.open).toBe(false);
+
+    await openMenu();
+
+    expect(dialog.showModal).toHaveBeenCalledOnce();
+    expect(dialog.open).toBe(true);
+    expect(links(dialog).map((a) => a.getAttribute('href'))).toEqual(
+      EXPECTED_ITEMS.map(([, href]) => href),
+    );
+  });
+
+  it('scegliendo una voce il menu si chiude e si apre la pagina', async () => {
+    await openMenu();
+
+    const mod = links(dialog).find((a) => text(a) === 'Mod');
+    mod?.click();
+    await fixture.whenStable();
+
+    expect(dialog.open).toBe(false);
+    expect(TestBed.inject(Router).url).toBe('/mod');
+    expect(text(element.querySelector('h1'))).toBe('Mod');
+  });
+
+  it('il menu si chiude con Esc', async () => {
+    await openMenu();
+
+    pressEscape(dialog);
+
+    expect(dialog.open).toBe(false);
+  });
+
+  it('il menu si chiude con il pulsante ✕', async () => {
+    await openMenu();
+
+    buttonByLabel(dialog, 'Chiudi il menu').click();
+    await fixture.whenStable();
+
+    expect(dialog.open).toBe(false);
+  });
+
+  it('"Esci" chiama il logout e resta disattivato finché la richiesta è in corso', async () => {
+    let finish: () => void = () => undefined;
+    logout.mockReturnValue(new Promise<void>((resolve) => (finish = resolve)));
+
+    buttonByText(element, 'Esci').click();
+    await fixture.whenStable();
+
+    expect(logout).toHaveBeenCalledOnce();
+    expect(buttonByText(element, 'Esci').disabled).toBe(true);
+
+    buttonByText(element, 'Esci').click();
+    expect(logout).toHaveBeenCalledOnce();
+
+    finish();
+    await vi.waitFor(async () => {
+      await fixture.whenStable();
+      expect(buttonByText(element, 'Esci').disabled).toBe(false);
+    });
+    expect(element.querySelector('[role="alert"]')).toBeNull();
+  });
+
+  it('se l’uscita non riesce resta sulla pagina, mostra l’errore e "Esci" torna cliccabile', async () => {
+    logout.mockRejectedValue(new Error('rete assente'));
+
+    buttonByText(element, 'Esci').click();
+
+    await vi.waitFor(async () => {
+      await fixture.whenStable();
+      expect(text(element.querySelector('[role="alert"]'))).toBe('Uscita non riuscita: riprova.');
+    });
+    expect(buttonByText(element, 'Esci').disabled).toBe(false);
+    expect(TestBed.inject(Router).url).toBe('/');
+  });
+});
