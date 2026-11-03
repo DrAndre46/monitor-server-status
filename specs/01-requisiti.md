@@ -31,6 +31,7 @@ Cadono rispetto a VeryGames: F-LOGDIR (elenco dei log nella radice dell'FTP) e F
 - `Slots`: `capacity="8"`, `numUsed`. Un elemento `Player` per ogni slot; quelli liberi hanno solo `isUsed="false"`.
 - `Player` occupato: `isUsed`, `isAdmin`, `uptime`, con il nome come testo; `x`, `y`, `z` ci sono solo per alcuni.
 - `Mods/Mod`: 1001 voci con `name`, `author`, `version`, `hash` e il titolo come testo (con entità XML, es. `&amp;`); 9 sono DLC (`pdlc_*`).
+- Negli attributi `author` e `version` alcuni caratteri sono codificati **due volte**: `]` diventa `&amp;#93;` (43 autori e 1 versione, `1.0.0.0 [RC]`) e `&` diventa `&amp;amp;` (2 autori). Log e salvataggio riportano gli stessi valori decodificati; il titolo, nel testo, è codificato una volta sola. Il parser decodifica ancora una volta solo `author` e `version` (D-52).
 - Sezioni non usate (fuori ambito): `Vehicles`, `Fields`, `Farmlands`.
 - Nessun token nel campione.
 
