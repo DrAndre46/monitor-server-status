@@ -73,7 +73,7 @@ Regole:
   - Test: unità su hash/verify, firma, scadenza e manomissione.
   - Dipende da: T-04
 
-- [ ] **T-06 · API di accesso**
+- [x] **T-06 · API di accesso**
   - Requisiti: R-01, R-02, R-03
   - File: `api/login.ts`, `api/logout.ts`, `api/session.ts`, `server/auth/require-session.ts`, `server/auth/login-limit.ts`
   - Completato quando: login corretto → 204 e cookie; login errato → 401 dopo 1 s; 5 errori in 15 min → 429 (best effort); logout cancella il cookie; senza cookie → 401.
