@@ -122,6 +122,20 @@ describe('Auth', () => {
       expect(auth.session()).toBeNull();
     });
 
+    it('su 401 svuota anche una sessione conosciuta ma scaduta', async () => {
+      const first = auth.checkSession();
+      http.expectOne('/api/session').flush(sessionIn(-1000));
+      await first;
+      expect(auth.session()).not.toBeNull();
+
+      const second = auth.checkSession();
+      http
+        .expectOne('/api/session')
+        .flush({ error: 'UNAUTHENTICATED' }, { status: 401, statusText: 'Unauthorized' });
+      expect(await second).toBe(false);
+      expect(auth.session()).toBeNull();
+    });
+
     it('non rifà la richiesta finché la sessione conosciuta non è scaduta', async () => {
       const first = auth.checkSession();
       http.expectOne('/api/session').flush(sessionIn(60_000));

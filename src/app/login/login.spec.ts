@@ -106,6 +106,22 @@ describe('Login', () => {
     );
   });
 
+  it('blocca l’invio nativo del modulo, così la password non finisce nell’indirizzo', async () => {
+    login.mockResolvedValue({ ok: true });
+    const fixture = await render();
+    const element = root(fixture);
+    type(field(element, 'username'), FAKE_USER);
+    type(field(element, 'password'), FAKE_PASSWORD);
+    await fixture.whenStable();
+
+    // Senza preventDefault il browser ricaricherebbe la pagina con i campi nell'indirizzo (GET)
+    const event = new Event('submit', { cancelable: true });
+    element.querySelector('form')?.dispatchEvent(event);
+    await fixture.whenStable();
+
+    expect(event.defaultPrevented).toBe(true);
+  });
+
   it('durante l’accesso disabilita il pulsante e ignora un secondo invio', async () => {
     let finish: (result: LoginResult) => void = () => undefined;
     login.mockReturnValue(new Promise<LoginResult>((resolve) => (finish = resolve)));
