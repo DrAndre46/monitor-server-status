@@ -21,6 +21,18 @@ export interface ApiError {
   retryAfterSec?: number;
 }
 
+/** Corpo di `POST /api/login` (§3.2). */
+export interface LoginRequest {
+  username: string;
+  password: string;
+}
+
+/** Risposta di `GET /api/session` (§3.2). */
+export interface SessionResponse {
+  user: string;
+  expiresAt: string; // ISO
+}
+
 export interface Player {
   name: string;
   isAdmin: boolean;
