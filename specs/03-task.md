@@ -89,8 +89,8 @@ Regole:
 
 - [ ] **T-32 · Shell della dashboard: sidebar, topbar e menu mobile**
   - Requisiti: R-03, R-06, D-30, D-32
-  - File: `src/app/shell/app-shell.*`, `src/app/shell/sidebar.*`, `src/app/shell/topbar.*`
-  - Completato quando: dopo il login appaiono la sidebar (4 voci con icona, voce attiva evidenziata) e la topbar con titolo della pagina ed "Esci"; sotto i 900 px la sidebar sparisce e il pulsante ☰ apre un `<dialog>` con le stesse voci, che si chiude con Esc o scegliendo una voce; nessuno scroll orizzontale a 360 px.
+  - File: `src/app/shell/app-shell.*`, `src/app/shell/sidebar.*`, `src/app/shell/topbar.*`, `src/app/app.routes.ts` (pagine protette dentro la shell), `src/app/home/home.html` (titolo e `<main>` passano alla shell)
+  - Completato quando: dopo il login appaiono la sidebar (4 voci con icona, voce attiva evidenziata) e la topbar con titolo della pagina ed "Esci"; sotto i 900 px la sidebar sparisce e il pulsante ☰ apre un `<dialog>` con le stesse voci, che si chiude con Esc, con ✕ o scegliendo una voce (D-50); nessuno scroll orizzontale a 360 px.
   - Test: componente shell (voce attiva, apertura e chiusura del menu mobile, "Esci" chiama il logout).
   - Dipende da: T-07, T-31
 
