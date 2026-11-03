@@ -1,0 +1,52 @@
+/* Sempre visibile in alto mentre la pagina scorre (02-design.md §9.6) */
+:host {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: block;
+  background: var(--bg);
+  border-bottom: 1px solid var(--border);
+}
+
+.bar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 3.5rem;
+  padding: var(--space-2) var(--space-4);
+}
+
+/* min-width: 0 e puntini: un titolo lungo si accorcia invece di allargare la pagina (R-06) */
+.heading {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-size: 1.25rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.menu-button {
+  padding-inline: var(--space-2);
+}
+
+/* L'errore ha icona e testo: il colore non è l'unico indicatore (P-08) */
+.error {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 0 var(--space-4) var(--space-2);
+  color: var(--status-unreachable);
+}
+
+/* Da 900 px la sidebar è sempre visibile, quindi il pulsante del menu non serve */
+@media (min-width: 900px) {
+  .menu-button {
+    display: none;
+  }
+
+  .bar,
+  .error {
+    padding-inline: var(--space-5);
+  }
+}

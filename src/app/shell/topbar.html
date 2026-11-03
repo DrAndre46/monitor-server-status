@@ -1,0 +1,25 @@
+<header class="bar">
+  <button
+    class="btn menu-button"
+    type="button"
+    aria-label="Apri il menu"
+    aria-haspopup="dialog"
+    (click)="menuOpen.emit()"
+  >
+    <app-icon name="menu" />
+  </button>
+
+  <h1 class="heading">{{ heading() }}</h1>
+
+  <button class="btn" type="button" [disabled]="loggingOut()" (click)="logout()">
+    <app-icon name="logout" />
+    <span>Esci</span>
+  </button>
+</header>
+
+@if (logoutFailed()) {
+<p class="error" role="alert">
+  <app-icon name="alert" />
+  <span>Uscita non riuscita: riprova.</span>
+</p>
+}
