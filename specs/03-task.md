@@ -35,7 +35,7 @@ Regole:
   - Test: componente `Icon` (mostra l'SVG giusto per nome e ignora un nome sconosciuto); colori e contrasti si controllano a mano nei due temi.
   - Dipende da: T-01
 
-- [ ] **T-02 · Collegare Vercel** 👤
+- [x] **T-02 · Collegare Vercel** 👤
   - Requisiti: D-01, D-06, D-13, P-04
   - File: nessuno (configurazione su Vercel), al massimo `vercel.json`
   - Completato quando: il repo è importato su Vercel, `main` va in produzione, `dev` genera le Preview, le Environment Variables di `02-design.md` §8 (account admin GIANTS compreso) sono inserite da Andrea (mai da Claude).
