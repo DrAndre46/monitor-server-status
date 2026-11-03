@@ -749,7 +749,7 @@ D-22 (Angular Material, M3) è stata scelta da Andrea il 2026-10-27 e poi sostit
 - Commit piccoli: uno per passo logico del task, non uno solo alla fine.
 
 ### 13.4 Stile Angular e TypeScript
-- Guida di stile ufficiale di Angular (quella del 2025, default di Angular 22) [D-40]: file `nome.ts`, `nome.html`, `nome.css`, `nome.spec.ts`; classi senza suffisso (`App`, non `AppComponent`); selettori con prefisso `app-`; una classe per file. I nomi di guard, interceptor e servizi si confermano prima di T-07 (D-40).
+- Guida di stile ufficiale di Angular (quella del 2025, default di Angular 22) [D-40]: file `nome.ts`, `nome.html`, `nome.css`, `nome.spec.ts`; classi senza suffisso (`App`, non `AppComponent`); selettori con prefisso `app-`; una classe per file. Guard, interceptor e servizio dell'accesso: `auth-guard.ts`, `auth-interceptor.ts`, `auth.ts` (D-49).
 - Componenti `standalone`; niente `NgModule`.
 - Stato con `signal`, `computed` ed `effect` (§9.3); `ChangeDetectionStrategy.OnPush` su ogni componente.
 - Template con la sintassi `@if`, `@for` e `@switch`, non con `*ngIf` e `*ngFor`.
