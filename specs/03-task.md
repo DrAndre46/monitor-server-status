@@ -80,7 +80,7 @@ Regole:
   - Test: integrazione degli handler con richieste finte.
   - Dipende da: T-05
 
-- [ ] **T-07 · Login, guard e interceptor**
+- [x] **T-07 · Login, guard e interceptor**
   - Requisiti: R-01…R-03, D-29
   - File: `src/app/login/*`, `src/app/core/auth.ts` (servizio `Auth`), `src/app/core/auth-guard.ts`, `src/app/core/auth-interceptor.ts`, `src/app/app.routes.ts`, `src/app/home/*` (Home provvisoria, vuota fino a T-12) (nomi: D-49)
   - Completato quando: senza sessione si vede solo il login (campi con etichetta, errore in italiano); dopo il login si arriva alla Home, per ora vuota; un `401` riporta al login.
