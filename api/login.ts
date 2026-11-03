@@ -50,10 +50,11 @@ async function handleLogin(request: Request, config: Config): Promise<Response> 
   if (!check.allowed) {
     return errorResponse('TOO_MANY_ATTEMPTS', { retryAfterSec: check.retryAfterSec });
   }
+  // Il tentativo si conta subito come fallito, prima dello scrypt (circa 0,3 s): richieste in
+  // parallelo vedrebbero tutte il contatore ancora vuoto e aggirerebbero il limite. Se riesce, `reset` lo toglie.
+  loginLimiter.recordFailure(client);
   const credentials = await readCredentials(request);
   if (credentials === null || !(await credentialsMatch(credentials, config))) {
-    // Si registra prima dell'attesa, così richieste in parallelo non aggirano il limite durante il ritardo
-    loginLimiter.recordFailure(client);
     await sleep(LOGIN_FAILURE_DELAY_MS);
     return errorResponse('INVALID_CREDENTIALS');
   }

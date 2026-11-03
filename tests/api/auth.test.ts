@@ -60,8 +60,8 @@ const realPause = (ms: number): Promise<void> =>
 
 // Un tentativo fallito aspetta 1 s con setTimeout (finto): si fa avanzare il tempo finché risponde.
 // Lo scrypt gira fuori dai timer (thread di Node), quindi tra un avanzamento e l'altro si aspetta davvero.
-async function settle(pending: Promise<Response>): Promise<Response> {
-  let result: Response | undefined;
+async function settle<T>(pending: Promise<T>): Promise<T> {
+  let result: T | undefined;
   let failure: unknown;
   pending.then(
     (response) => (result = response),
@@ -164,6 +164,13 @@ describe('POST /api/login', () => {
     }
   });
 
+  it('scarta un corpo troppo lungo anche se contiene le credenziali giuste', async () => {
+    const padded = JSON.stringify(goodCredentials) + ' '.repeat(5000);
+    const response = await settle(login(loginRequest(newClient(), padded)));
+    expect(response.status).toBe(401);
+    expect(response.headers.get('set-cookie')).toBeNull();
+  });
+
   it('dopo 5 errori risponde 429 subito, anche con le credenziali giuste, con retryAfterSec', async () => {
     const client = newClient();
     for (let i = 0; i < 5; i++) {
@@ -181,6 +188,16 @@ describe('POST /api/login', () => {
     expect(body.retryAfterSec).toBeLessThanOrEqual(900);
     expect(blocked.headers.get('retry-after')).toBe(String(body.retryAfterSec));
     expect(blocked.headers.get('set-cookie')).toBeNull();
+  });
+
+  it('richieste in parallelo non aggirano il limite: oltre le prime 5 risponde 429', async () => {
+    const client = newClient();
+    const attempt = (): Promise<Response> =>
+      login(loginRequest(client, { ...goodCredentials, password: 'x' }));
+    const responses = await settle(Promise.all(Array.from({ length: 8 }, attempt)));
+    const statuses = responses.map((response) => response.status);
+    expect(statuses.filter((status) => status === 401)).toHaveLength(5);
+    expect(statuses.filter((status) => status === 429)).toHaveLength(3);
   });
 
   it('il blocco è per client e finisce dopo 15 minuti', async () => {
