@@ -1,6 +1,7 @@
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { Router, provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -8,6 +9,7 @@ import { routes } from './app.routes';
 import { authInterceptor } from './core/auth-interceptor';
 import { Home } from './home/home';
 import { Login } from './login/login';
+import { AppShell } from './shell/app-shell';
 
 // Prova le rotte vere con guard e interceptor veri; solo il server è finto (HttpTestingController)
 describe('rotte', () => {
@@ -55,14 +57,27 @@ describe('rotte', () => {
     expect(TestBed.inject(Router).url).toBe('/login');
   });
 
-  it('con una sessione valida la Home si apre', async () => {
+  it('con una sessione valida la Home si apre dentro la shell', async () => {
     const navigation = harness.navigateByUrl('/');
     const session = await vi.waitFor(() => http.expectOne('/api/session'));
     session.flush(validSession());
     await navigation;
 
     expect(TestBed.inject(Router).url).toBe('/');
-    expect(harness.routeDebugElement?.componentInstance).toBeInstanceOf(Home);
+    expect(harness.routeDebugElement?.componentInstance).toBeInstanceOf(AppShell);
+    expect(harness.fixture.debugElement.query(By.directive(Home))).not.toBeNull();
+    expect(harness.routeNativeElement?.querySelector('h1')?.textContent).toContain('Home');
+  });
+
+  // È la rotta jolly a riportare alla Home anche /utenti, /mod e /log finché non esistono (D-50)
+  it('con una sessione valida un indirizzo sconosciuto riporta alla Home', async () => {
+    const navigation = harness.navigateByUrl('/pagina-che-non-esiste');
+    const session = await vi.waitFor(() => http.expectOne('/api/session'));
+    session.flush(validSession());
+    await navigation;
+
+    expect(TestBed.inject(Router).url).toBe('/');
+    expect(harness.fixture.debugElement.query(By.directive(Home))).not.toBeNull();
   });
 
   it('il login si apre senza chiedere la sessione', async () => {

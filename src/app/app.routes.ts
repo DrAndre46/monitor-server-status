@@ -10,11 +10,19 @@ export const routes: Routes = [
     loadComponent: () => import('./login/login').then((m) => m.Login),
   },
   {
+    // La shell (sidebar e topbar) avvolge tutte le pagine protette, quindi il guard sta qui una volta
+    // sola. /utenti, /mod e /log si aggiungono come figlie con T-13, T-24 e T-25 (D-50).
     path: '',
-    pathMatch: 'full',
-    title: 'Home · FS25 Monitor',
     canActivate: [authGuard],
-    loadComponent: () => import('./home/home').then((m) => m.Home),
+    loadComponent: () => import('./shell/app-shell').then((m) => m.AppShell),
+    children: [
+      {
+        path: '',
+        pathMatch: 'full',
+        title: 'Home · FS25 Monitor',
+        loadComponent: () => import('./home/home').then((m) => m.Home),
+      },
+    ],
   },
   // Un indirizzo sconosciuto riporta alla Home: se manca la sessione, il guard manda al login
   { path: '**', redirectTo: '' },
