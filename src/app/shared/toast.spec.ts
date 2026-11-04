@@ -50,6 +50,11 @@ describe('Toast', () => {
     expect(closeButton()).not.toBeNull();
   });
 
+  // Gli altri test contano i millisecondi con la costante: questo fissa il valore deciso in D-55
+  it('dura 8 s', () => {
+    expect(TOAST_DURATION_MS).toBe(8000);
+  });
+
   it('si chiude da solo dopo 8 s', () => {
     show({ message: 'Errore interno: riprova più tardi.' });
 
