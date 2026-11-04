@@ -1,0 +1,14 @@
+<app-panel heading="Partita">
+  @if (rows(); as list) {
+  <dl class="facts">
+    @for (row of list; track row.label) {
+    <div class="fact">
+      <dt>{{ row.label }}</dt>
+      <dd>{{ row.value }}</dd>
+    </div>
+    }
+  </dl>
+  } @else {
+  <p class="empty">Nessuna partita attiva</p>
+  }
+</app-panel>

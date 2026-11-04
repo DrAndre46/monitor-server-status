@@ -1,0 +1,27 @@
+:host {
+  display: block;
+  min-width: 0;
+}
+
+/* Etichette a sinistra e valori a destra; minmax(0, 1fr) lascia stringere i valori lunghi (R-06) */
+.facts {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--space-2) var(--space-4);
+}
+
+/* display: contents: dt e dd finiscono direttamente nella griglia, il div serve solo all'HTML */
+.fact {
+  display: contents;
+}
+
+dt,
+.empty {
+  color: var(--text-muted);
+}
+
+dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
