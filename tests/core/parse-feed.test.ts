@@ -102,6 +102,20 @@ describe('parseFeed sul feed acceso', () => {
   });
 });
 
+describe('parseFeed senza giocatori connessi', () => {
+  it('restituisce zero giocatori con la partita ancora in piedi (R-20, IN_ATTESA di §4.1)', () => {
+    // Come nel feed reale con la partita vuota: tutti gli slot liberi hanno solo isUsed="false"
+    const xml = FEED.replace(
+      /<Player isUsed="true"[^>]*>[^<]*<\/Player>/g,
+      '<Player isUsed="false"/>',
+    ).replace('numUsed="6"', 'numUsed="0"');
+    const feed = parseFeed(xml);
+    expect(feed.players).toEqual([]);
+    expect(feed.server).toMatchObject({ slotsUsed: 0, slotsTotal: 8 });
+    expect(feed.mods).toHaveLength(1001);
+  });
+});
+
 describe('parseFeed senza partita (ipotesi di D-51, da confermare con V-1 in T-28)', () => {
   it('restituisce server null se name e mapName sono vuoti', () => {
     const xml = FEED.replace(/ mapName="[^"]*"/, ' mapName=""').replace(
@@ -113,6 +127,51 @@ describe('parseFeed senza partita (ipotesi di D-51, da confermare con V-1 in T-2
 
   it('restituisce server null anche con un <Server> senza attributi', () => {
     expect(parseFeed('<Server/>')).toEqual({ server: null, players: [], mods: [] });
+  });
+});
+
+describe('parseFeed con XML valido ma poco comune (lettore scritto a mano, D-51)', () => {
+  /** Titolo della prima mod di un feed minimo, con `modXml` al posto della voce. */
+  function parseMod(modXml: string) {
+    const xml =
+      '<?xml version="1.0"?><!-- commento --><Server name="Partita" mapName="Mappa" version="1">' +
+      `<Slots capacity="2" numUsed="0"/><Mods>${modXml}</Mods></Server>`;
+    return parseFeed(xml).mods[0];
+  }
+
+  it.each([
+    ['apici singoli negli attributi', "<Mod name='a' author='b' version='c' hash='d'>T</Mod>", 'T'],
+    [
+      'un commento dentro il titolo',
+      '<Mod name="a" author="b" version="c" hash="d">Ti<!-- x -->t</Mod>',
+      'Tit',
+    ],
+    [
+      'un titolo in CDATA',
+      '<Mod name="a" author="b" version="c" hash="d"><![CDATA[A & <B>]]></Mod>',
+      'A & <B>',
+    ],
+    [
+      'riferimenti numerici',
+      '<Mod name="a" author="b" version="c" hash="d">&#65;&#x42;&#x1F69C;</Mod>',
+      'AB🚜',
+    ],
+    ['un titolo vuoto', '<Mod name="a" author="b" version="c" hash="d"/>', ''],
+  ])('legge %s', (_case, modXml, title) => {
+    expect(parseMod(modXml)).toMatchObject({ name: 'a', author: 'b', version: 'c', title });
+  });
+
+  it('porta a uno spazio un a capo dentro un attributo, come vuole XML', () => {
+    expect(parseMod('<Mod name="a" author="b" version="1\n2" hash="d">T</Mod>')?.version).toBe(
+      '1 2',
+    );
+  });
+
+  it("lascia com'è un & che dopo la prima decodifica non apre un'entità (D-52)", () => {
+    // Nel feed: author="AT&amp;T" (una sola codifica), quindi dopo la prima decodifica `AT&T`
+    expect(parseMod('<Mod name="a" author="AT&amp;T" version="c" hash="d">T</Mod>')?.author).toBe(
+      'AT&T',
+    );
   });
 });
 
@@ -129,6 +188,9 @@ describe('parseFeed con XML non valido', () => {
     ['un attributo senza virgolette', '<Server name=a/>'],
     ['un attributo ripetuto', '<Server name="a" name="b"/>'],
     ['due elementi radice', '<Server/><Server/>'],
+    ['un riferimento numerico al carattere zero', '<Server name="&#0;"/>'],
+    ['un riferimento numerico a un surrogato', '<Server name="&#xD800;"/>'],
+    ['un riferimento numerico oltre U+10FFFF', '<Server name="&#x110000;"/>'],
   ])('rifiuta %s con INVALID_XML', (_case, xml) => {
     expectError(xml, 'INVALID_XML');
   });
