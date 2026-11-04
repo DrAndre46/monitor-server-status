@@ -122,7 +122,7 @@ Regole:
   - Test: store con timer finti e `visibilitychange` simulato; componente `Toast`.
   - Dipende da: T-32, T-10
 
-- [ ] **T-12 · Riga di indicatori e pannelli nella Home**
+- [x] **T-12 · Riga di indicatori e pannelli nella Home**
   - Requisiti: R-10, R-11, R-12, R-13, R-14, D-30, D-31
   - File: `src/app/home/*`, `src/app/shared/kpi-card.*`, `src/app/shared/status-kpi.*`, `src/app/shared/panel.*`, `src/app/shared/ping-badge.*`, `src/app/shared/server-summary.*`
   - Completato quando: la Home mostra la riga di indicatori (Stato, Giocatori, Ping, Mod attive, Errori nel log, con "—" se non c'è un'analisi), l'`StartupPanel` solo in avvio (con dati di prova: quelli reali arrivano con T-28) e il pannello Partita; lo Stato ha colore, icona ed etichetta per tutti e 5 gli stati; il layout regge uno schermo di 360 px.
