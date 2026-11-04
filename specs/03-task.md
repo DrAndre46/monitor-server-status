@@ -151,8 +151,8 @@ Regole:
   - Dipende da: T-09, T-12
 
 - [ ] **T-15 · Primo rilascio e verifiche** 🔒 👤
-  - Requisiti: P-11, V-6, V-7, V-8
-  - File: nessuno (PR `dev` → `main`), checklist in questo file
+  - Requisiti: P-11, V-6, V-7, V-8, D-64
+  - File: branch `release/m1` con la PR verso `main` (D-64), checklist in questo file
   - Completato quando: la produzione mostra stato e giocatori reali, quindi il feed è raggiungibile da Vercel (V-6); il ping TCP funziona oppure si usa il fallback (V-7); il peso della mappa è annotato (V-8).
   - Test: smoke test manuale su Preview e produzione.
   - Dipende da: T-02, T-12, T-13, T-14, T-33
@@ -266,7 +266,7 @@ Regole:
 - [ ] **T-29 · Sicurezza e accessibilità finali, rilascio v1** 👤
   - Requisiti: P-04, P-05, P-08, R-06, V-9
   - File: `vercel.json` (header CSP), `tests/no-secrets.test.ts`
-  - Completato quando: la CSP è attiva e i grafici Chart.js funzionano (V-9); un test serializza ogni risposta delle API e verifica che il token finto non compaia mai; c'è stato un controllo manuale di contrasto e tastiera, compresi menu mobile e grafici; PR `dev` → `main`.
+  - Completato quando: la CSP è attiva e i grafici Chart.js funzionano (V-9); un test serializza ogni risposta delle API e verifica che il token finto non compaia mai; c'è stato un controllo manuale di contrasto e tastiera, compresi menu mobile e grafici; PR di rilascio verso `main` (D-64).
   - Test: test anti-segreti; smoke test in produzione.
   - Dipende da: tutti i task precedenti
 

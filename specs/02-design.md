@@ -746,7 +746,7 @@ D-22 (Angular Material, M3) è stata scelta da Andrea il 2026-10-27 e poi sostit
 - In italiano: commenti, messaggi di commit, testi dell'interfaccia e messaggi d'errore mostrati all'utente.
 
 ### 13.3 Commit e branch
-- Si lavora direttamente su `dev`, senza un branch né una PR per ogni task [D-44]. Un branch `task/T-xx` (es. `task/T-04`) con la PR verso `dev` si usa solo per i task grandi o rischiosi, quando Andrea vuole rivedere il diff e lo chiede. Da `dev` a `main` si rilascia con una PR a fine milestone [D-06, D-42].
+- Si lavora direttamente su `dev`, senza un branch né una PR per ogni task [D-44]. Un branch `task/T-xx` (es. `task/T-04`) con la PR verso `dev` si usa solo per i task grandi o rischiosi, quando Andrea vuole rivedere il diff e lo chiede. A `main` si rilascia a fine milestone con la PR di un branch `release/…` creato da `dev`, senza `specs/` e con il CLAUDE.md di pubblicazione; la unisce Andrea con un merge commit, poi `dev` registra `main` con `git merge -s ours` [D-06, D-42, D-64].
 - Il push su `dev` e su `main` lo decide solo Andrea, ogni volta: le chat preparano i commit, lanciano `npm run check` e si fermano prima del push [D-44].
 - Messaggi di commit generici, in italiano, di una riga, che spiegano brevemente il lavoro fatto. Esempi: "Aggiungo il parser del feed", "Correggo il timeout del ping", "Scrivo i test dello stato del server". Niente prefissi tipo `feat:` o `fix:`.
 - Commit piccoli: uno per passo logico del task, non uno solo alla fine.
