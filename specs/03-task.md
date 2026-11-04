@@ -129,7 +129,7 @@ Regole:
   - Test: componente `StatusKpi` con tutti e 5 gli stati.
   - Dipende da: T-11
 
-- [ ] **T-33 · Grafici con Chart.js e anello degli slot**
+- [x] **T-33 · Grafici con Chart.js e anello degli slot**
   - Requisiti: R-12, R-14, P-08, D-33
   - File: `package.json` (dipendenza `chart.js`), `src/app/shared/chart-canvas.*`, `src/app/shared/charts/*.ts` (funzioni pure di configurazione), aggiornamento del pannello Partita
   - Completato quando: `ChartCanvas` carica Chart.js con `import()`, registra solo i componenti di `02-design.md` §9.7, legge i colori dalle variabili CSS e si aggiorna al cambio di tema; il pannello Partita mostra la ciambella degli slot con legenda HTML e `aria-label`.
