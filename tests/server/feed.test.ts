@@ -1,0 +1,327 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { inspect } from 'node:util';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { parseFeed } from '../../core/feed/parse-feed';
+import {
+  FEED_MAX_BYTES,
+  FEED_TIMEOUT_MS,
+  FeedError,
+  fetchFeed,
+  type FeedErrorReason,
+} from '../../server/sources/feed';
+
+// Valori finti: nessun dato reale, nessuna rete (P-03, P-04). Il fetch è sempre finto.
+const CONFIG = {
+  giantsBaseUrl: 'http://giants.example.test:8080',
+  feedToken: 'token-finto-0123',
+};
+const SECRETS = ['token-finto-0123', 'giants.example.test', '8080', 'code='];
+
+const fixtures = fileURLToPath(new URL('../fixtures', import.meta.url));
+// Byte esatti del fixture, BOM iniziale compreso, come li manderebbe il server
+const FEED_BYTES = readFileSync(join(fixtures, 'feed-acceso.xml'));
+
+type FetchImpl = (input: string | URL | Request, init?: RequestInit) => Promise<Response>;
+
+function fakeFetch(impl: FetchImpl) {
+  return vi.fn<typeof fetch>(impl);
+}
+
+/** Orologio finto: ogni chiamata restituisce il valore successivo della lista. */
+function clock(...times: number[]) {
+  let index = 0;
+  return vi.fn(() => times[Math.min(index++, times.length - 1)] ?? 0);
+}
+
+/** fetch che non risponde mai: si sblocca solo quando il segnale viene annullato. */
+function hangingFetch() {
+  return fakeFetch(
+    (_input, init) =>
+      new Promise((_resolve, reject) => {
+        const signal = init?.signal;
+        if (signal) signal.addEventListener('abort', () => reject(signal.reason));
+      }),
+  );
+}
+
+interface BodyOptions {
+  /** Il segnale della richiesta: quando scatta, il corpo si interrompe come in fetch. */
+  signal?: AbortSignal | null;
+  /** Chiude il corpo dopo i pezzi; altrimenti resta aperto. */
+  close?: boolean;
+  /** Chiamata quando chi legge chiude il corpo senza leggerlo tutto. */
+  onCancel?: () => void;
+}
+
+/** Corpo che invia `chunks` e poi, se non è chiuso, resta aperto finché il segnale non scatta. */
+function streamingBody(chunks: Uint8Array[], options: BodyOptions = {}) {
+  const { signal, close = false, onCancel } = options;
+  return new ReadableStream<Uint8Array>({
+    start(controller) {
+      for (const chunk of chunks) controller.enqueue(chunk);
+      if (close) controller.close();
+      if (signal) signal.addEventListener('abort', () => controller.error(signal.reason));
+    },
+    cancel: () => onCancel?.(),
+  });
+}
+
+const encode = (text: string): Uint8Array => new TextEncoder().encode(text);
+
+async function feedError(promise: Promise<unknown>): Promise<FeedError> {
+  try {
+    await promise;
+  } catch (error) {
+    if (error instanceof FeedError) return error;
+    throw error;
+  }
+  throw new Error('fetchFeed doveva lanciare FeedError');
+}
+
+/** Nessun segreto in nessuna forma dell'errore: messaggio, stack, proprietà e `cause` (P-04). */
+function expectNoSecrets(error: FeedError): void {
+  const forms = [
+    error.message,
+    error.stack ?? '',
+    inspect(error, { depth: 5 }),
+    JSON.stringify(error),
+  ];
+  for (const form of forms) for (const secret of SECRETS) expect(form).not.toContain(secret);
+  expect(error.cause).toBeUndefined();
+}
+
+async function expectFeedError(
+  promise: Promise<unknown>,
+  reason: FeedErrorReason,
+): Promise<FeedError> {
+  const error = await feedError(promise);
+  expect(error.reason).toBe(reason);
+  expectNoSecrets(error);
+  return error;
+}
+
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+});
+
+describe('fetchFeed: lettura riuscita', () => {
+  it('chiede il feed con il codice e restituisce il testo, che parseFeed legge', async () => {
+    const fetch = fakeFetch(async () => new Response(FEED_BYTES, { status: 200 }));
+    const result = await fetchFeed(CONFIG, { fetch });
+
+    const [input] = fetch.mock.calls[0] ?? [];
+    const url = new URL(String(input));
+    expect(url.origin).toBe('http://giants.example.test:8080');
+    expect(url.pathname).toBe('/feed/dedicated-server-stats.xml');
+    expect(url.searchParams.get('code')).toBe('token-finto-0123');
+    expect([...url.searchParams.keys()]).toEqual(['code']);
+
+    expect(result.xml.startsWith('﻿')).toBe(true); // il BOM resta, come lo manda il server
+    const feed = parseFeed(result.xml);
+    expect(feed.server?.slotsTotal).toBe(8);
+    expect(feed.mods).toHaveLength(1001);
+  });
+
+  it("codifica il codice nell'indirizzo, anche con caratteri speciali", async () => {
+    const fetch = fakeFetch(async () => new Response('<Server/>'));
+    await fetchFeed({ ...CONFIG, feedToken: 'a&b=c d' }, { fetch });
+    const url = new URL(String(fetch.mock.calls[0]?.[0]));
+    expect(url.searchParams.get('code')).toBe('a&b=c d');
+    expect([...url.searchParams.keys()]).toEqual(['code']);
+  });
+
+  it('non segue i reindirizzamenti e passa un segnale per il timeout', async () => {
+    const fetch = fakeFetch(async () => new Response('<Server/>'));
+    await fetchFeed(CONFIG, { fetch });
+    const init = fetch.mock.calls[0]?.[1];
+    expect(init?.redirect).toBe('manual');
+    expect(init?.signal).toBeInstanceOf(AbortSignal);
+  });
+
+  it('misura il tempo fino alle intestazioni, non il download (D-53)', async () => {
+    const now = clock(1000, 1042, 9999);
+    const fetch = fakeFetch(async () => new Response('<Server/>'));
+    const result = await fetchFeed(CONFIG, { fetch, now });
+    expect(result.responseMs).toBe(42);
+    expect(now).toHaveBeenCalledTimes(2);
+  });
+
+  it('accetta un corpo diviso in più pezzi, anche a metà di un carattere', async () => {
+    const bytes = encode('<Server name="Città"/>');
+    const split = bytes.indexOf(0xc3) + 1; // taglia la "à" (2 byte) a metà
+    const body = streamingBody([bytes.slice(0, split), bytes.slice(split)], { close: true });
+    const fetch = fakeFetch(async () => new Response(body));
+    expect((await fetchFeed(CONFIG, { fetch })).xml).toBe('<Server name="Città"/>');
+  });
+
+  it('restituisce un testo vuoto se la risposta non ha corpo', async () => {
+    const fetch = fakeFetch(async () => new Response(null, { status: 200 }));
+    expect((await fetchFeed(CONFIG, { fetch })).xml).toBe('');
+  });
+
+  it('usa il fetch globale se non ne riceve uno', async () => {
+    const fetch = fakeFetch(async () => new Response('<Server/>'));
+    vi.stubGlobal('fetch', fetch);
+    await fetchFeed(CONFIG);
+    expect(fetch).toHaveBeenCalledOnce();
+  });
+});
+
+describe('fetchFeed: timeout di 5 s', () => {
+  it('vale 5 s', () => {
+    expect(FEED_TIMEOUT_MS).toBe(5000);
+  });
+
+  it('interrompe la richiesta senza risposta allo scadere dei 5 s, non prima', async () => {
+    vi.useFakeTimers();
+    const fetch = hangingFetch();
+    let settled = false;
+    const promise = fetchFeed(CONFIG, { fetch }).finally(() => (settled = true));
+    const result = expectFeedError(promise, 'TIMEOUT');
+
+    await vi.advanceTimersByTimeAsync(FEED_TIMEOUT_MS - 1);
+    expect(settled).toBe(false);
+    await vi.advanceTimersByTimeAsync(1);
+    await result;
+    expect(fetch.mock.calls[0]?.[1]?.signal?.aborted).toBe(true);
+  });
+
+  it('vale anche per il download: un corpo che non finisce è un timeout', async () => {
+    vi.useFakeTimers();
+    const fetch = fakeFetch(
+      async (_input, init) =>
+        new Response(streamingBody([encode('<Server')], { signal: init?.signal })),
+    );
+    const result = expectFeedError(fetchFeed(CONFIG, { fetch }), 'TIMEOUT');
+    await vi.advanceTimersByTimeAsync(FEED_TIMEOUT_MS);
+    await result;
+  });
+
+  it('accetta un timeout diverso, per i test di chi lo usa', async () => {
+    vi.useFakeTimers();
+    const result = expectFeedError(
+      fetchFeed(CONFIG, { fetch: hangingFetch(), timeoutMs: 100 }),
+      'TIMEOUT',
+    );
+    await vi.advanceTimersByTimeAsync(100);
+    await result;
+  });
+
+  it('ferma il timer quando la lettura finisce, così non resta niente in sospeso', async () => {
+    vi.useFakeTimers();
+    await fetchFeed(CONFIG, { fetch: fakeFetch(async () => new Response('<Server/>')) });
+    expect(vi.getTimerCount()).toBe(0);
+  });
+});
+
+describe('fetchFeed: errori tipizzati senza segreti', () => {
+  it('trasforma un errore di rete in NETWORK con il solo codice, senza il messaggio originale', async () => {
+    // Come fetch di Node: TypeError con la causa che riporta indirizzo e porta
+    const cause = Object.assign(
+      new Error(
+        'connect ECONNREFUSED giants.example.test:8080 http://giants.example.test:8080/feed/dedicated-server-stats.xml?code=token-finto-0123',
+      ),
+      { code: 'ECONNREFUSED' },
+    );
+    const fetch = fakeFetch(async () => {
+      throw new TypeError('fetch failed', { cause });
+    });
+    const error = await expectFeedError(fetchFeed(CONFIG, { fetch }), 'NETWORK');
+    expect(error.code).toBe('ECONNREFUSED');
+    expect(error.message).toBe('Feed non raggiungibile: errore di rete (ECONNREFUSED)');
+  });
+
+  it('scarta un codice che non ha la forma di un codice di Node', async () => {
+    const cause = Object.assign(new Error('x'), { code: 'giants.example.test:8080' });
+    const fetch = fakeFetch(async () => {
+      throw new TypeError('fetch failed', { cause });
+    });
+    const error = await expectFeedError(fetchFeed(CONFIG, { fetch }), 'NETWORK');
+    expect(error.code).toBeNull();
+    expect(error.message).toBe('Feed non raggiungibile: errore di rete');
+  });
+
+  it('trasforma anche un errore lanciato subito, o che non è un Error, in NETWORK', async () => {
+    // Senza async: l'eccezione esce subito dalla chiamata, non da una promise rifiutata
+    const throwing = vi.fn<typeof fetch>(() => {
+      throw 'http://giants.example.test:8080/?code=token-finto-0123';
+    });
+    await expectFeedError(fetchFeed(CONFIG, { fetch: throwing }), 'NETWORK');
+  });
+
+  it.each([401, 403, 404, 500, 503])(
+    'segnala lo stato HTTP %i e chiude il corpo',
+    async (status) => {
+      const onCancel = vi.fn();
+      const body = streamingBody([encode('pagina di errore')], { onCancel });
+      const fetch = fakeFetch(async () => new Response(body, { status }));
+      const error = await expectFeedError(fetchFeed(CONFIG, { fetch }), 'HTTP_STATUS');
+      expect(error.status).toBe(status);
+      expect(error.message).toBe(`Il feed ha risposto con lo stato HTTP ${String(status)}`);
+      expect(onCancel).toHaveBeenCalledOnce();
+    },
+  );
+
+  it.each([301, 302, 307, 308])('non segue il reindirizzamento %i', async (status) => {
+    const headers = { Location: 'http://altro.example.test/feed?code=token-finto-0123' };
+    const fetch = fakeFetch(async () => new Response(null, { status, headers }));
+    const error = await expectFeedError(fetchFeed(CONFIG, { fetch }), 'REDIRECT');
+    expect(error.status).toBe(status);
+    expect(fetch).toHaveBeenCalledOnce();
+  });
+
+  it('riconosce anche la forma dei browser, opaqueredirect con stato 0', async () => {
+    // Una Response vera con i soli campi che cambiano: in Node fetch non la produce mai così
+    const redirect = Object.defineProperties(new Response(null), {
+      ok: { value: false },
+      status: { value: 0 },
+      type: { value: 'opaqueredirect' },
+    });
+    const error = await expectFeedError(
+      fetchFeed(CONFIG, { fetch: fakeFetch(async () => redirect) }),
+      'REDIRECT',
+    );
+    expect(error.status).toBe(0);
+  });
+});
+
+describe('fetchFeed: limite di 8 MB', () => {
+  it('vale 8 MB', () => {
+    expect(FEED_MAX_BYTES).toBe(8 * 1024 * 1024);
+  });
+
+  it('rifiuta subito una risposta che dichiara più di 8 MB e chiude il corpo', async () => {
+    const onCancel = vi.fn();
+    const body = streamingBody([encode('<Server')], { onCancel });
+    const headers = { 'Content-Length': String(FEED_MAX_BYTES + 1) };
+    const fetch = fakeFetch(async () => new Response(body, { headers }));
+    await expectFeedError(fetchFeed(CONFIG, { fetch }), 'TOO_LARGE');
+    expect(onCancel).toHaveBeenCalledOnce();
+  });
+
+  it('si ferma appena il corpo supera 8 MB, anche senza Content-Length', async () => {
+    const chunk = new Uint8Array(1024 * 1024).fill(0x20);
+    let sent = 0;
+    const onCancel = vi.fn();
+    const body = new ReadableStream<Uint8Array>({
+      pull(controller) {
+        sent++;
+        controller.enqueue(chunk); // non finisce mai: senza il limite il test non terminerebbe
+      },
+      cancel: onCancel,
+    });
+    const fetch = fakeFetch(async () => new Response(body));
+    await expectFeedError(fetchFeed(CONFIG, { fetch }), 'TOO_LARGE');
+    expect(sent).toBeLessThanOrEqual(10);
+    expect(onCancel).toHaveBeenCalledOnce();
+  });
+
+  it('accetta una risposta di 8 MB esatti', async () => {
+    const body = new Uint8Array(FEED_MAX_BYTES).fill(0x20);
+    const fetch = fakeFetch(async () => new Response(body));
+    expect((await fetchFeed(CONFIG, { fetch })).xml).toHaveLength(FEED_MAX_BYTES);
+  });
+});
