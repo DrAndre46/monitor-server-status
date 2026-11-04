@@ -1,5 +1,22 @@
 <app-panel heading="Partita">
   @if (rows(); as list) {
+  <!-- Il riquadro c'è sempre, della stessa misura: la pagina non salta quando arriva l'immagine -->
+  <div class="map">
+    @switch (mapView()) { @case ('image') {
+    <img
+      src="/api/map"
+      width="512"
+      height="512"
+      decoding="async"
+      [alt]="mapAlt()"
+      (error)="mapFailed.set(true)"
+    />
+    } @case ('failed') {
+    <p class="map-note">Mappa non disponibile</p>
+    } @default {
+    <p class="map-note">—</p>
+    } }
+  </div>
   <dl class="facts">
     @for (row of list; track row.label) {
     <div class="fact">
