@@ -629,7 +629,7 @@ Regole:
 - **Sidebar**: larga 232 px, fissa a sinistra. Sotto i 900 px sparisce e il pulsante ☰ della topbar apre un `<dialog>` modale con le stesse voci: l'elemento nativo gestisce già focus e tasto Esc. Il menu si chiude quando si sceglie una voce o con il pulsante ✕ "Chiudi il menu", che serve sui telefoni senza tasto Esc (D-50).
 - **Topbar**: sempre visibile in alto; contiene l'ultimo controllo (R-05), "Aggiorna ora" ed "Esci" (R-03), quindi questi tre controlli sono raggiungibili da ogni pagina. Se l'uscita non riesce si resta sulla pagina e sotto la topbar compare "Uscita non riuscita: riprova." (D-50).
 - **Area dei contenuti**: larghezza massima 1280 px, margine di 24 px (16 su telefono). Nessuno scroll orizzontale a 360 px [R-06].
-- **Riga degli indicatori**: CSS Grid `repeat(auto-fit, minmax(180px, 1fr))`; su telefono l'indicatore dello stato occupa tutta la riga.
+- **Riga degli indicatori**: sotto i 900 px due colonne, con l'indicatore dello stato su tutta la riga, come nello schema del telefono; da 900 px CSS Grid `repeat(auto-fit, minmax(180px, 1fr))` (D-57). A 360 px restano 328 px utili, quindi `minmax(180px, 1fr)` darebbe una sola colonna.
 - **Pannelli**: CSS Grid `repeat(auto-fit, minmax(320px, 1fr))`, quindi 3 colonne su desktop e una su telefono senza breakpoint a mano.
 - **Altre pagine**: stesso guscio. Utenti online = un pannello con l'elenco. Mod = tre indicatori (presenti, attive, scartate), tabella e liste di problemi e conflitti. Log = filtri e gruppi espandibili.
 
