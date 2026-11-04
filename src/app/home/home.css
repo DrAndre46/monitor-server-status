@@ -1,0 +1,36 @@
+/* Dall'alto: indicatori, avvio (solo in IN_AVVIO) e griglia dei pannelli (02-design.md §9.6) */
+:host {
+  display: grid;
+  gap: var(--space-4);
+}
+
+/* Telefono e tablet: due colonne, con lo stato su tutta la riga come nello schema (D-57).
+   minmax(0, 1fr) lascia stringere le card: niente scroll orizzontale a 360 px (R-06) */
+.kpis {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3);
+}
+
+.status {
+  grid-column: 1 / -1;
+}
+
+/* Da 900 px: tante colonne quante ne stanno, almeno 180 px l'una; lo stato torna una card come le altre */
+@media (min-width: 900px) {
+  .kpis {
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  }
+
+  .status {
+    grid-column: auto;
+  }
+}
+
+/* 3 colonne su desktop e una su telefono senza media query (§9.6).
+   min(320px, 100%): sotto i 352 px la colonna si stringe invece di uscire dallo schermo */
+.panels {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr));
+  gap: var(--space-4);
+}

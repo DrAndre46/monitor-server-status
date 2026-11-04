@@ -1,1 +1,25 @@
-<!-- Vuota fino a T-12: titolo e <main> stanno nella shell (topbar e area dei contenuti) -->
+<!-- Titolo e <main> stanno nella shell (topbar e area dei contenuti) -->
+<section class="kpis" aria-label="Indicatori">
+  <app-status-kpi class="status" [status]="status()" [stale]="stale()" />
+  <app-kpi-card label="Giocatori" icon="users" [support]="players().support">
+    {{ players().value }}
+  </app-kpi-card>
+  <app-kpi-card label="Ping" icon="activity" support="dal server del sito">
+    <app-ping-badge [ping]="ping()" />
+  </app-kpi-card>
+  <app-kpi-card label="Mod attive" icon="mods" support="nel salvataggio">
+    {{ modCount() }}
+  </app-kpi-card>
+  <!-- L'analisi del log arriva con T-23: fino ad allora non c'è nessun dato da mostrare -->
+  <app-kpi-card label="Errori nel log" icon="alert" support="Nessuna analisi: usa Analizza log">
+    —
+  </app-kpi-card>
+</section>
+
+@if (startup(); as progress) {
+<app-startup-panel [startup]="progress" />
+}
+
+<div class="panels">
+  <app-server-summary [server]="server()" [loaded]="status() !== null" />
+</div>
