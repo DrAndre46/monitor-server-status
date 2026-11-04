@@ -1,0 +1,5 @@
+@if (view(); as ping) {
+<!-- Lo spazio dentro lo span resta (Angular toglie solo quelli tra i tag): lo screen reader non legge «msTCP» -->
+<span>{{ ping.ms }} </span>
+<span class="badge method" [title]="ping.title">{{ ping.label }}</span>
+} @else { — }
