@@ -55,7 +55,7 @@ monitor-server-status/
 │  └─ tsconfig.json          # fa compilare a Vercel le API in CommonJS (D-65)
 ├─ server/                   # codice solo backend, importato da api/
 │  ├─ config.ts              # lettura e validazione delle env
-│  ├─ auth/                  # hash password, cookie firmati, cooldown
+│  ├─ auth/                  # cookie firmati, limite dei tentativi di login, cooldown
 │  ├─ sources/               # feed.ts (feed, mappa, salvataggio), giants-web.ts (login e log), ping.ts (I/O)
 │  └─ http.ts                # risposte JSON, errori, header di sicurezza
 ├─ core/                     # logica pura, senza I/O: facile da testare
@@ -80,7 +80,6 @@ monitor-server-status/
 │  ├─ fixtures/              # campioni anonimizzati e ridotti (in git)
 │  └─ …                      # test di core/ e server/
 ├─ scripts/
-│  ├─ hash-password.ts       # genera AUTH_PASSWORD_HASH
 │  └─ make-fixtures.ts       # samples/ → tests/fixtures/ (anonimizza)
 ├─ samples/                  # campioni reali (fuori da git)
 ├─ specs/
@@ -398,8 +397,8 @@ Nel primo task si ricavano dai campioni le regole che coprono i messaggi più fr
 
 ### 6.1 Autenticazione [R-01, R-02, R-03, P-05, D-03]
 
-- **Hash della password**: `scrypt` di `node:crypto`, quindi nessuna dipendenza in più. Il formato in `AUTH_PASSWORD_HASH` è `scrypt$N$r$p$salt$hash`, e si genera con `npm run hash-password`.
-- **Confronto**: lo username si confronta con `crypto.timingSafeEqual`, per non rivelare informazioni dai tempi di risposta.
+- **Password**: sta in chiaro in `AUTH_PASSWORD`, scelta e cambiata da Andrea sul pannello di Vercel (D-66). Deve avere almeno 8 caratteri, altrimenti `loadConfig` dà errore. Non ci sono hash né script.
+- **Confronto**: username e password si confrontano sempre tutti e due, con `crypto.timingSafeEqual` sui digest SHA-256 (hanno la stessa lunghezza), per non rivelare dai tempi di risposta quale campo è sbagliato. La password è tra i valori nascosti da `redact()`.
 - **Cookie di sessione**: `fs25_session`, con valore `base64url(payload).firma`, firma HMAC-SHA256 con `SESSION_SECRET` e payload `{ u, exp }`. È `HttpOnly; Secure; SameSite=Lax; Path=/` e dura 30 giorni.
 - **Uscita**: il logout cancella il cookie. Non c'è revoca lato server: per invalidare tutte le sessioni si cambia `SESSION_SECRET`.
 
@@ -459,7 +458,7 @@ Senza storage condiviso [D-08] un contatore lato server non è affidabile. Per q
 | `FEED_TOKEN` | codice del feed |
 | `GIANTS_WEB_USER`, `GIANTS_WEB_PASSWORD` | account admin dell'interfaccia GIANTS, solo per la pagina dei log (D-36, §6.4) |
 | `GAME_HOST`, `GAME_PORT` | host e porta di gioco, per il ping |
-| `AUTH_USER`, `AUTH_PASSWORD_HASH`, `SESSION_SECRET` | — |
+| `AUTH_USER`, `AUTH_PASSWORD`, `SESSION_SECRET` | `AUTH_PASSWORD`: password di accesso in chiaro, almeno 8 caratteri (D-66) |
 | `SERVER_TIMEZONE` | `Europe/Berlin` (orari del log, CET) |
 
 Niente variabili per FTP o SFTP (D-37). Nessun valore di questa tabella, indirizzo e porte compresi, è scritto nelle specs o nel codice [P-04].
@@ -711,7 +710,7 @@ Comandi: `npm run typecheck` (`tsc --noEmit` su tutti i tsconfig) e `npm test` (
 |---|---|---|---|
 | ~~D-17~~ | ~~Il log analizzato è il `log_*.txt` più recente nella **radice** dell'FTP~~ (sostituita da D-36 e D-37) | file in `logs/` | Valeva su VeryGames |
 | D-18 | Cooldown dell'analisi con un cookie firmato, per browser | contatore lato server | Senza storage è l'unico limite affidabile; per un solo utente basta |
-| D-19 | Hash della password con `scrypt` di `node:crypto` | bcrypt, argon2 | Nessuna dipendenza nativa da compilare su Vercel |
+| ~~D-19~~ | ~~Hash della password con `scrypt` di `node:crypto`~~ (sostituita da D-66) | bcrypt, argon2 | Valeva fino a D-66 |
 | D-20 | Un solo `package.json`, con `core/` puro separato da `server/` e `api/` | monorepo con workspace | Più semplice da gestire per un progetto piccolo |
 | D-21 | Il rumore ripetitivo del log viene escluso dai conteggi | conteggio grezzo | Il 95% delle righe è rumore e falserebbe i totali |
 

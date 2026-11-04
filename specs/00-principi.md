@@ -19,7 +19,7 @@ Vincoli non negoziabili di FS25 Monitor. Un requisito, un design o un task che n
 - Nessun contatto con server, feed o interfaccia GIANTS durante lo sviluppo senza permesso esplicito di Andrea.
 
 ## P-04 · Segreti solo lato server
-- `FEED_TOKEN`, `GIANTS_WEB_USER`, `GIANTS_WEB_PASSWORD`, `AUTH_USER`, `AUTH_PASSWORD_HASH`, il segreto di firma della sessione e la configurazione del server (indirizzo e porte comprese) stanno solo in variabili d'ambiente: `.env` in locale (escluso da git) ed Environment Variables su Vercel.
+- `FEED_TOKEN`, `GIANTS_WEB_USER`, `GIANTS_WEB_PASSWORD`, `AUTH_USER`, `AUTH_PASSWORD`, il segreto di firma della sessione e la configurazione del server (indirizzo e porte comprese) stanno solo in variabili d'ambiente: `.env` in locale (escluso da git) ed Environment Variables su Vercel.
 - Mai nel codice, nelle spec, nei log, nelle risposte delle API o nei messaggi di errore.
 - Il browser non chiama mai il feed né l'interfaccia GIANTS, nemmeno per l'immagine della mappa: tutto passa dalle funzioni in `/api`.
 - Un file `.env.example` elenca i nomi delle variabili senza valori.
@@ -31,7 +31,7 @@ Vincoli non negoziabili di FS25 Monitor. Un requisito, un design o un task che n
 
 ## P-05 · Accesso riservato
 - Tutto il sito e tutte le API, tranne login e logout, richiedono una sessione valida (D-02, D-03).
-- Un solo utente; password salvata come hash; sessione in un cookie `HttpOnly`, `Secure`, `SameSite`, firmato.
+- Un solo utente; password solo in una variabile d'ambiente (`AUTH_PASSWORD`, D-66), confrontata a tempo costante; sessione in un cookie `HttpOnly`, `Secure`, `SameSite`, firmato.
 - I nomi dei giocatori non escono mai dalle API senza autenticazione.
 
 ## P-06 · Dati personali nei campioni

@@ -71,6 +71,7 @@ Regole:
   - File: `server/auth/password.ts`, `server/auth/session.ts`, `scripts/hash-password.ts`
   - Completato quando: `npm run hash-password` genera l'hash; il cookie si firma, si verifica e scade; una firma alterata viene rifiutata.
   - Test: unità su hash/verify, firma, scadenza e manomissione.
+  - Nota (D-66): la parte sull'hash (`password.ts`, `hash-password.ts`) è sostituita da T-36; resta la sessione firmata.
   - Dipende da: T-04
 
 - [x] **T-06 · API di accesso**
@@ -150,12 +151,20 @@ Regole:
   - Test: integrazione dell'handler con risposta finta.
   - Dipende da: T-09, T-12
 
+- [ ] **T-36 · Password in chiaro nelle env** 👤
+  - Requisiti: R-01, P-04, P-05, D-66
+  - File: `server/config.ts` (`AUTH_PASSWORD` al posto di `AUTH_PASSWORD_HASH`, minimo 8 caratteri; il valore entra in `sensitiveValues()`), `api/login.ts` (confronto a tempo costante), `.env.example`, `package.json` (via lo script `hash-password`); tolti `server/auth/password.ts`, `scripts/hash-password.ts` e i loro test
+  - Completato quando: il login funziona con `AUTH_PASSWORD`; password o utente sbagliati danno `401` dopo 1 s; con meno di 8 caratteri `loadConfig` segnala la variabile senza mostrarne il valore; `AUTH_PASSWORD_HASH` e `scrypt` non compaiono più nel codice; la password non compare in log né errori; `npm run check` verde.
+  - Test: config (mancante, troppo corta, valida), login (corretta, password sbagliata, utente sbagliato, richieste in parallelo), `redact()` con la password.
+  - Dipende da: T-06
+  - 👤 Andrea mette `AUTH_PASSWORD` su Vercel al posto di `AUTH_PASSWORD_HASH` (Production + Preview, Sensitive) e rifà il Redeploy.
+
 - [ ] **T-15 · Primo rilascio e verifiche** 🔒 👤
   - Requisiti: P-11, V-6, V-7, V-8, D-64, D-65
   - File: `api/tsconfig.json` (D-65), branch `release/m1` con la PR verso `main` (D-64), checklist in questo file
   - Completato quando: la produzione mostra stato e giocatori reali, quindi il feed è raggiungibile da Vercel (V-6); il ping TCP funziona oppure si usa il fallback (V-7); il peso della mappa è annotato (V-8).
   - Test: smoke test manuale su Preview e produzione.
-  - Dipende da: T-02, T-12, T-13, T-14, T-33
+  - Dipende da: T-02, T-12, T-13, T-14, T-33, T-36
 
 ## M2 · Analisi del log
 
@@ -276,10 +285,10 @@ Regole:
 
 ```
 Fondamenta   T-01 → T-02, T-03, T-04, T-30, T-31;  T-35 (👤, senza dipendenze) → T-25
-Accesso      T-04 → T-05 → T-06 → T-07 (anche T-31) → T-32 (anche T-31)
+Accesso      T-04 → T-05 → T-06 → T-07 (anche T-31) → T-32 (anche T-31);  T-06 → T-36
 Stato        T-03 → T-08 ┐
              T-04 → T-09 ┴→ T-10 (anche T-06) → T-11 (anche T-32) → T-12 → T-13, T-14 (anche T-09), T-33
-Rilascio M1  T-02 + T-12 + T-13 + T-14 + T-33 → T-15
+Rilascio M1  T-02 + T-12 + T-13 + T-14 + T-33 + T-36 → T-15
 Log (core)   T-03 → T-17 → T-18, T-19, T-20;  T-19 + T-20 → T-21;  T-03 → T-34
 Log (API)    T-15 + T-34 → T-16;  T-16 + T-18 + T-21 → T-22
 Log (UI)     T-22 + T-12 + T-33 → T-23 → T-24
@@ -294,5 +303,6 @@ Chiusura     tutti → T-29 (rilascio v1)
 - [ ] V-7: la porta di gioco accetta connessioni TCP
 - [ ] V-8: peso dell'immagine della mappa
 - [ ] V-11: login GIANTS (metodo, sessione, effetto sul pannello di Davide) 🔒 👤
+- [ ] Su Vercel `AUTH_PASSWORD` (almeno 8 caratteri) al posto di `AUTH_PASSWORD_HASH`, Production + Preview, Sensitive, poi Redeploy 👤 (T-36, D-66)
 - [ ] Password admin e codice del feed solo nelle env di Vercel; nessun valore nel repository 👤
 - [x] Cambiare la password admin GIANTS e la password di accesso alla partita, incollate in chat il 28/10 👤 (fatto da Andrea il 29/10)

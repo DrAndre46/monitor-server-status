@@ -72,7 +72,7 @@ Come utente autorizzato (Davide, D-35) voglio entrare con username e password, c
 - QUANDO l'utente invia credenziali corrette, il sistema DEVE creare una sessione (cookie `HttpOnly`, `Secure`, `SameSite=Lax`, firmato) e mostrare la Home.
 - SE le credenziali sono errate, ALLORA il sistema DEVE mostrare "Credenziali non valide", senza dire quale dei due campi è sbagliato.
 - SE da uno stesso client arrivano troppi tentativi falliti, ALLORA il sistema DEVE rifiutare i tentativi successivi per un certo tempo. Soglia e tempo si decidono nel design.
-- Fonte: env `AUTH_USER`, `AUTH_PASSWORD_HASH`.
+- Fonte: env `AUTH_USER`, `AUTH_PASSWORD` (D-66).
 
 ### R-02 · Protezione
 - SE una richiesta a una pagina o a una API (tranne login e logout) non ha una sessione valida, ALLORA il sistema DEVE rispondere 401 alle API e mandare l'utente al login dalle pagine.
