@@ -149,6 +149,29 @@ describe('fetchFeed: lettura riuscita', () => {
     expect(now).toHaveBeenCalledTimes(2);
   });
 
+  it('non conta il tempo che passa mentre il corpo si scarica (D-53)', async () => {
+    let time = 0;
+    // highWaterMark 0: `pull` scatta solo quando qualcuno legge il corpo, cioè dopo le intestazioni
+    const body = new ReadableStream<Uint8Array>(
+      {
+        pull(controller) {
+          time += 500; // il download dura 500 ms
+          controller.enqueue(encode('<Server/>'));
+          controller.close();
+        },
+      },
+      { highWaterMark: 0 },
+    );
+    const fetch = fakeFetch(async () => {
+      time += 30; // le intestazioni arrivano dopo 30 ms
+      return new Response(body);
+    });
+    const result = await fetchFeed(CONFIG, { fetch, now: () => time });
+    expect(result.responseMs).toBe(30);
+    expect(result.xml).toBe('<Server/>');
+    expect(time).toBe(530); // il corpo è stato davvero letto dopo la misura
+  });
+
   it('accetta un corpo diviso in più pezzi, anche a metà di un carattere', async () => {
     const bytes = encode('<Server name="Città"/>');
     const split = bytes.indexOf(0xc3) + 1; // taglia la "à" (2 byte) a metà
