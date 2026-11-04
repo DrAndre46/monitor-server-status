@@ -1,0 +1,28 @@
+/* Testo secondario: è un'informazione di contorno, non deve competere con il titolo */
+:host {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  color: var(--text-muted);
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Dato vecchio: colore d'avviso più icona e testo, il colore non è l'unico indicatore (P-08) */
+:host(.stale) {
+  color: var(--status-starting);
+}
+
+/* Il punto si accende con il colore d'accento quando c'è un dato aggiornato */
+.dot {
+  flex: none;
+  width: 0.5rem;
+  height: 0.5rem;
+  background: var(--text-muted);
+  border-radius: 50%;
+}
+
+.dot.on {
+  background: var(--accent);
+}
