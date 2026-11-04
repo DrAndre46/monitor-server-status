@@ -1,6 +1,8 @@
 :host {
   display: block;
   min-width: 0;
+  /* Misura dell'anello, letta da ChartCanvas, e del suo segnaposto: sono sempre uguali */
+  --chart-size: 7rem;
 }
 
 /* Etichette a sinistra e valori a destra; minmax(0, 1fr) lascia stringere i valori lunghi (R-06) */
@@ -53,4 +55,28 @@ dd {
   margin: 0;
   font-variant-numeric: tabular-nums;
   overflow-wrap: anywhere;
+}
+
+/* Segnaposto dell'anello prima del primo dato: cerchio e titolo come l'anello con la legenda */
+.slots-pending {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+}
+
+.ring-pending {
+  display: grid;
+  place-items: center;
+  width: var(--chart-size);
+  height: var(--chart-size);
+  color: var(--text-muted);
+  border: 1px solid var(--border);
+  border-radius: 50%;
+}
+
+/* Come il titolo della legenda di ChartCanvas */
+.slots-title {
+  color: var(--text-muted);
+  font-size: 0.875rem;
+  font-weight: 500;
 }

@@ -3,6 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { ServerState, StatusResponse } from '../../../shared/api-types';
 import { StatusStore } from '../core/status-store';
+import { provideFakeCharts } from '../shared/chart-canvas.testing';
 import { Home } from './home';
 
 const SERVER = { name: 'Partita di prova', mapName: 'Illschwang', version: '1.0', slotsTotal: 8 };
@@ -51,7 +52,11 @@ describe('Home', () => {
   beforeEach(() => {
     stale.set(false);
     TestBed.configureTestingModule({
-      providers: [{ provide: StatusStore, useValue: { status: current, isStale: stale } }],
+      providers: [
+        { provide: StatusStore, useValue: { status: current, isStale: stale } },
+        // L'anello degli slot del pannello Partita: jsdom non ha un canvas vero
+        ...provideFakeCharts().providers,
+      ],
     });
   });
 

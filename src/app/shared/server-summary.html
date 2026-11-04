@@ -25,7 +25,19 @@
     </div>
     }
   </dl>
+  <!-- Anello degli slot al posto della riga «Slot» (D-63) -->
+  @if (slots(); as slot) {
+  <app-chart-canvas [spec]="slot.spec">
+    <!-- Il canvas ha già l'aria-label con gli stessi numeri: il testo al centro serve a chi guarda -->
+    <span aria-hidden="true">{{ slot.count }}</span>
+  </app-chart-canvas>
   } @else {
+  <!-- Prima del primo dato: segnaposto della misura dell'anello, così la pagina non salta -->
+  <div class="slots-pending">
+    <p class="ring-pending">—</p>
+    <p class="slots-title">Slot</p>
+  </div>
+  } } @else {
   <p class="empty">Nessuna partita attiva</p>
   }
 </app-panel>
