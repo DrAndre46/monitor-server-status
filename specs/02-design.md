@@ -241,13 +241,13 @@ export interface LogAnalysis {
 | `POST /api/login` | `{ username: string; password: string }` | `204` + `Set-Cookie` | `401 INVALID_CREDENTIALS`, `429 TOO_MANY_ATTEMPTS` | R-01 |
 | `POST /api/logout` | — | `204`, cookie cancellato | — | R-03 |
 | `GET /api/session` | — | `200 { user: string; expiresAt: string }` | `401` | R-02 |
-| `GET /api/status` | — | `200 StatusResponse` | `401`, `500 INTERNAL` | R-10…R-13, R-20 |
+| `GET /api/status` | — | `200 StatusResponse` | `401`, `500 INTERNAL`, `502 FEED_UNAVAILABLE` | R-10…R-13, R-20 |
 | `GET /api/mods` | — | `200 ModsResponse` | `401`, `502 FEED_UNAVAILABLE` | R-30 |
 | `GET /api/map` | — | `200 image/jpeg` | `401`, `502` | R-12 |
 | `POST /api/log/analyze` | — | `200 LogAnalysis` | `401`, `429 COOLDOWN`, `502 GIANTS_LOGIN_FAILED`, `502 LOG_UNAVAILABLE`, `504 TIMEOUT` | R-14, R-31…R-33, R-40…R-43 |
 
 Note:
-- `/api/status` risponde sempre 200 quando la sessione è valida: anche "Irraggiungibile" è uno stato valido, non un errore [R-10].
+- Con la sessione valida `/api/status` risponde 200 anche quando il feed non risponde: "Irraggiungibile" è uno stato valido, non un errore [R-10]. Risponde con un errore solo se il feed risponde ma non si può leggere (§4.4, D-54).
 - `/api/mods` è separato da `/api/status` perché l'elenco delle mod (1001 voci, circa 150 KB) non serve a ogni refresh.
 - `/api/log/analyze` è un `POST`, perché non è idempotente (consuma il cooldown).
 
@@ -304,10 +304,13 @@ Calcolato sui marcatori osservati nei due log di Bisect (tempi dal nome del file
 | Situazione | Comportamento |
 |---|---|
 | Timeout del feed | stato IRRAGGIUNGIBILE; ping comunque riportato se TCP risponde (nota: "la macchina risponde, l'interfaccia web no") |
-| XML del feed non valido | `500 INTERNAL` con messaggio generico; il client mostra l'ultimo dato e il badge "non aggiornato" [R-05] |
+| XML del feed non valido o con un formato inatteso (`INVALID_XML`, `UNEXPECTED_FORMAT`) | `500 INTERNAL` con messaggio generico; il client mostra l'ultimo dato e il badge "non aggiornato" [R-05, D-54] |
+| Il feed risponde con uno stato HTTP diverso da 2xx, un reindirizzamento o oltre 8 MB (`HTTP_STATUS`, `REDIRECT`, `TOO_LARGE`) | `502 FEED_UNAVAILABLE`, con il dettaglio solo nei log di Vercel; il client mostra l'ultimo dato e il badge "non aggiornato" [R-05, D-54] |
 | Log non raggiungibile al passo 4 | stato FERMA, con la nota "avvio non verificabile: log non raggiungibile" |
 | Login GIANTS rifiutato al passo 4 | stato FERMA, con la nota "avvio non verificabile: accesso al pannello rifiutato" |
 | Env mancanti | `500 INTERNAL`, con il nome della variabile mancante solo nei log di Vercel, mai nella risposta [P-04] |
+
+- Fino a T-28 il passo 4 di §4.1 non legge il log: un feed senza partita dà FERMA, senza note (D-54).
 
 ---
 
