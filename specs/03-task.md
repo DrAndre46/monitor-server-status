@@ -94,7 +94,7 @@ Regole:
   - Test: componente shell (voce attiva, apertura e chiusura del menu mobile, "Esci" chiama il logout).
   - Dipende da: T-07, T-31
 
-- [ ] **T-08 · Parser del feed**
+- [x] **T-08 · Parser del feed**
   - Requisiti: R-12, R-20, R-30
   - File: `core/feed/parse-feed.ts`
   - Completato quando: dal fixture si ottengono server, slot (8), giocatori (con `uptime` in minuti) e mod attive (1001, di cui 9 DLC); il BOM iniziale e le entità XML nei titoli (`&amp;`) non danno problemi; un XML non valido genera un errore tipizzato.
