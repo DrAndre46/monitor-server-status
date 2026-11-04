@@ -1,5 +1,6 @@
-// Lettura del feed dell'interfaccia GIANTS (T-09; R-10, R-13, P-04; 02-design.md §4.1, §6.4; D-53).
-// Solo I/O: restituisce il testo grezzo, che T-10 analizza con `parseFeed` di core/.
+// Lettura del feed dell'interfaccia GIANTS (T-09; R-10, R-13, P-04; 02-design.md §4.1, §6.4; D-53)
+// e dell'immagine della mappa (T-14; R-12; D-62). Solo I/O: il testo del feed lo analizza
+// `parseFeed` di core/.
 // L'indirizzo contiene il codice del feed: gli errori si scrivono qui da zero e non riportano mai
 // messaggio o `cause` dell'errore di fetch, che possono contenere host, porta o l'URL intero.
 
@@ -9,8 +10,15 @@ import type { Config } from '../config';
 export const FEED_TIMEOUT_MS = 5000;
 /** Limite della risposta, come per l'interfaccia GIANTS (§6.4, D-53): il feed pesa circa 215 KB. */
 export const FEED_MAX_BYTES = 8 * 1024 * 1024;
+/** Limite dell'immagine della mappa: Vercel non invia risposte oltre circa 4,5 MB (D-62). */
+export const MAP_MAX_BYTES = 4 * 1024 * 1024;
 
 const FEED_PATH = '/feed/dedicated-server-stats.xml';
+const MAP_PATH = '/feed/dedicated-server-stats-map.jpg';
+// Dimensione e qualità di R-12: il peso dell'immagine si annota al primo deploy (V-8)
+const MAP_PARAMS = { quality: '60', size: '512' };
+// Ogni JPG inizia con questi byte (inizio immagine FF D8, poi un altro marcatore FF)
+const JPEG_SIGNATURE = [0xff, 0xd8, 0xff];
 // Codici di Node come ECONNREFUSED o UND_ERR_SOCKET: costanti, quindi sicuri da mostrare nei log
 const SAFE_CODE = /^[A-Z][A-Z0-9_]{1,40}$/;
 
@@ -21,11 +29,14 @@ export interface FeedResult {
   responseMs: number;
 }
 
-export type FeedErrorReason = 'TIMEOUT' | 'NETWORK' | 'HTTP_STATUS' | 'REDIRECT' | 'TOO_LARGE';
+export type FeedErrorReason =
+  'TIMEOUT' | 'NETWORK' | 'HTTP_STATUS' | 'REDIRECT' | 'TOO_LARGE' | 'NOT_JPEG';
 
 interface FeedErrorDetails {
   status?: number;
   code?: string | null;
+  /** Limite superato, solo per TOO_LARGE: il feed e la mappa ne hanno uno diverso. */
+  maxBytes?: number;
 }
 
 /** Errore tipizzato della lettura del feed: T-10 decide lo stato del server in base a `reason`. */
@@ -39,7 +50,7 @@ export class FeedError extends Error {
   constructor(reason: FeedErrorReason, details: FeedErrorDetails = {}) {
     const status = details.status ?? null;
     const code = details.code ?? null;
-    super(feedErrorMessage(reason, status, code));
+    super(feedErrorMessage(reason, status, code, details.maxBytes ?? FEED_MAX_BYTES));
     this.name = 'FeedError';
     this.reason = reason;
     this.status = status;
@@ -51,6 +62,7 @@ function feedErrorMessage(
   reason: FeedErrorReason,
   status: number | null,
   code: string | null,
+  maxBytes: number,
 ): string {
   switch (reason) {
     case 'TIMEOUT':
@@ -62,7 +74,9 @@ function feedErrorMessage(
     case 'REDIRECT':
       return `Il feed ha chiesto un reindirizzamento (stato HTTP ${String(status)}), non seguito`;
     case 'TOO_LARGE':
-      return 'Risposta del feed oltre il limite di 8 MB';
+      return `Risposta del feed oltre il limite di ${String(maxBytes / (1024 * 1024))} MB`;
+    case 'NOT_JPEG':
+      return "Il feed non ha restituito un'immagine JPG";
   }
 }
 
@@ -78,6 +92,32 @@ export async function fetchFeed(
   config: Pick<Config, 'giantsBaseUrl' | 'feedToken'>,
   deps: FeedDeps = {},
 ): Promise<FeedResult> {
+  const { bytes, responseMs } = await fetchLimited(feedUrl(config), FEED_MAX_BYTES, deps);
+  // `ignoreBOM`: il BOM resta nel testo, come lo manda il server; parseFeed lo tollera
+  return { xml: new TextDecoder('utf-8', { ignoreBOM: true }).decode(bytes), responseMs };
+}
+
+/** Legge l'immagine della mappa (R-12, D-62): restituisce solo un JPG, altrimenti un `FeedError`. */
+export async function fetchMap(
+  config: Pick<Config, 'giantsBaseUrl' | 'feedToken'>,
+  deps: FeedDeps = {},
+): Promise<Uint8Array<ArrayBuffer>> {
+  const { bytes } = await fetchLimited(mapUrl(config), MAP_MAX_BYTES, deps);
+  // Senza la firma potrebbe essere una pagina di errore con stato 200: non va mostrata né tenuta
+  if (!JPEG_SIGNATURE.every((byte, index) => bytes[index] === byte)) {
+    throw new FeedError('NOT_JPEG');
+  }
+  return bytes;
+}
+
+interface LimitedResult {
+  bytes: Uint8Array<ArrayBuffer>;
+  /** Millisecondi fino all'arrivo delle intestazioni HTTP (D-53). */
+  responseMs: number;
+}
+
+/** Parte comune di feed e mappa: timeout, nessun reindirizzamento e limite della risposta (§6.4). */
+async function fetchLimited(url: URL, maxBytes: number, deps: FeedDeps): Promise<LimitedResult> {
   const doFetch = deps.fetch ?? fetch;
   const now = deps.now ?? (() => performance.now());
   // AbortController + setTimeout, e non AbortSignal.timeout: così il timeout vale anche per il
@@ -87,13 +127,10 @@ export async function fetchFeed(
   const start = now();
   try {
     // `manual`: un reindirizzamento non si segue (§6.4), così l'URL con il codice non va altrove
-    const response = await doFetch(feedUrl(config), {
-      redirect: 'manual',
-      signal: controller.signal,
-    });
+    const response = await doFetch(url, { redirect: 'manual', signal: controller.signal });
     const responseMs = now() - start;
     await rejectUnlessOk(response);
-    return { xml: await readLimited(response), responseMs };
+    return { bytes: await readLimited(response, maxBytes), responseMs };
   } catch (error) {
     throw toFeedError(error, controller.signal);
   } finally {
@@ -107,6 +144,13 @@ function feedUrl(config: Pick<Config, 'giantsBaseUrl' | 'feedToken'>): URL {
   return url;
 }
 
+function mapUrl(config: Pick<Config, 'giantsBaseUrl' | 'feedToken'>): URL {
+  const url = new URL(MAP_PATH, config.giantsBaseUrl);
+  url.searchParams.set('code', config.feedToken);
+  for (const [name, value] of Object.entries(MAP_PARAMS)) url.searchParams.set(name, value);
+  return url;
+}
+
 async function rejectUnlessOk(response: Response): Promise<void> {
   if (response.ok) return;
   await discardBody(response);
@@ -116,28 +160,38 @@ async function rejectUnlessOk(response: Response): Promise<void> {
   throw new FeedError(isRedirect ? 'REDIRECT' : 'HTTP_STATUS', { status: response.status });
 }
 
-/** Legge il corpo un pezzo alla volta e si ferma appena supera il limite, senza tenerlo tutto. */
-async function readLimited(response: Response): Promise<string> {
-  if (Number(response.headers.get('Content-Length')) > FEED_MAX_BYTES) {
+/** Legge il corpo un pezzo alla volta e si ferma appena supera il limite, senza scaricarlo tutto. */
+async function readLimited(response: Response, maxBytes: number): Promise<Uint8Array<ArrayBuffer>> {
+  if (Number(response.headers.get('Content-Length')) > maxBytes) {
     await discardBody(response);
-    throw new FeedError('TOO_LARGE');
+    throw new FeedError('TOO_LARGE', { maxBytes });
   }
-  if (response.body === null) return '';
+  if (response.body === null) return new Uint8Array(0);
   const reader = response.body.getReader();
-  // `ignoreBOM`: il BOM resta nel testo, come lo manda il server; parseFeed lo tollera
-  const decoder = new TextDecoder('utf-8', { ignoreBOM: true });
-  let text = '';
+  const chunks: Uint8Array[] = [];
   let bytes = 0;
   for (;;) {
     const { done, value } = await reader.read();
-    if (done) return text + decoder.decode();
+    if (done) return joinChunks(chunks, bytes);
     bytes += value.byteLength;
-    if (bytes > FEED_MAX_BYTES) {
+    if (bytes > maxBytes) {
       await reader.cancel().catch(() => undefined);
-      throw new FeedError('TOO_LARGE');
+      throw new FeedError('TOO_LARGE', { maxBytes });
     }
-    text += decoder.decode(value, { stream: true });
+    chunks.push(value);
   }
+}
+
+// Un solo blocco di byte: il testo del feed si decodifica tutto insieme, anche se un carattere
+// è diviso tra due pezzi
+function joinChunks(chunks: readonly Uint8Array[], length: number): Uint8Array<ArrayBuffer> {
+  const joined = new Uint8Array(length);
+  let offset = 0;
+  for (const chunk of chunks) {
+    joined.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return joined;
 }
 
 // Il corpo non letto va chiuso, altrimenti la connessione resta occupata fino al timeout

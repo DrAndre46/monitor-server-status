@@ -8,7 +8,9 @@ import {
   FEED_MAX_BYTES,
   FEED_TIMEOUT_MS,
   FeedError,
+  MAP_MAX_BYTES,
   fetchFeed,
+  fetchMap,
   type FeedErrorReason,
 } from '../../server/sources/feed';
 
@@ -77,7 +79,7 @@ async function feedError(promise: Promise<unknown>): Promise<FeedError> {
     if (error instanceof FeedError) return error;
     throw error;
   }
-  throw new Error('fetchFeed doveva lanciare FeedError');
+  throw new Error('la lettura doveva lanciare FeedError');
 }
 
 /** Nessun segreto in nessuna forma dell'errore: messaggio, stack, proprietà e `cause` (P-04). */
@@ -346,5 +348,165 @@ describe('fetchFeed: limite di 8 MB', () => {
     const body = new Uint8Array(FEED_MAX_BYTES).fill(0x20);
     const fetch = fakeFetch(async () => new Response(body));
     expect((await fetchFeed(CONFIG, { fetch })).xml).toHaveLength(FEED_MAX_BYTES);
+  });
+});
+
+// --- Immagine della mappa (T-14, D-62) ----------------------------------------------------------
+
+// Inizio di un JPG vero (FF D8, marcatore JFIF) e fine immagine (FF D9): bastano alla firma
+const JPEG = new Uint8Array([
+  0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46, 0x49, 0x46, 0xff, 0xd9,
+]);
+
+/** Un JPG di `size` byte: la firma all'inizio, poi zeri. */
+function jpegOfSize(size: number): Uint8Array<ArrayBuffer> {
+  const bytes = new Uint8Array(size);
+  bytes.set(JPEG.subarray(0, 3));
+  return bytes;
+}
+
+describe('fetchMap: lettura riuscita', () => {
+  it('chiede la mappa con il codice, la qualità e la dimensione di R-12 e restituisce i byte', async () => {
+    const fetch = fakeFetch(async () => new Response(JPEG));
+    const bytes = await fetchMap(CONFIG, { fetch });
+
+    const url = new URL(String(fetch.mock.calls[0]?.[0]));
+    expect(url.origin).toBe('http://giants.example.test:8080');
+    expect(url.pathname).toBe('/feed/dedicated-server-stats-map.jpg');
+    expect(Object.fromEntries(url.searchParams)).toEqual({
+      code: 'token-finto-0123',
+      quality: '60',
+      size: '512',
+    });
+    expect(bytes).toEqual(JPEG);
+  });
+
+  it('come il feed non segue i reindirizzamenti e passa un segnale per il timeout', async () => {
+    const fetch = fakeFetch(async () => new Response(JPEG));
+    await fetchMap(CONFIG, { fetch });
+    const init = fetch.mock.calls[0]?.[1];
+    expect(init?.redirect).toBe('manual');
+    expect(init?.signal).toBeInstanceOf(AbortSignal);
+  });
+
+  it('rimette insieme un JPG arrivato in più pezzi', async () => {
+    const body = streamingBody([JPEG.slice(0, 2), JPEG.slice(2)], { close: true });
+    const fetch = fakeFetch(async () => new Response(body));
+    expect(await fetchMap(CONFIG, { fetch })).toEqual(JPEG);
+  });
+
+  it('usa il fetch globale se non ne riceve uno', async () => {
+    const fetch = fakeFetch(async () => new Response(JPEG));
+    vi.stubGlobal('fetch', fetch);
+    await fetchMap(CONFIG);
+    expect(fetch).toHaveBeenCalledOnce();
+  });
+});
+
+describe('fetchMap: errori tipizzati senza segreti', () => {
+  it('interrompe la richiesta senza risposta allo scadere dei 5 s, come il feed', async () => {
+    vi.useFakeTimers();
+    const fetch = hangingFetch();
+    let settled = false;
+    const promise = fetchMap(CONFIG, { fetch }).finally(() => (settled = true));
+    const result = expectFeedError(promise, 'TIMEOUT');
+
+    await vi.advanceTimersByTimeAsync(FEED_TIMEOUT_MS - 1);
+    expect(settled).toBe(false);
+    await vi.advanceTimersByTimeAsync(1);
+    await result;
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it('trasforma un errore di rete in NETWORK, senza indirizzo né codice del feed', async () => {
+    const cause = Object.assign(
+      new Error(
+        'connect ECONNREFUSED http://giants.example.test:8080/feed/dedicated-server-stats-map.jpg?code=token-finto-0123',
+      ),
+      { code: 'ECONNREFUSED' },
+    );
+    const fetch = fakeFetch(async () => {
+      throw new TypeError('fetch failed', { cause });
+    });
+    const error = await expectFeedError(fetchMap(CONFIG, { fetch }), 'NETWORK');
+    expect(error.code).toBe('ECONNREFUSED');
+  });
+
+  it('segnala lo stato HTTP e chiude il corpo', async () => {
+    const onCancel = vi.fn();
+    const body = streamingBody([encode('pagina di errore')], { onCancel });
+    const fetch = fakeFetch(async () => new Response(body, { status: 503 }));
+    const error = await expectFeedError(fetchMap(CONFIG, { fetch }), 'HTTP_STATUS');
+    expect(error.status).toBe(503);
+    expect(onCancel).toHaveBeenCalledOnce();
+  });
+
+  it('non segue un reindirizzamento', async () => {
+    const headers = { Location: 'http://altro.example.test/map.jpg?code=token-finto-0123' };
+    const fetch = fakeFetch(async () => new Response(null, { status: 302, headers }));
+    const error = await expectFeedError(fetchMap(CONFIG, { fetch }), 'REDIRECT');
+    expect(error.status).toBe(302);
+    expect(fetch).toHaveBeenCalledOnce();
+  });
+
+  it('rifiuta una risposta con stato 200 che non è un JPG, per esempio una pagina HTML', async () => {
+    const html = '<html><body>code=token-finto-0123</body></html>';
+    const fetch = fakeFetch(async () => new Response(html, { status: 200 }));
+    const error = await expectFeedError(fetchMap(CONFIG, { fetch }), 'NOT_JPEG');
+    expect(error.message).toBe("Il feed non ha restituito un'immagine JPG");
+  });
+
+  it.each([
+    ['vuota', new Uint8Array(0)],
+    ['più corta della firma', JPEG.slice(0, 2)],
+    ['con la firma di un PNG', new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a])],
+  ])('rifiuta una risposta %s', async (_name, body) => {
+    const fetch = fakeFetch(async () => new Response(body));
+    await expectFeedError(fetchMap(CONFIG, { fetch }), 'NOT_JPEG');
+  });
+});
+
+describe('fetchMap: limite di 4 MB', () => {
+  it('vale 4 MB, sotto il limite delle risposte di Vercel (D-62)', () => {
+    expect(MAP_MAX_BYTES).toBe(4 * 1024 * 1024);
+  });
+
+  it('rifiuta subito una risposta che dichiara più di 4 MB e lo dice nel messaggio', async () => {
+    const onCancel = vi.fn();
+    const body = streamingBody([JPEG], { onCancel });
+    const headers = { 'Content-Length': String(MAP_MAX_BYTES + 1) };
+    const fetch = fakeFetch(async () => new Response(body, { headers }));
+    const error = await expectFeedError(fetchMap(CONFIG, { fetch }), 'TOO_LARGE');
+    expect(error.message).toBe('Risposta del feed oltre il limite di 4 MB');
+    expect(onCancel).toHaveBeenCalledOnce();
+  });
+
+  it('si ferma appena il corpo supera 4 MB, anche senza Content-Length', async () => {
+    const chunk = jpegOfSize(1024 * 1024);
+    let sent = 0;
+    const onCancel = vi.fn();
+    const body = new ReadableStream<Uint8Array>({
+      pull(controller) {
+        sent++;
+        controller.enqueue(chunk); // non finisce mai: senza il limite il test non terminerebbe
+      },
+      cancel: onCancel,
+    });
+    const fetch = fakeFetch(async () => new Response(body));
+    await expectFeedError(fetchMap(CONFIG, { fetch }), 'TOO_LARGE');
+    expect(sent).toBeLessThanOrEqual(6);
+    expect(onCancel).toHaveBeenCalledOnce();
+  });
+
+  it('accetta un JPG di 4 MB esatti', async () => {
+    const fetch = fakeFetch(async () => new Response(jpegOfSize(MAP_MAX_BYTES)));
+    expect(await fetchMap(CONFIG, { fetch })).toHaveLength(MAP_MAX_BYTES);
+  });
+
+  it('per il feed il limite resta 8 MB, anche nel messaggio', async () => {
+    const headers = { 'Content-Length': String(FEED_MAX_BYTES + 1) };
+    const fetch = fakeFetch(async () => new Response(null, { headers }));
+    const error = await expectFeedError(fetchFeed(CONFIG, { fetch }), 'TOO_LARGE');
+    expect(error.message).toBe('Risposta del feed oltre il limite di 8 MB');
   });
 });
