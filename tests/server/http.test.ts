@@ -20,7 +20,7 @@ const CONFIG: Config = loadConfig({
   GAME_HOST: '203.0.113.7',
   GAME_PORT: '10823',
   AUTH_USER: 'utente-finto',
-  AUTH_PASSWORD_HASH: 'scrypt$16384$8$1$salefinto$hashfinto',
+  AUTH_PASSWORD: 'pw$&finta-$1',
   SESSION_SECRET: 'segreto-finto-della-sessione',
   SERVER_TIMEZONE: 'Europe/Berlin',
 });
@@ -30,7 +30,7 @@ const SECRETS = [
   'admin-finto',
   'password finta+admin',
   'utente-finto',
-  'scrypt$16384$8$1$salefinto$hashfinto',
+  'pw$&finta-$1',
   'segreto-finto-della-sessione',
   'giants.example.test',
   '203.0.113.7',
@@ -168,9 +168,7 @@ describe('redact: valori noti della configurazione', () => {
   });
 
   it('non rompe i segreti con il carattere $ (niente schemi di replace)', () => {
-    expect(redact('hash scrypt$16384$8$1$salefinto$hashfinto fine', CONFIG)).toBe(
-      'hash [nascosto] fine',
-    );
+    expect(redact('accesso con pw$&finta-$1 fine', CONFIG)).toBe('accesso con [nascosto] fine');
   });
 });
 

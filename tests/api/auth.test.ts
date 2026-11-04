@@ -1,23 +1,15 @@
 // Integrazione degli handler di accesso con richieste finte (T-06): niente rete, env e segreti finti.
-import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { POST as login } from '../../api/login';
 import { POST as logout } from '../../api/logout';
 import { GET as session } from '../../api/session';
 import { LOGIN_FAILURE_DELAY_MS } from '../../server/auth/login-limit';
-import { hashPassword } from '../../server/auth/password';
 import { SESSION_COOKIE_NAME, createSessionToken } from '../../server/auth/session';
 
 const USER = 'utente-finto';
 const PASSWORD = 'password-finta-di-prova';
 const SECRET = 'segreto-finto-della-sessione-0123456789';
 const DAY_MS = 86_400_000;
-
-let passwordHash = '';
-
-beforeAll(async () => {
-  // Parametri minimi accettati da scrypt: stessa logica, ma veloce nei test
-  passwordHash = await hashPassword(PASSWORD, { N: 16384, r: 8, p: 1 });
-});
 
 function stubEnv(overrides: Record<string, string> = {}): void {
   const env: Record<string, string> = {
@@ -28,7 +20,7 @@ function stubEnv(overrides: Record<string, string> = {}): void {
     GAME_HOST: 'game.invalid',
     GAME_PORT: '12345',
     AUTH_USER: USER,
-    AUTH_PASSWORD_HASH: passwordHash,
+    AUTH_PASSWORD: PASSWORD,
     SESSION_SECRET: SECRET,
     SERVER_TIMEZONE: 'Europe/Berlin',
     ...overrides,
@@ -53,13 +45,13 @@ function loginRequest(client: string, body: unknown): Request {
 
 const goodCredentials = { username: USER, password: PASSWORD };
 
-// Il vero setTimeout, preso prima che i timer finti lo sostituiscano: serve a dare tempo allo scrypt
+// Il vero setTimeout, preso prima che i timer finti lo sostituiscano: serve a dare tempo alle letture asincrone
 const realSetTimeout = globalThis.setTimeout;
 const realPause = (ms: number): Promise<void> =>
   new Promise((resolve) => realSetTimeout(resolve, ms));
 
 // Un tentativo fallito aspetta 1 s con setTimeout (finto): si fa avanzare il tempo finché risponde.
-// Lo scrypt gira fuori dai timer (thread di Node), quindi tra un avanzamento e l'altro si aspetta davvero.
+// La lettura del corpo gira fuori dai timer finti, quindi tra un avanzamento e l'altro si aspetta davvero.
 async function settle<T>(pending: Promise<T>): Promise<T> {
   let result: T | undefined;
   let failure: unknown;
@@ -135,6 +127,15 @@ describe('POST /api/login', () => {
       message: 'Credenziali non valide',
     });
     expect(response.headers.get('set-cookie')).toBeNull();
+  });
+
+  it('una password che è prefisso o estensione di quella giusta viene rifiutata', async () => {
+    const client = newClient();
+    for (const password of [PASSWORD.slice(0, -1), `${PASSWORD}x`, PASSWORD.toUpperCase()]) {
+      const response = await settle(login(loginRequest(client, { ...goodCredentials, password })));
+      expect(response.status).toBe(401);
+      expect(response.headers.get('set-cookie')).toBeNull();
+    }
   });
 
   it('la risposta non dice quale campo è sbagliato: utente errato e password errata coincidono', async () => {
@@ -234,6 +235,20 @@ describe('POST /api/login', () => {
   });
 });
 
+describe('password di accesso nelle env (D-66)', () => {
+  it('con AUTH_PASSWORD troppo corta risponde 500 generico e il valore non finisce nei log', async () => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    stubEnv({ AUTH_PASSWORD: 'corta12' });
+    const response = await login(loginRequest(newClient(), goodCredentials));
+    expect(response.status).toBe(500);
+    expect(await response.text()).not.toContain('corta12');
+    expect(log).toHaveBeenCalledOnce();
+    const logged = String(log.mock.calls[0]?.[0]);
+    expect(logged).toContain('AUTH_PASSWORD');
+    expect(logged).not.toContain('corta12');
+  });
+});
+
 describe('POST /api/logout', () => {
   it('risponde 204 e cancella il cookie, anche senza sessione', () => {
     const response = logout();
@@ -276,7 +291,7 @@ describe('GET /api/session', () => {
 });
 
 describe('segreti nelle risposte (P-04)', () => {
-  it('nessuna risposta contiene password, hash o segreto di sessione', async () => {
+  it('nessuna risposta contiene password o segreto di sessione', async () => {
     const client = newClient();
     const responses = [
       await settle(login(loginRequest(client, { ...goodCredentials, password: 'x' }))),
@@ -287,7 +302,7 @@ describe('segreti nelle risposte (P-04)', () => {
     for (const response of responses) {
       const headers = [...response.headers].map(([name, value]) => `${name}: ${value}`).join('\n');
       const dump = `${response.status}\n${headers}\n${await response.text()}`;
-      for (const secret of [PASSWORD, passwordHash, SECRET]) expect(dump).not.toContain(secret);
+      for (const secret of [PASSWORD, SECRET]) expect(dump).not.toContain(secret);
     }
   });
 });

@@ -6,10 +6,9 @@ import { apiHeaders, errorResponse, internalErrorResponse } from '../server/http
 import { loadConfig, type Config } from '../server/config';
 import { sessionCookie } from '../server/auth/cookie';
 import { LOGIN_FAILURE_DELAY_MS, clientKey, loginLimiter } from '../server/auth/login-limit';
-import { verifyPassword } from '../server/auth/password';
 import { createSessionToken } from '../server/auth/session';
 
-// Un corpo enorme o un campo lunghissimo non è un login vero: si scarta prima di fare lo scrypt
+// Un corpo enorme o un campo lunghissimo non è un login vero: si scarta prima di confrontare
 const MAX_BODY_CHARS = 4096;
 const MAX_FIELD_CHARS = 1000;
 
@@ -35,9 +34,9 @@ function sameText(a: string, b: string): boolean {
   return timingSafeEqual(digest(a), digest(b));
 }
 
-async function credentialsMatch(given: LoginRequest, config: Config): Promise<boolean> {
-  // La password si verifica anche se l'utente è sbagliato: i tempi non rivelano quale campo è errato
-  const passwordOk = await verifyPassword(given.password, config.authPasswordHash);
+function credentialsMatch(given: LoginRequest, config: Config): boolean {
+  // Si confrontano sempre tutti e due i campi (D-66): i tempi non rivelano quale è sbagliato
+  const passwordOk = sameText(given.password, config.authPassword);
   const userOk = sameText(given.username, config.authUser);
   return userOk && passwordOk;
 }
@@ -50,11 +49,11 @@ async function handleLogin(request: Request, config: Config): Promise<Response> 
   if (!check.allowed) {
     return errorResponse('TOO_MANY_ATTEMPTS', { retryAfterSec: check.retryAfterSec });
   }
-  // Il tentativo si conta subito come fallito, prima dello scrypt (circa 0,3 s): richieste in
-  // parallelo vedrebbero tutte il contatore ancora vuoto e aggirerebbero il limite. Se riesce, `reset` lo toglie.
+  // Il tentativo si conta subito come fallito, prima di leggere il corpo (attesa asincrona): richieste
+  // in parallelo vedrebbero tutte il contatore ancora vuoto e aggirerebbero il limite. Se riesce, `reset` lo toglie.
   loginLimiter.recordFailure(client);
   const credentials = await readCredentials(request);
-  if (credentials === null || !(await credentialsMatch(credentials, config))) {
+  if (credentials === null || !credentialsMatch(credentials, config)) {
     await sleep(LOGIN_FAILURE_DELAY_MS);
     return errorResponse('INVALID_CREDENTIALS');
   }

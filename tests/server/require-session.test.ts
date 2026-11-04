@@ -18,7 +18,7 @@ const config: Config = {
   gameHost: 'game.invalid',
   gamePort: 12345,
   authUser: 'utente-finto',
-  authPasswordHash: 'hash-finto',
+  authPassword: 'password-finta',
   sessionSecret: SECRET,
   serverTimezone: 'Europe/Berlin',
 };

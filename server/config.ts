@@ -10,7 +10,8 @@ export interface Config {
   gameHost: string;
   gamePort: number;
   authUser: string;
-  authPasswordHash: string;
+  /** Password di accesso al sito, in chiaro (D-66). */
+  authPassword: string;
   sessionSecret: string;
   /** Fuso IANA degli orari del log, per esempio Europe/Berlin. */
   serverTimezone: string;
@@ -47,6 +48,17 @@ export class ConfigError extends Error {
 class InvalidValue extends Error {}
 
 const asIs = (raw: string): string => raw;
+
+/** Lunghezza minima della password di accesso (D-66): il limite dei tentativi è best effort, conta la lunghezza. */
+export const MIN_PASSWORD_LENGTH = 8;
+
+// Nessun `trim`: la password si tiene tale e quale. Il messaggio non riporta il valore ricevuto.
+function parsePassword(raw: string): string {
+  if (raw.length < MIN_PASSWORD_LENGTH) {
+    throw new InvalidValue(`deve avere almeno ${MIN_PASSWORD_LENGTH} caratteri`);
+  }
+  return raw;
+}
 
 function parseBaseUrl(raw: string): string {
   let url: URL;
@@ -140,7 +152,7 @@ export function loadConfig(env: EnvSource = process.env): Config {
     gameHost: reader.read('GAME_HOST', parseHost, ''),
     gamePort: reader.read('GAME_PORT', parsePort, 0),
     authUser: reader.read('AUTH_USER', asIs, ''),
-    authPasswordHash: reader.read('AUTH_PASSWORD_HASH', asIs, ''),
+    authPassword: reader.read('AUTH_PASSWORD', parsePassword, ''),
     sessionSecret: reader.read('SESSION_SECRET', asIs, ''),
     serverTimezone: reader.read('SERVER_TIMEZONE', parseTimezone, ''),
   };
@@ -159,7 +171,7 @@ export function sensitiveValues(config: Config): string[] {
     config.giantsWebUser,
     config.giantsWebPassword,
     config.authUser,
-    config.authPasswordHash,
+    config.authPassword,
     config.sessionSecret,
     base.origin,
     base.host,

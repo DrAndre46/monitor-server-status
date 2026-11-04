@@ -1,5 +1,11 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { ConfigError, loadConfig, sensitiveValues, type EnvSource } from '../../server/config';
+import {
+  ConfigError,
+  MIN_PASSWORD_LENGTH,
+  loadConfig,
+  sensitiveValues,
+  type EnvSource,
+} from '../../server/config';
 
 // Valori finti: nessun dato reale (P-04)
 const VALID_ENV: Record<string, string> = {
@@ -10,7 +16,7 @@ const VALID_ENV: Record<string, string> = {
   GAME_HOST: 'game.example.test',
   GAME_PORT: '10823',
   AUTH_USER: 'utente-finto',
-  AUTH_PASSWORD_HASH: 'scrypt$16384$8$1$salefinto$hashfinto',
+  AUTH_PASSWORD: 'password-finta-di-accesso',
   SESSION_SECRET: 'segreto-finto-della-sessione',
   SERVER_TIMEZONE: 'Europe/Berlin',
 };
@@ -43,7 +49,7 @@ describe('loadConfig', () => {
       gameHost: 'game.example.test',
       gamePort: 10823,
       authUser: 'utente-finto',
-      authPasswordHash: 'scrypt$16384$8$1$salefinto$hashfinto',
+      authPassword: 'password-finta-di-accesso',
       sessionSecret: 'segreto-finto-della-sessione',
       serverTimezone: 'Europe/Berlin',
     });
@@ -69,6 +75,26 @@ describe('loadConfig', () => {
 
   it('non toglie gli spazi a password e codici', () => {
     expect(loadConfig(envWith({ FEED_TOKEN: ' con spazi ' })).feedToken).toBe(' con spazi ');
+  });
+
+  it('accetta una password di 8 caratteri e rifiuta una di 7, senza riportarla (D-66)', () => {
+    expect(loadConfig(envWith({ AUTH_PASSWORD: '12345678' })).authPassword).toBe('12345678');
+    const error = catchConfigError(envWith({ AUTH_PASSWORD: 'segret7' }));
+    expect(error.missing).toEqual([]);
+    expect(error.invalid).toEqual([
+      { name: 'AUTH_PASSWORD', reason: `deve avere almeno ${MIN_PASSWORD_LENGTH} caratteri` },
+    ]);
+    expect(error.message).not.toContain('segret7');
+  });
+
+  it('non toglie gli spazi alla password e non accetta AUTH_PASSWORD_HASH al suo posto', () => {
+    expect(loadConfig(envWith({ AUTH_PASSWORD: '  con spazi  ' })).authPassword).toBe(
+      '  con spazi  ',
+    );
+    const error = catchConfigError(
+      envWith({ AUTH_PASSWORD: undefined, AUTH_PASSWORD_HASH: 'scrypt$1$2$3$4$5' }),
+    );
+    expect(error.missing).toEqual(['AUTH_PASSWORD']);
   });
 
   it("toglie la barra finale e riduce l'indirizzo alla sua origine", () => {
@@ -133,7 +159,7 @@ describe('sensitiveValues', () => {
         'admin-finto',
         'password-finta-admin',
         'utente-finto',
-        'scrypt$16384$8$1$salefinto$hashfinto',
+        'password-finta-di-accesso',
         'segreto-finto-della-sessione',
         'http://giants.example.test:8080',
         'giants.example.test:8080',

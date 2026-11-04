@@ -16,7 +16,7 @@ const ENV: Record<string, string> = {
   GAME_HOST: 'game.invalid',
   GAME_PORT: '12345',
   AUTH_USER: USER,
-  AUTH_PASSWORD_HASH: 'hash-finto-non-usato-da-map',
+  AUTH_PASSWORD: 'password-finta-non-usata-da-map',
   SESSION_SECRET: SECRET,
   SERVER_TIMEZONE: 'Europe/Berlin',
 };
