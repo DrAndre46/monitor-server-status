@@ -1,0 +1,104 @@
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { TOAST_DURATION_MS, Toast, type ToastNotice } from './toast';
+
+describe('Toast', () => {
+  let fixture: ComponentFixture<Toast>;
+  let element: HTMLElement;
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    fixture = TestBed.createComponent(Toast);
+    element = fixture.nativeElement as HTMLElement;
+    fixture.detectChanges();
+  });
+
+  afterEach(() => {
+    fixture.destroy();
+    vi.useRealTimers();
+  });
+
+  // detectChanges() e non whenStable(): con i timer finti whenStable aspetterebbe per sempre
+  function show(notice: ToastNotice | null): void {
+    fixture.componentRef.setInput('notice', notice);
+    fixture.detectChanges();
+  }
+
+  function advance(ms: number): void {
+    vi.advanceTimersByTime(ms);
+    fixture.detectChanges();
+  }
+
+  function message(): string | null {
+    return element.querySelector('.message')?.textContent?.trim() ?? null;
+  }
+
+  function closeButton(): HTMLButtonElement | null {
+    return element.querySelector('button[aria-label="Chiudi l’avviso"]');
+  }
+
+  it('senza avviso non mostra nulla, ma la regione role="status" c’è già', () => {
+    expect(element.getAttribute('role')).toBe('status');
+    expect(element.querySelector('.toast')).toBeNull();
+  });
+
+  it('mostra il messaggio con l’icona di avviso e il pulsante ✕', () => {
+    show({ message: 'Il feed del server non è raggiungibile.' });
+
+    expect(message()).toBe('Il feed del server non è raggiungibile.');
+    expect(element.querySelector('svg[data-icon="alert"]')).not.toBeNull();
+    expect(closeButton()).not.toBeNull();
+  });
+
+  it('si chiude da solo dopo 8 s', () => {
+    show({ message: 'Errore interno: riprova più tardi.' });
+
+    advance(TOAST_DURATION_MS - 1);
+    expect(message()).not.toBeNull();
+
+    advance(1);
+    expect(element.querySelector('.toast')).toBeNull();
+  });
+
+  it('si chiude con ✕', () => {
+    show({ message: 'Errore interno: riprova più tardi.' });
+
+    closeButton()?.click();
+    fixture.detectChanges();
+
+    expect(element.querySelector('.toast')).toBeNull();
+  });
+
+  it('un nuovo avviso con lo stesso testo ricompare e ha di nuovo 8 s', () => {
+    const text = 'Errore interno: riprova più tardi.';
+    show({ message: text });
+    advance(TOAST_DURATION_MS);
+    expect(message()).toBeNull();
+
+    show({ message: text });
+    expect(message()).toBe(text);
+
+    advance(TOAST_DURATION_MS - 1);
+    expect(message()).toBe(text);
+  });
+
+  it('un avviso che arriva prima della chiusura fa ripartire gli 8 s', () => {
+    show({ message: 'Primo errore' });
+    advance(5000);
+
+    show({ message: 'Secondo errore' });
+    advance(5000);
+
+    expect(message()).toBe('Secondo errore');
+    advance(TOAST_DURATION_MS - 5000);
+    expect(message()).toBeNull();
+  });
+
+  it('se l’avviso torna vuoto (aggiornamento riuscito) sparisce subito', () => {
+    show({ message: 'Errore interno: riprova più tardi.' });
+
+    show(null);
+
+    expect(element.querySelector('.toast')).toBeNull();
+  });
+});

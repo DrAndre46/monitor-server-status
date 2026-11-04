@@ -1,0 +1,9 @@
+@if (shown(); as notice) {
+<div class="toast">
+  <app-icon name="alert" />
+  <p class="message">{{ notice.message }}</p>
+  <button class="btn close" type="button" aria-label="Chiudi l’avviso" (click)="close()">
+    <app-icon name="close" />
+  </button>
+</div>
+}
