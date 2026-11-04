@@ -510,7 +510,7 @@ Tutti i componenti sono `standalone` e scritti in HTML e CSS nostri [D-29, D-28]
 
 ### 9.3 Stato
 
-- `StatusStore` è un servizio con signals: `status`, `lastError`, `isStale`. Fa polling ogni 60 s (120 s nello stato FERMA, §4.1, da T-28) solo con `document.visibilityState === 'visible'`, e quando la scheda torna visibile richiama subito l'API se l'ultima richiesta ha più di 60 s [R-04, D-55]. È fornito dalla `AppShell`, quindi dopo il logout il polling si ferma [D-55].
+- `StatusStore` è un servizio con signals: `status`, `lastError`, `isStale`. Fa polling ogni 60 s (120 s nello stato FERMA, §4.1, da T-28) solo con `document.visibilityState === 'visible'`, e quando la scheda torna visibile richiama subito l'API se l'ultima richiesta ha più di 60 s [R-04, D-55]. È fornito dalla `AppShell`, quindi dopo il logout il polling si ferma [D-55]. Ogni richiesta si interrompe dopo 15 s e conta come un errore (Toast e «non aggiornato»), così un blocco della rete del browser non ferma il polling [D-56].
 - `AnalysisStore` gestisce `analysis`, `cooldownUntil` e `loading`, e salva l'analisi in `sessionStorage` [R-14, R-40].
 - Non serve una libreria di stato: signals e servizi bastano per 5 pagine. Il concetto è vicino a un service con `$scope` condiviso in AngularJS, ma reattivo [D-28].
 
