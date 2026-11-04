@@ -42,6 +42,8 @@ const MODS = [
 ];
 
 const playing: ParsedFeed = { server: server(2), players: PLAYERS, mods: MODS };
+// Un solo giocatore è il limite di «numUsed ≥ 1» (R-10): basta lui per essere IN_GIOCO
+const justOne: ParsedFeed = { server: server(1), players: PLAYERS.slice(0, 1), mods: MODS };
 const waiting: ParsedFeed = { server: server(0), players: [], mods: MODS };
 const noGame: ParsedFeed = { server: null, players: [], mods: [] };
 
@@ -61,6 +63,13 @@ describe('deriveStatus: stato, partita e note (§4.1, §4.4)', () => {
     notes: string[];
   }>([
     { title: 'numUsed ≥ 1 → IN_GIOCO', feed: ok(playing), tcp: 20, state: 'IN_GIOCO', notes: [] },
+    {
+      title: 'numUsed = 1 (il limite) → IN_GIOCO, senza la nota della pausa',
+      feed: ok(justOne),
+      tcp: 20,
+      state: 'IN_GIOCO',
+      notes: [],
+    },
     {
       title: 'numUsed = 0 → IN_ATTESA con la nota della pausa',
       feed: ok(waiting),

@@ -81,11 +81,24 @@ const feedHangs = () =>
       }),
   );
 
+/** fetch che risponde dopo `ms` millisecondi (con i timer finti, quelli del test). */
+const feedAfter = (ms: number, body: BodyInit) =>
+  feedThat(() => new Promise((resolve) => setTimeout(() => resolve(new Response(body)), ms)));
+
 class FakeSocket extends EventEmitter {
   destroyed = false;
   destroy(): void {
     this.destroyed = true;
   }
+}
+
+/** Il socket del ping si connette dopo `ms` millisecondi (con i timer finti, quelli del test). */
+function socketConnectsAfter(ms: number) {
+  vi.mocked(createConnection).mockImplementation(() => {
+    const socket = new FakeSocket();
+    setTimeout(() => socket.emit('connect'), ms);
+    return socket as unknown as Socket;
+  });
 }
 
 /** Il socket del ping si connette, rifiuta la connessione o non risponde mai. */
@@ -237,6 +250,24 @@ describe('GET /api/status: stati del server', () => {
     const body = await readStatus(await status(statusRequest()));
     expect(body.state).toBe('IN_GIOCO');
     expect(body.ping?.method).toBe('feed');
+  });
+
+  it('riporta i millisecondi misurati: quelli del TCP, non quelli del feed (R-13)', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance'] });
+    feedAfter(120, FEED_BYTES);
+    socketConnectsAfter(25);
+    const pending = status(statusRequest());
+    await vi.advanceTimersByTimeAsync(120);
+    expect((await readStatus(await pending)).ping).toEqual({ ms: 25, method: 'tcp' });
+  });
+
+  it('senza TCP riporta i millisecondi del feed fino alle intestazioni (R-13)', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance'] });
+    feedAfter(120, FEED_BYTES);
+    socketThat('refuse');
+    const pending = status(statusRequest());
+    await vi.advanceTimersByTimeAsync(120);
+    expect((await readStatus(await pending)).ping).toEqual({ ms: 120, method: 'feed' });
   });
 });
 
