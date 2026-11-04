@@ -21,5 +21,6 @@
 }
 
 <div class="panels">
+  <app-player-list [status]="status()" />
   <app-server-summary [server]="server()" [loaded]="status() !== null" />
 </div>

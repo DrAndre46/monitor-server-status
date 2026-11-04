@@ -75,6 +75,27 @@ describe('Home', () => {
     expect(text(element.querySelector('app-server-summary dd'))).toBe('Partita di prova');
   });
 
+  it('il pannello Giocatori online sta nella griglia, prima di Partita', async () => {
+    const element = await render(
+      status('IN_GIOCO', {
+        server: { ...SERVER, slotsUsed: 2 },
+        players: [
+          { name: 'Giocatore1', isAdmin: true, connectedMinutes: 59 },
+          { name: 'Giocatore2', isAdmin: false, connectedMinutes: 43 },
+        ],
+      }),
+    );
+
+    const panels = Array.from(element.querySelectorAll('.panels > *')).map((panel) =>
+      panel.tagName.toLowerCase(),
+    );
+    expect(panels).toEqual(['app-player-list', 'app-server-summary']);
+    const rows = Array.from(element.querySelectorAll('app-player-list .player')).map((row) =>
+      text(row),
+    );
+    expect(rows).toEqual(['Giocatore1 Admin connesso da 59 min', 'Giocatore2 connesso da 43 min']);
+  });
+
   it('senza giocatori lo dice nell’indicatore Giocatori', async () => {
     const element = await render(status('IN_ATTESA', { server: { ...SERVER, slotsUsed: 0 } }));
 
