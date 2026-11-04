@@ -51,7 +51,8 @@ monitor-server-status/
 │  ├─ status.ts
 │  ├─ mods.ts
 │  ├─ map.ts
-│  └─ log/analyze.ts
+│  ├─ log/analyze.ts
+│  └─ tsconfig.json          # fa compilare a Vercel le API in CommonJS (D-65)
 ├─ server/                   # codice solo backend, importato da api/
 │  ├─ config.ts              # lettura e validazione delle env
 │  ├─ auth/                  # hash password, cookie firmati, cooldown
