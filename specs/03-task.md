@@ -136,7 +136,7 @@ Regole:
   - Test: unità sulla funzione di configurazione degli slot; il disegno si controlla a mano nei due temi.
   - Dipende da: T-12
 
-- [ ] **T-13 · Pagina Utenti online**
+- [x] **T-13 · Pagina Utenti online**
   - Requisiti: R-20
   - File: `src/app/players/*`, aggiornamento della Home (pannello "Giocatori online")
   - Completato quando: elenco con nome, badge Admin e "connesso da X min", nella pagina e nel pannello della Home; con zero giocatori compare un messaggio vuoto.
