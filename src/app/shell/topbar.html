@@ -11,6 +11,22 @@
 
   <h1 class="heading">{{ heading() }}</h1>
 
+  <app-freshness-badge class="freshness" [checkedAt]="checkedAt()" [stale]="store.isStale()" />
+
+  <button
+    class="btn refresh"
+    type="button"
+    [attr.aria-label]="refreshLabel()"
+    [title]="refreshLabel()"
+    [disabled]="refreshDisabled()"
+    (click)="store.refresh()"
+  >
+    <app-icon name="refresh" />
+    @if (store.cooldownSec() > 0) {
+    <span class="countdown">{{ store.cooldownSec() }} s</span>
+    }
+  </button>
+
   <button class="btn logout" type="button" [disabled]="loggingOut()" (click)="logout()">
     <app-icon name="logout" />
     <span>Esci</span>
@@ -23,3 +39,6 @@
   <span>Uscita non riuscita: riprova.</span>
 </p>
 }
+
+<!-- Avviso degli aggiornamenti non riusciti: un oggetto nuovo a ogni errore lo fa ricomparire (D-55) -->
+<app-toast [notice]="store.lastError()" />

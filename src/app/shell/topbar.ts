@@ -1,17 +1,32 @@
-import { ChangeDetectionStrategy, Component, inject, input, output, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  inject,
+  input,
+  output,
+  signal,
+} from '@angular/core';
 import { Auth } from '../core/auth';
+import { StatusStore } from '../core/status-store';
+import { FreshnessBadge } from '../shared/freshness-badge';
 import { Icon } from '../shared/icon';
+import { Toast } from '../shared/toast';
 
-/** Barra in alto: titolo della pagina, "Esci" e, sui telefoni, il pulsante del menu (R-03, D-30). */
+/**
+ * Barra in alto: titolo della pagina, ora dell'ultimo controllo, "Aggiorna ora", "Esci" e, sui
+ * telefoni, il pulsante del menu (R-03, R-05, D-30). Mostra anche gli avvisi del Toast.
+ */
 @Component({
   selector: 'app-topbar',
-  imports: [Icon],
+  imports: [Icon, FreshnessBadge, Toast],
   templateUrl: './topbar.html',
   styleUrl: './topbar.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class Topbar {
   private readonly auth = inject(Auth);
+  protected readonly store = inject(StatusStore);
 
   readonly heading = input.required<string>();
   /** Emesso dal pulsante ☰: il menu mobile vive nella shell, che lo apre. */
@@ -19,6 +34,17 @@ export class Topbar {
 
   protected readonly loggingOut = signal(false);
   protected readonly logoutFailed = signal(false);
+
+  protected readonly checkedAt = computed(() => this.store.status()?.checkedAt ?? null);
+  // Spento durante la richiesta e per i 60 s successivi (D-55, §6.2)
+  protected readonly refreshDisabled = computed(
+    () => this.store.loading() || this.store.cooldownSec() > 0,
+  );
+  // Il pulsante mostra solo ⟳ e i secondi: il nome per gli screen reader dice anche quando torna attivo
+  protected readonly refreshLabel = computed(() => {
+    const seconds = this.store.cooldownSec();
+    return seconds > 0 ? `Aggiorna ora: disponibile tra ${seconds} s` : 'Aggiorna ora';
+  });
 
   protected async logout(): Promise<void> {
     if (this.loggingOut()) return;

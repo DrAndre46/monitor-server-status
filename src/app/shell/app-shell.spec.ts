@@ -1,7 +1,14 @@
+import { provideHttpClient } from '@angular/common/http';
+import {
+  HttpTestingController,
+  TestRequest,
+  provideHttpClientTesting,
+} from '@angular/common/http/testing';
 import { ChangeDetectionStrategy, Component } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { StatusResponse } from '../../../shared/api-types';
 import { Auth } from '../core/auth';
 import { AppShell } from './app-shell';
 
@@ -52,6 +59,19 @@ function resizeWindowTo(width: number): void {
   window.dispatchEvent(new Event('resize'));
 }
 
+// Risposta finta di /api/status, controllata alle 21:22 nell'ora locale di chi lancia i test
+const FAKE_STATUS: StatusResponse = {
+  state: 'IN_ATTESA',
+  checkedAt: new Date(2026, 10, 4, 21, 22).toISOString(),
+  server: null,
+  players: [],
+  activeModCount: null,
+  ping: null,
+  startup: null,
+  runningSince: null,
+  notes: [],
+};
+
 function text(element: Element | null | undefined): string {
   return element?.textContent?.trim() ?? '';
 }
@@ -81,12 +101,20 @@ describe('AppShell', () => {
 
   afterEach(() => {
     Object.defineProperty(window, 'innerWidth', { configurable: true, value: originalWidth });
+    Reflect.deleteProperty(document, 'visibilityState');
   });
 
   beforeEach(async () => {
     logout.mockReset();
+    // Scheda visibile: lo StatusStore della shell chiede subito lo stato (T-11)
+    Object.defineProperty(document, 'visibilityState', { configurable: true, value: 'visible' });
     TestBed.configureTestingModule({
-      providers: [provideRouter(ROUTES), { provide: Auth, useValue: { logout } }],
+      providers: [
+        provideRouter(ROUTES),
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        { provide: Auth, useValue: { logout } },
+      ],
     });
     fixture = TestBed.createComponent(AppShell);
     element = fixture.nativeElement as HTMLElement;
@@ -233,5 +261,43 @@ describe('AppShell', () => {
     });
     expect(buttonByText(element, 'Esci').disabled).toBe(false);
     expect(TestBed.inject(Router).url).toBe('/');
+  });
+
+  describe('topbar: freschezza dei dati (T-11)', () => {
+    async function answerStatus(respond: (request: TestRequest) => void): Promise<void> {
+      respond(TestBed.inject(HttpTestingController).expectOne('/api/status'));
+      await fixture.whenStable();
+    }
+
+    function badge(): string {
+      return text(element.querySelector('.bar app-freshness-badge'));
+    }
+
+    it('mostra l’ora dell’ultimo controllo e «Aggiorna ora» spento con i secondi mancanti', async () => {
+      await answerStatus((request) => request.flush(FAKE_STATUS));
+
+      expect(badge()).toBe('aggiornato alle 21:22');
+      const refresh = buttonByLabel(element, 'Aggiorna ora: disponibile tra 60 s');
+      expect(refresh.disabled).toBe(true);
+      expect(text(refresh)).toBe('60 s');
+    });
+
+    it('prima della risposta dice «in aggiornamento…» e «Aggiorna ora» è spento', () => {
+      expect(badge()).toBe('in aggiornamento…');
+      expect(buttonByLabel(element, 'Aggiorna ora: disponibile tra 60 s').disabled).toBe(true);
+    });
+
+    it('se l’aggiornamento fallisce segna «non aggiornato» e mostra l’avviso in italiano', async () => {
+      const message = 'Il feed del server non è raggiungibile.';
+      await answerStatus((request) =>
+        request.flush(
+          { error: 'FEED_UNAVAILABLE', message },
+          { status: 502, statusText: 'Bad Gateway' },
+        ),
+      );
+
+      expect(badge()).toBe('non aggiornato');
+      expect(text(element.querySelector('app-toast[role="status"] .message'))).toBe(message);
+    });
   });
 });

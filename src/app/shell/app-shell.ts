@@ -7,6 +7,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { Router, RouterOutlet, isActive } from '@angular/router';
+import { StatusStore } from '../core/status-store';
 import { Icon } from '../shared/icon';
 import { NAV_ITEMS, NAV_MATCH, Sidebar } from './sidebar';
 import { Topbar } from './topbar';
@@ -21,6 +22,9 @@ const DESKTOP_MIN_WIDTH = 900;
   templateUrl: './app-shell.html',
   styleUrl: './app-shell.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  // Un solo StatusStore per topbar e pagine, che vive quanto la shell: dopo il logout la shell si
+  // chiude e il polling si ferma (D-55)
+  providers: [StatusStore],
   // Ascolta il resize della finestra, come $(window).on('resize', …) in AngularJS
   host: { '(window:resize)': 'closeMenuOnDesktop()' },
 })

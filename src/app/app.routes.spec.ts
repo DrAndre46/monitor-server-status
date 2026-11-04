@@ -17,6 +17,8 @@ describe('rotte', () => {
   let harness: RouterTestingHarness;
 
   beforeEach(async () => {
+    // Scheda visibile: dentro la shell lo StatusStore chiede subito lo stato (T-11)
+    Object.defineProperty(document, 'visibilityState', { configurable: true, value: 'visible' });
     TestBed.configureTestingModule({
       providers: [
         provideRouter(routes),
@@ -30,6 +32,7 @@ describe('rotte', () => {
 
   afterEach(() => {
     http.verify();
+    Reflect.deleteProperty(document, 'visibilityState');
   });
 
   const validSession = (): object => ({
@@ -67,6 +70,8 @@ describe('rotte', () => {
     expect(harness.routeDebugElement?.componentInstance).toBeInstanceOf(AppShell);
     expect(harness.fixture.debugElement.query(By.directive(Home))).not.toBeNull();
     expect(harness.routeNativeElement?.querySelector('h1')?.textContent).toContain('Home');
+    // Con la shell parte lo stato del server: qui basta che la richiesta ci sia
+    http.expectOne('/api/status');
   });
 
   // È la rotta jolly a riportare alla Home anche /utenti, /mod e /log finché non esistono (D-50)
@@ -78,6 +83,7 @@ describe('rotte', () => {
 
     expect(TestBed.inject(Router).url).toBe('/');
     expect(harness.fixture.debugElement.query(By.directive(Home))).not.toBeNull();
+    http.expectOne('/api/status');
   });
 
   it('il login si apre senza chiedere la sessione', async () => {
