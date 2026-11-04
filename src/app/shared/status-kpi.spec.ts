@@ -119,6 +119,15 @@ describe('StatusKpi', () => {
     );
   });
 
+  // jsdom non calcola il layout: si controlla la regola che tiene la card alta quanto la riga (vista in browser)
+  it('la KpiCard interna riempie l’altezza dell’host, come le altre card della riga', async () => {
+    const element = await render(status('FERMA'));
+    const card = element.querySelector('app-kpi-card');
+
+    expect(card).not.toBeNull();
+    expect(getComputedStyle(card as Element).height).toBe('100%');
+  });
+
   it('prima del primo dato mostra «—», senza icona né colore', async () => {
     const element = await render(null);
 

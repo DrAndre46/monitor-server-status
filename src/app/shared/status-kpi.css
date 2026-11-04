@@ -3,6 +3,12 @@
   min-width: 0;
 }
 
+/* Qui la card è un livello più in basso del posto nella griglia: senza questa altezza a catena
+   (host della griglia → KpiCard → .kpi) lo Stato resterebbe più basso delle altre card della riga */
+app-kpi-card {
+  height: 100%;
+}
+
 /* L'etichetta dello stato è più lunga di un numero: un po' più piccola del valore delle altre card */
 .state {
   display: inline-flex;
