@@ -99,6 +99,57 @@ describe('Toast', () => {
     expect(message()).toBeNull();
   });
 
+  describe('focus alla chiusura', () => {
+    let before: HTMLButtonElement;
+    let elsewhere: HTMLButtonElement;
+
+    // Due pulsanti fuori dal Toast, come «Esci» e un altro elemento della pagina
+    beforeEach(() => {
+      before = document.createElement('button');
+      elsewhere = document.createElement('button');
+      document.body.append(before, elsewhere);
+    });
+
+    afterEach(() => {
+      before.remove();
+      elsewhere.remove();
+    });
+
+    // Come chi arriva sul ✕ con Tab: il focus parte da `before` ed entra nel Toast
+    function tabIntoToast(): void {
+      show({ message: 'Errore interno: riprova più tardi.' });
+      before.focus();
+      closeButton()?.focus();
+    }
+
+    it('chiudendo con ✕ torna all’elemento che lo aveva prima', () => {
+      tabIntoToast();
+
+      closeButton()?.click();
+      fixture.detectChanges();
+
+      expect(document.activeElement).toBe(before);
+    });
+
+    it('se si chiude da solo con il focus sul ✕ torna all’elemento che lo aveva prima', () => {
+      tabIntoToast();
+
+      advance(TOAST_DURATION_MS);
+
+      expect(element.querySelector('.toast')).toBeNull();
+      expect(document.activeElement).toBe(before);
+    });
+
+    it('se il focus è già altrove non lo sposta', () => {
+      tabIntoToast();
+      elsewhere.focus();
+
+      advance(TOAST_DURATION_MS);
+
+      expect(document.activeElement).toBe(elsewhere);
+    });
+  });
+
   it('se l’avviso torna vuoto (aggiornamento riuscito) sparisce subito', () => {
     show({ message: 'Errore interno: riprova più tardi.' });
 

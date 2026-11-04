@@ -1,5 +1,5 @@
 @if (shown(); as notice) {
-<div class="toast">
+<div class="toast" (focusin)="rememberFocus($event)">
   <app-icon name="alert" />
   <p class="message">{{ notice.message }}</p>
   <button class="btn close" type="button" aria-label="Chiudi l’avviso" (click)="close()">
