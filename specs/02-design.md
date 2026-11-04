@@ -410,7 +410,7 @@ Senza storage condiviso [D-08] un contatore lato server non è affidabile. Per q
 |---|---|---|
 | Login | ritardo fisso di 1 s su ogni tentativo fallito, più un contatore in memoria per IP (best effort, 5 tentativi ogni 15 min). Opzionale: regola di rate limiting nel Firewall di Vercel, se inclusa nel piano Hobby (DA VERIFICARE) | [R-01] |
 | Analizza log | cookie firmato `fs25_cooldown` con l'ora dell'ultima analisi: il server rifiuta con `429` e `retryAfterSec` se sono passati meno di 60 s. Il client mostra il conto alla rovescia | [R-40, D-07] |
-| Status | il client non chiama più spesso di 60 s; nessun blocco lato server | [R-04] |
+| Status | il client non chiama più spesso di 60 s: anche "Aggiorna ora" resta disattivato per 60 s dopo ogni richiesta e mostra i secondi mancanti; nessun blocco lato server | [R-04, D-55] |
 
 - Il cooldown vale per browser: chi cancella i cookie può aggirarlo. È accettabile per un sito con un solo utente (D-35), e lo registro come decisione (D-18).
 
@@ -505,12 +505,12 @@ Tutti i componenti sono `standalone` e scritti in HTML e CSS nostri [D-29, D-28]
 | `ModTable` | tabella HTML con ricerca e filtri attive / non attive | R-30 |
 | `ModIssues`, `ModDiscarded`, `ModConflicts` | liste ordinate per impatto o affidabilità; `ModDiscarded` separa le scartate con motivo dalle non caricate e avvisa se il salvataggio le richiede | R-31…R-33 |
 | `LogFilters`, `LogGroupList` | filtri; gruppi espandibili con `<details>`, esempi e call stack | R-41…R-43 |
-| `Toast` | avvisi temporanei (es. errore di rete), con `role="status"` | R-05 |
+| `Toast` | avvisi temporanei (es. errore di rete), con `role="status"`: compare a ogni aggiornamento fallito e si chiude dopo 8 s o con ✕ [D-55] | R-05 |
 | `Icon` | icona SVG inline scelta per nome | — |
 
 ### 9.3 Stato
 
-- `StatusStore` è un servizio con signals: `status`, `lastError`, `isStale`. Fa polling ogni 60 s (120 s nello stato FERMA, §4.1) solo con `document.visibilityState === 'visible'`, e richiama subito l'API quando la scheda torna visibile [R-04].
+- `StatusStore` è un servizio con signals: `status`, `lastError`, `isStale`. Fa polling ogni 60 s (120 s nello stato FERMA, §4.1, da T-28) solo con `document.visibilityState === 'visible'`, e quando la scheda torna visibile richiama subito l'API se l'ultima richiesta ha più di 60 s [R-04, D-55]. È fornito dalla `AppShell`, quindi dopo il logout il polling si ferma [D-55].
 - `AnalysisStore` gestisce `analysis`, `cooldownUntil` e `loading`, e salva l'analisi in `sessionStorage` [R-14, R-40].
 - Non serve una libreria di stato: signals e servizi bastano per 5 pagine. Il concetto è vicino a un service con `$scope` condiviso in AngularJS, ma reattivo [D-28].
 

@@ -117,7 +117,7 @@ Regole:
 
 - [ ] **T-11 · StatusStore e freschezza dei dati**
   - Requisiti: R-04, R-05
-  - File: `src/app/core/status.store.ts`, `src/app/shared/freshness-badge.*`, `src/app/shared/toast.*`, aggiornamento di `topbar` (ultimo controllo e "Aggiorna ora")
+  - File: `src/app/core/status-store.ts` (nome: D-55), `src/app/shared/freshness-badge.*`, `src/app/shared/toast.*`, aggiornamento di `topbar` (ultimo controllo e "Aggiorna ora")
   - Completato quando: polling ogni 60 s solo con la scheda visibile; refresh immediato al ritorno sulla scheda; la topbar mostra "aggiornato alle HH:mm" e il pulsante "Aggiorna ora"; in caso di errore resta l'ultimo dato, segnato "non aggiornato", e compare un avviso in italiano.
   - Test: store con timer finti e `visibilitychange` simulato; componente `Toast`.
   - Dipende da: T-32, T-10
