@@ -1,0 +1,18 @@
+<app-panel heading="Avvio del server">
+  <!-- Barra determinata nativa (§9.5): aria-valuenow la fa leggere agli screen reader -->
+  <div
+    class="track"
+    role="progressbar"
+    aria-label="Avanzamento dell'avvio"
+    aria-valuemin="0"
+    aria-valuemax="100"
+    [attr.aria-valuenow]="percent()"
+    [attr.aria-valuetext]="phase() + ', ' + percent() + '%'"
+  >
+    <div class="fill" [style.width.%]="percent()"></div>
+  </div>
+  <p class="details">
+    <span class="phase">{{ phase() }}</span> · {{ percent() }}% · da {{ elapsed() }} · avvio tipico
+    3 min
+  </p>
+</app-panel>
