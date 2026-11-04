@@ -171,6 +171,20 @@ describe('AppShell', () => {
     }
   });
 
+  // jsdom non calcola il layout: si controllano le regole viste in browser. Il titolo non deve restare su una
+  // riga con i puntini: a 360 px «Utenti online» diventava «Utenti…» (D-60), ma non deve nemmeno allargare la pagina
+  it('il titolo della topbar può andare a capo invece di accorciarsi con i puntini (D-60)', async () => {
+    await navigate('/utenti');
+    const heading = element.querySelector('h1');
+    expect(heading).not.toBeNull();
+
+    const style = getComputedStyle(heading as Element);
+    expect(style.whiteSpace).not.toBe('nowrap');
+    expect(style.textOverflow).not.toBe('ellipsis');
+    // Una parola lunga a capo da sola non allarga la pagina (R-06)
+    expect(style.overflowWrap).toBe('anywhere');
+  });
+
   it('il pulsante ☰ apre il menu mobile, modale, con le stesse voci', async () => {
     expect(dialog.open).toBe(false);
 

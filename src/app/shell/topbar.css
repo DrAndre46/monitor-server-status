@@ -18,14 +18,15 @@
   padding: var(--space-1) var(--space-4);
 }
 
-/* min-width: 0 e puntini: un titolo lungo si accorcia invece di allargare la pagina (R-06) */
+/* Su telefono i pulsanti lasciano al titolo circa 110 px: «Utenti online» va a capo su due righe invece di
+   accorciarsi con i puntini (D-60). line-height 1.2: due righe da 24 px, la barra cresce di soli 4 px.
+   min-width: 0 e overflow-wrap: una parola lunga si spezza invece di allargare la pagina (R-06) */
 .heading {
   flex: 1;
   min-width: 0;
-  overflow: hidden;
   font-size: 1.25rem;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
 }
 
 /* Almeno 44 × 44 px: si toccano comodamente da telefono. La barra non cresce (56 px, senza padding verticale) */
