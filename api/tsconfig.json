@@ -1,0 +1,10 @@
+/* Lo legge solo Vercel, che compila le API con il tsconfig.json più vicino (D-65).
+   CommonJS perché in ESM Node non risolve gli import senza estensione (ERR_MODULE_NOT_FOUND).
+   `target` va ripetuto: Vercel non vede quello ereditato e ne mette uno più vecchio. */
+{
+  "extends": "../tsconfig.node.json",
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "commonjs"
+  }
+}
