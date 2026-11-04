@@ -10,6 +10,14 @@
   pointer-events: none;
 }
 
+/* Da 900 px la sidebar è fissa: l'avviso si centra nell'area dei contenuti, non nella finestra.
+   --sidebar-width è definita da AppShell e arriva fin qui per ereditarietà (stesso 900 px di app-shell.css) */
+@media (min-width: 900px) {
+  :host {
+    inset-inline-start: calc(var(--sidebar-width, 0px) + var(--space-4));
+  }
+}
+
 /* Bordo del colore d'errore più l'icona: il colore non è l'unico indicatore (P-08) */
 .toast {
   display: flex;
