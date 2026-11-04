@@ -1,0 +1,16 @@
+<app-panel heading="Giocatori online">
+  @if (message(); as text) {
+  <p class="empty">{{ text }}</p>
+  } @else {
+  <ul class="players">
+    @for (player of players(); track $index) {
+    <!-- &ngsp; = uno spazio che Angular non toglie: lo screen reader non legge «Giocatore1Adminconnesso» -->
+    <li class="player">
+      <span class="name">{{ player.name }}</span>&ngsp; @if (player.isAdmin) {
+      <span class="badge">Admin</span>&ngsp; }
+      <span class="since">{{ duration(player) }}</span>
+    </li>
+    }
+  </ul>
+  }
+</app-panel>

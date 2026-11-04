@@ -11,7 +11,7 @@ export const routes: Routes = [
   },
   {
     // La shell (sidebar e topbar) avvolge tutte le pagine protette, quindi il guard sta qui una volta
-    // sola. /utenti, /mod e /log si aggiungono come figlie con T-13, T-24 e T-25 (D-50).
+    // sola. /mod e /log si aggiungono come figlie con T-25 e T-24 (D-50).
     path: '',
     canActivate: [authGuard],
     loadComponent: () => import('./shell/app-shell').then((m) => m.AppShell),
@@ -21,6 +21,11 @@ export const routes: Routes = [
         pathMatch: 'full',
         title: 'Home · FS25 Monitor',
         loadComponent: () => import('./home/home').then((m) => m.Home),
+      },
+      {
+        path: 'utenti',
+        title: 'Utenti online · FS25 Monitor',
+        loadComponent: () => import('./players/players').then((m) => m.Players),
       },
     ],
   },
