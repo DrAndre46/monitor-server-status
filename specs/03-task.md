@@ -101,7 +101,7 @@ Regole:
   - Test: unità sul fixture del feed acceso e su XML malformato.
   - Dipende da: T-03
 
-- [ ] **T-09 · Lettura del feed e ping**
+- [x] **T-09 · Lettura del feed e ping**
   - Requisiti: R-10, R-13, P-04
   - File: `server/sources/feed.ts`, `server/sources/ping.ts`
   - Completato quando: il feed ha un timeout di 5 s e il ping TCP di 2 s; gli errori sono tipizzati e l'URL con il token non compare mai negli errori.
