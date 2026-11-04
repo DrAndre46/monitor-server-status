@@ -64,9 +64,9 @@
   opacity: 0.75;
 }
 
-/* Almeno 44 × 44 px, come il ☰ della topbar */
+/* 32 × 32 px, come il ☰ della topbar sul telefono (D-61); il menu si vede solo sotto i 900 px */
 .close-button {
-  min-width: 2.75rem;
-  min-height: 2.75rem;
-  padding-inline: var(--space-2);
+  min-width: 2rem;
+  min-height: 2rem;
+  padding: 0 var(--space-2);
 }

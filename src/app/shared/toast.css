@@ -43,7 +43,7 @@
   min-width: 0;
 }
 
-/* Almeno 44 × 44 px, come gli altri pulsanti da toccare su telefono */
+/* Almeno 44 × 44 px: l'avviso compare di rado e va chiuso con un tocco sicuro; non rientra in D-61 */
 .close {
   min-width: 2.75rem;
   min-height: 2.75rem;

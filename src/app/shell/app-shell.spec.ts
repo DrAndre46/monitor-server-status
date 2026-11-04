@@ -185,6 +185,22 @@ describe('AppShell', () => {
     expect(style.overflowWrap).toBe('anywhere');
   });
 
+  // jsdom ignora le media query: vede le regole del telefono, che sono quelle di base (D-61).
+  // Prima i pulsanti erano da 44 px e sul telefono risultavano enormi rispetto allo schermo
+  it('sul telefono i pulsanti della topbar e il ✕ del menu sono da 32 px (D-61)', () => {
+    const buttons = [
+      element.querySelector('.menu-button'),
+      element.querySelector('.refresh'),
+      element.querySelector('.logout'),
+      element.querySelector('.close-button'),
+    ];
+
+    for (const button of buttons) {
+      expect(button).not.toBeNull();
+      expect(getComputedStyle(button as Element).minHeight).toBe('32px');
+    }
+  });
+
   it('il pulsante ☰ apre il menu mobile, modale, con le stesse voci', async () => {
     expect(dialog.open).toBe(false);
 
