@@ -15,7 +15,8 @@ export type LoginResult = { ok: true } | { ok: false; message: string };
 
 // Le API rispondono sempre con { error, message } e `message` è già in italiano e senza dati
 // sensibili (R-05): si mostra così com'è, scartando qualsiasi altra forma di errore.
-function readApiMessage(error: unknown): string | null {
+// Esportata perché la usa anche StatusStore (T-11).
+export function readApiMessage(error: unknown): string | null {
   if (!(error instanceof HttpErrorResponse)) return null;
   const body: unknown = error.error;
   if (typeof body !== 'object' || body === null || !('message' in body)) return null;
