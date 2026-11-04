@@ -1,0 +1,47 @@
+/* min-width: 0 lascia stringere la card nella sua colonna: niente scroll orizzontale a 360 px (R-06) */
+:host {
+  display: block;
+  min-width: 0;
+}
+
+/* height: 100% rende uguali le card della stessa riga della griglia */
+.kpi {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  height: 100%;
+  border-color: var(--kpi-accent, var(--border));
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+/* È un titolo per gli screen reader, ma qui fa da etichetta: piccolo e secondario */
+.label {
+  min-width: 0;
+  color: var(--text-muted);
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+
+.icon {
+  color: var(--kpi-accent, var(--text-muted));
+}
+
+/* Cifre della stessa larghezza; overflow-wrap spezza un valore lungo invece di allargare la card */
+.value {
+  font-size: 1.5rem;
+  font-weight: 600;
+  line-height: 1.25;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.support {
+  color: var(--text-muted);
+  font-size: 0.875rem;
+}
