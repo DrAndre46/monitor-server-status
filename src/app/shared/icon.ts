@@ -30,6 +30,8 @@ export const ICONS = {
     'M16.2 7.8a6 6 0 0 1 0 8.4',
     'M4 4l16 16',
   ],
+  // Indicatori della Home: linea a zig-zag per il Ping (D-57)
+  activity: ['M3 12h4l3-8 4 16 3-8h4'],
   // Topbar e azioni
   menu: ['M4 6h16', 'M4 12h16', 'M4 18h16'],
   refresh: ['M20 12a8 8 0 1 1-2.3-5.7L20 8.5', 'M20 4v4.5h-4.5'],
