@@ -28,7 +28,7 @@ describe('StartupPanel', () => {
 
     expect(element.querySelector('h2')?.textContent?.trim()).toBe('Avvio del server');
     expect(details(element)).toBe(
-      'Caricamento della mappa · 45% · da 2 min 10 s · avvio tipico 3 min',
+      'Caricamento della mappa · 45% · in avvio da 2 min 10 s · avvio tipico 3 min',
     );
   });
 
@@ -43,9 +43,9 @@ describe('StartupPanel', () => {
   });
 
   it.each([
-    ['PROCESSO', 5, 20, 'Avvio del processo · 5% · da 20 s'],
-    ['RETE', 15, 90, 'Avvio della rete · 15% · da 1 min 30 s'],
-    ['QUASI_PRONTO', 95, 180, 'Quasi pronto · 95% · da 3 min'],
+    ['PROCESSO', 5, 20, 'Avvio del processo · 5% · in avvio da 20 s'],
+    ['RETE', 15, 90, 'Avvio della rete · 15% · in avvio da 1 min 30 s'],
+    ['QUASI_PRONTO', 95, 180, 'Quasi pronto · 95% · in avvio da 3 min'],
   ] as const)('fase %s: %s%% dopo %s s', async (phase, percent, elapsedSec, expected) => {
     const element = await render({ ...LOADING_MAP, phase, percent, elapsedSec });
 

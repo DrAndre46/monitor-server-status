@@ -69,7 +69,7 @@ describe('Home', () => {
       ['Giocatori', '5 / 8', 'slot occupati'],
       ['Ping', '23 ms TCP', 'dal server del sito'],
       ['Mod attive', '1001', 'nel salvataggio'],
-      ['Errori nel log', '—', 'Nessuna analisi: usa Analizza log'],
+      ['Errori nel log', '—', 'Nessuna analisi del log'],
     ]);
     expect(element.querySelector('app-startup-panel')).toBeNull();
     expect(text(element.querySelector('app-server-summary dd'))).toBe('Partita di prova');
