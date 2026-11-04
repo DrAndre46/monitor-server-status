@@ -1,0 +1,18 @@
+<!-- Chart.js prende la misura dal riquadro: il canvas deve stare da solo in un contenitore posizionato -->
+<div class="frame">
+  <canvas #canvas role="img" [attr.aria-label]="spec().ariaLabel"></canvas>
+  <div class="center"><ng-content /></div>
+</div>
+<!-- Legenda in HTML al posto di quella di Chart.js: si legge anche con uno screen reader (§9.7) -->
+<div class="legend">
+  <p class="title">{{ spec().title }}</p>
+  <ul class="items">
+    @for (segment of spec().segments; track segment.label) {
+    <li class="item">
+      <span class="swatch" [style.background-color]="swatch(segment.color)"></span>
+      <!-- Etichetta come testo semplice: lo spazio prima del numero resta anche per gli screen reader -->
+      {{ segment.label }} <strong class="value">{{ segment.value }}</strong>
+    </li>
+    }
+  </ul>
+</div>
