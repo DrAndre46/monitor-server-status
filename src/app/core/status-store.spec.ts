@@ -4,7 +4,7 @@ import { EnvironmentInjector, createEnvironmentInjector } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { StatusResponse } from '../../../shared/api-types';
-import { POLL_INTERVAL_MS, StatusStore } from './status-store';
+import { POLL_INTERVAL_MS, REQUEST_TIMEOUT_MS, StatusStore } from './status-store';
 
 const STATUS_URL = '/api/status';
 
@@ -166,9 +166,10 @@ describe('StatusStore', () => {
       respond();
     });
 
-    it('con una richiesta in corso non ne parte un’altra', () => {
+    it('con una richiesta in corso non ne parte un’altra, nemmeno dopo una sospensione', () => {
       createStore();
-      vi.advanceTimersByTime(2 * POLL_INTERVAL_MS);
+      // Come dopo la sospensione di un computer: l'orologio salta avanti, ma i timer non sono ancora scattati
+      vi.setSystemTime(Date.now() + 2 * POLL_INTERVAL_MS);
       setVisibility('hidden');
       setVisibility('visible');
 
@@ -198,6 +199,37 @@ describe('StatusStore', () => {
       expect(store.status()).toBeNull();
       expect(store.isStale()).toBe(true);
       expect(store.lastError()?.message).toContain('connessione');
+    });
+
+    it('una richiesta che non risponde entro 15 s si annulla e conta come errore (D-56)', () => {
+      const store = createStore();
+      respond('2026-11-04T20:22:00.000Z');
+      vi.advanceTimersByTime(POLL_INTERVAL_MS);
+      const request = http.expectOne(STATUS_URL);
+
+      // 15 s esatti (D-56): i millisecondi sono scritti per esteso, così il test fissa anche il valore
+      vi.advanceTimersByTime(14_999);
+      expect(store.loading()).toBe(true);
+      expect(request.cancelled).toBe(false);
+
+      vi.advanceTimersByTime(1);
+      expect(request.cancelled).toBe(true);
+      expect(store.loading()).toBe(false);
+      expect(store.isStale()).toBe(true);
+      expect(store.lastError()?.message).toContain('in tempo');
+      // L'ultimo dato resta (R-05)
+      expect(store.status()?.checkedAt).toBe('2026-11-04T20:22:00.000Z');
+    });
+
+    it('dopo il timeout il tentativo successivo parte 60 s dopo l’inizio della richiesta', () => {
+      createStore();
+      http.expectOne(STATUS_URL);
+      vi.advanceTimersByTime(REQUEST_TIMEOUT_MS);
+
+      vi.advanceTimersByTime(POLL_INTERVAL_MS - REQUEST_TIMEOUT_MS - 1);
+      http.expectNone(STATUS_URL);
+      vi.advanceTimersByTime(1);
+      respond();
     });
 
     it('ignora un corpo di errore che non ha la forma attesa', () => {

@@ -1,6 +1,6 @@
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { DOCUMENT, DestroyRef, Injectable, computed, inject, signal } from '@angular/core';
-import type { Subscription } from 'rxjs';
+import { TimeoutError, timeout, type Subscription } from 'rxjs';
 import type { StatusResponse } from '../../../shared/api-types';
 import { readApiMessage } from './auth';
 
@@ -9,19 +9,28 @@ const STATUS_URL = '/api/status';
 /** Dati leggeri ogni 60 s, come il Web API Interval del server (D-07, R-04). */
 export const POLL_INTERVAL_MS = 60_000;
 
+/**
+ * Oltre questo tempo la richiesta si annulla e conta come un errore (D-56). Senza, una richiesta che non
+ * risponde mai terrebbe lo store «in corso» per sempre e il polling non ripartirebbe più.
+ */
+export const REQUEST_TIMEOUT_MS = 15_000;
+
 // Il conto alla rovescia di «Aggiorna ora» scende di un secondo alla volta (D-55)
 const TICK_MS = 1000;
 
 const NETWORK_ERROR = 'Impossibile contattare il sito: controlla la connessione.';
 const GENERIC_ERROR = 'Aggiornamento non riuscito: nuovo tentativo tra un minuto.';
+const TIMEOUT_ERROR = 'Il sito non ha risposto in tempo: nuovo tentativo tra un minuto.';
 
 /** Errore dell'ultimo aggiornamento. Ogni fallimento crea un oggetto nuovo, così il Toast ricompare (D-55). */
 export interface StatusError {
   readonly message: string;
 }
 
-// Status 0 = nessuna risposta: rete assente o sito non raggiungibile. Il resto ha il messaggio dell'API
+// TimeoutError = la richiesta si è annullata dopo 15 s (D-56). Status 0 = nessuna risposta: rete assente
+// o sito non raggiungibile. Il resto ha il messaggio dell'API
 function errorMessage(error: unknown): string {
+  if (error instanceof TimeoutError) return TIMEOUT_ERROR;
   if (error instanceof HttpErrorResponse && error.status === 0) return NETWORK_ERROR;
   return readApiMessage(error) ?? GENERIC_ERROR;
 }
@@ -101,17 +110,20 @@ export class StatusStore {
     this.now.set(startedAt);
     // Il ticker riparte dalla richiesta, così il conto alla rovescia scende a secondi pieni
     if (this.isVisible()) this.restartTicker();
-    this.request = this.http.get<StatusResponse>(STATUS_URL).subscribe({
-      next: (status) => {
-        this.current.set(status);
-        this.error.set(null);
-        this.finish();
-      },
-      error: (error: unknown) => {
-        this.fail(error);
-        this.finish();
-      },
-    });
+    this.request = this.http
+      .get<StatusResponse>(STATUS_URL)
+      .pipe(timeout(REQUEST_TIMEOUT_MS))
+      .subscribe({
+        next: (status) => {
+          this.current.set(status);
+          this.error.set(null);
+          this.finish();
+        },
+        error: (error: unknown) => {
+          this.fail(error);
+          this.finish();
+        },
+      });
   }
 
   private fail(error: unknown): void {
