@@ -143,7 +143,7 @@ Regole:
   - Test: componente con lista piena e lista vuota.
   - Dipende da: T-12
 
-- [ ] **T-14 · Immagine della mappa**
+- [x] **T-14 · Immagine della mappa**
   - Requisiti: R-12, P-04
   - File: `api/map.ts`, aggiornamento del pannello Partita (`server-summary`)
   - Completato quando: `/api/map` fa da proxy al JPG con `Cache-Control: private, max-age=300`; se fallisce compare un segnaposto.
