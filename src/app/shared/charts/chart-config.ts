@@ -5,7 +5,7 @@ import type { ChartSpec, ColorToken } from './chart-spec';
 
 /** Ciò che serve del tema per disegnare: `ChartCanvas` lo legge dalle variabili CSS (D-63). */
 export interface ChartTheme {
-  /** Colore della variabile, già calcolato dal browser (es. `#4ade80`). */
+  /** Valore della variabile nel tema attivo, già calcolato dal browser. */
   readonly color: (token: ColorToken) => string;
   readonly fontFamily: string;
   /** Vero se il sistema chiede meno movimento: niente animazione (D-63). */
