@@ -108,7 +108,7 @@ Regole:
   - Test: integrazione con `fetch` e socket finti (successo, timeout, errore).
   - Dipende da: T-04
 
-- [ ] **T-10 · Stato del server (base) e API status**
+- [x] **T-10 · Stato del server (base) e API status**
   - Requisiti: R-10, R-11, R-12, R-13, R-20
   - File: `core/status/derive-status.ts`, `api/status.ts`
   - Completato quando: `/api/status` restituisce IN_GIOCO, IN_ATTESA o IRRAGGIUNGIBILE; se il feed risponde senza partita restituisce FERMA in modo provvisorio, in attesa di T-28.
