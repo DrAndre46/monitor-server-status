@@ -289,6 +289,16 @@ describe('StatusStore', () => {
       expect(store.cooldownSec()).toBe(1);
     });
 
+    it('con una richiesta già in corso non ne apre un’altra, nemmeno dopo una sospensione', () => {
+      const store = createStore();
+      // L'orologio salta avanti di 2 minuti ma la richiesta non è ancora finita
+      vi.setSystemTime(Date.now() + 2 * POLL_INTERVAL_MS);
+
+      store.refresh();
+
+      respond();
+    });
+
     it('allo scadere dei 60 s parte il polling, e il conto riparte da 60', () => {
       const store = createStore();
       respond();
