@@ -22,15 +22,11 @@ export const STATE_VIEWS: Record<ServerState, StateView> = {
 // Ora locale del browser, 24 ore, come FreshnessBadge
 const TIME = new Intl.DateTimeFormat('it-IT', { hour: '2-digit', minute: '2-digit' });
 
-// Riga di supporto quando l'API non manda note (D-57). In attesa la nota arriva sempre dall'API
+// Riga di supporto quando l'API non manda note (D-57). In attesa la nota arriva sempre dall'API.
+// In gioco nessun testo: i giocatori stanno nell'indicatore «Giocatori» e resta solo «Acceso alle…» (D-67)
 function defaultSupport(status: StatusResponse): string | null {
   switch (status.state) {
-    case 'IN_GIOCO': {
-      if (status.server === null) return null;
-      const { slotsUsed, slotsTotal } = status.server;
-      const players = slotsUsed === 1 ? 'giocatore connesso' : 'giocatori connessi';
-      return `${slotsUsed} ${players} su ${slotsTotal}`;
-    }
+    case 'IN_GIOCO':
     case 'IN_ATTESA':
       return null;
     case 'IN_AVVIO':
@@ -71,7 +67,8 @@ export class StatusKpi {
     return view === null ? null : `var(${view.color})`;
   });
 
-  // Prima la nota dell'API, poi il testo dello stato; in più l'ora di accensione, se nota (R-11, D-57)
+  // Prima la nota dell'API, poi il testo dello stato; in più l'ora di accensione, se nota (R-11, D-57, D-67).
+  // In M1 l'ora non è mai nota (runningSince è null), quindi in gioco la riga è vuota e KpiCard non la mostra
   protected readonly support = computed(() => {
     const status = this.status();
     if (status === null) return this.stale() ? 'Nessun dato disponibile' : 'In aggiornamento…';

@@ -33,7 +33,7 @@ function text(element: Element | null): string {
   return element?.textContent?.trim() ?? '';
 }
 
-// I 5 stati come li descrive 02-design.md §9.4, con la riga di supporto di D-57
+// I 5 stati come li descrive 02-design.md §9.4, con la riga di supporto di D-57 e D-67 (in attesa: la nota della pausa)
 const CASES: [ServerState, Partial<StatusResponse>, string, string, string, string][] = [
   [
     'IN_GIOCO',
@@ -41,7 +41,8 @@ const CASES: [ServerState, Partial<StatusResponse>, string, string, string, stri
     'In gioco',
     'play',
     '--status-playing',
-    '5 giocatori connessi su 8',
+    // Nessuna riga di supporto in M1: i giocatori sono nell'indicatore «Giocatori» (D-67)
+    '',
   ],
   [
     'IN_ATTESA',
@@ -97,10 +98,22 @@ describe('StatusKpi', () => {
     expect([seen.labels.size, seen.icons.size, seen.colors.size]).toEqual([5, 5, 5]);
   });
 
-  it('con un giocatore solo usa il singolare', async () => {
-    const element = await render(status('IN_GIOCO', { server: { ...SERVER, slotsUsed: 1 } }));
+  describe('in gioco la riga di supporto dice solo l’ora di accensione (D-67)', () => {
+    const playing = { server: { ...SERVER, slotsUsed: 5 } };
 
-    expect(text(element.querySelector('.support'))).toBe('1 giocatore connesso su 8');
+    it('senza runningSince non c’è nessuna riga, e non compaiono i giocatori', async () => {
+      const element = await render(status('IN_GIOCO', playing));
+
+      expect(element.querySelector('.support')).toBeNull();
+      expect(text(element)).not.toContain('giocator');
+    });
+
+    it('con runningSince dice solo «Acceso alle HH:mm»', async () => {
+      const runningSince = new Date(2026, 10, 4, 20, 5).toISOString();
+      const element = await render(status('IN_GIOCO', { ...playing, runningSince }));
+
+      expect(text(element.querySelector('.support'))).toBe('Acceso alle 20:05');
+    });
   });
 
   it('la nota dell’API ha la precedenza sul testo dello stato', async () => {
