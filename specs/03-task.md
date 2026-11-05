@@ -161,7 +161,7 @@ Regole:
 
 > Modifiche chieste da Andrea il 5/11 prima di `release/m1` (D-67, D-68): T-12, T-13 e T-33 restano chiusi; il lavoro nuovo sta in T-37, T-38 e T-39.
 
-- [ ] **T-37 · Home: pannello Mappa, via «Giocatori online» e anello degli slot, riga dello Stato**
+- [x] **T-37 · Home: pannello Mappa, via «Giocatori online» e anello degli slot, riga dello Stato**
   - Requisiti: R-10, R-12, D-67
   - File: `src/app/home/home.html` e `home.css`, `src/app/shared/server-summary.*`, `src/app/shared/status-kpi.ts`; tolti `src/app/shared/charts/slots-chart.ts` e il suo test (`ChartCanvas`, `chart-setup` e `chart.js` restano per T-23)
   - Completato quando: la Home non mostra più «Giocatori online»; il pannello si chiama «Mappa», l'immagine riempie la larghezza e sotto c'è il sottotitolo «Partita» con Nome, Mappa e Versione; l'anello degli slot e il suo segnaposto non ci sono più; da 900 px la Mappa sta nella colonna di destra e quella di sinistra è vuota, sotto i 900 px c'è una sola colonna; in gioco la riga di supporto dello Stato dice solo «Acceso alle HH:mm» (nessuna riga se `runningSince` è `null`, come in M1), mentre gli altri stati restano come in D-57 (in attesa con la nota della pausa); nessuno scroll orizzontale a 360 px; i tre testi del pannello («—», «Mappa non disponibile», «Nessuna partita attiva») restano; `npm run check` verde.
