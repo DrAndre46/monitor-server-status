@@ -128,11 +128,21 @@ export interface ApiError {
   retryAfterSec?: number;
 }
 
+export interface PlayerVehicle {
+  name: string;              // Vehicle@name, es. "MF 7400"
+  category: string;          // Vehicle@category, es. TRACTORSM
+  type: string;              // Vehicle@type
+  levels: { fillType: string; level: number }[];  // fillTypes e fillLevels in parallelo; [] se mancano o hanno lunghezze diverse
+  isAiActive: boolean | null;  // Vehicle@isAIActive; null se l'attributo manca
+}
+
 export interface Player {
   name: string;
   isAdmin: boolean;
   connectedMinutes: number;  // Player@uptime, in minuti (V-3 verificato)
+  vehicle: PlayerVehicle | null;  // Vehicle il cui controller è il nome del giocatore; null se non guida [D-68]
 }
+// Le coordinate x/y/z, di giocatore e veicolo, non entrano mai nel contratto [R-20]
 
 export interface StartupProgress {
   startedAt: string;         // ISO, dal nome del file di log
@@ -295,7 +305,7 @@ Calcolato sui marcatori osservati nei due log di Bisect (tempi dal nome del file
 | Dato | Fonte nel caso normale | Nota |
 |---|---|---|
 | Acceso da | nome del log più recente, solo se il log è già stato letto (passo 4 o analisi) | altrimenti "—, disponibile dopo l'analisi del log" |
-| Ultimo salvataggio | analisi del log | con l'ora dell'analisi |
+| Ultimo salvataggio | analisi del log | nel pannello Ultimo log, con l'ora dell'analisi (D-69) |
 | Ping | TCP; se fallisce, tempo di risposta del feed (`method: 'feed'`) | [R-13] |
 | Ultimo controllo | `checkedAt` | [R-05] |
 
@@ -495,13 +505,13 @@ Tutti i componenti sono `standalone` e scritti in HTML e CSS nostri [D-29, D-28]
 | `StatusKpi` | indicatore dello stato del server: icona, etichetta e colore per stato (§9.4) | R-10, R-11 |
 | `Panel` | contenitore dei pannelli della griglia: titolo, azioni, corpo | — |
 | `StartupPanel` | avanzamento dell'avvio: barra, fase, tempo trascorso; visibile solo in `IN_AVVIO` | R-10 |
-| `ServerSummary` | pannello "Partita": nome, mappa, versione, anello degli slot, immagine della mappa | R-12 |
+| `ServerSummary` | pannello "Mappa": immagine a tutta larghezza e, sotto il sottotitolo "Partita", nome, mappa e versione [D-67] | R-12 |
 | `PingBadge` | ms e metodo | R-13 |
 | `FreshnessBadge` | "aggiornato alle HH:mm" / "non aggiornato" | R-05 |
 | `ChartCanvas` | disegna un grafico Chart.js a partire da una configurazione (§9.7) | R-14 |
-| `LogSummaryPanel` | totali per impatto (grafico), 3 mod peggiori (grafico), pulsante di analisi | R-14 |
+| `LogSummaryPanel` | pannello "Ultimo log": pulsante di analisi, riga dell'analisi, totali per impatto (grafico), 3 mod peggiori (grafico), 3 problemi più frequenti, link al Log [D-69] | R-14 |
 | `AnalyzeButton` | cooldown, conto alla rovescia, avanzamento | R-40 |
-| `PlayerList` | nome, badge Admin, "connesso da X min" | R-20 |
+| `PlayerList` | nella pagina Utenti online, per ogni giocatore: nome, badge Admin, "connesso da X min", veicolo, livelli, AI; intestazione "N su M slot" e slot liberi [D-68] | R-20 |
 | `ModTable` | tabella HTML con ricerca e filtri attive / non attive | R-30 |
 | `ModIssues`, `ModDiscarded`, `ModConflicts` | liste ordinate per impatto o affidabilità; `ModDiscarded` separa le scartate con motivo dalle non caricate e avvisa se il salvataggio le richiede | R-31…R-33 |
 | `LogFilters`, `LogGroupList` | filtri; gruppi espandibili con `<details>`, esempi e call stack | R-41…R-43 |
@@ -519,8 +529,8 @@ Tutti i componenti sono `standalone` e scritti in HTML e CSS nostri [D-29, D-28]
 `StatusKpi` è il primo indicatore della riga della Home (§9.6). Mostra:
 - icona ed etichetta dello stato: "In gioco", "In attesa di giocatori", "In avvio", "Partita ferma", "Irraggiungibile";
 - un punto e un bordo del colore dello stato (`--status-*`, §9.5);
-- una riga di supporto, per esempio "5 giocatori connessi su 8" o "Il server risponde, ma la partita non è avviata";
-- "Acceso da …" e "Salvato alle …" quando il dato è noto [R-11].
+- una riga di supporto: in gioco solo "Acceso alle HH:mm", quando l'ora è nota (in M1 non lo è: §4.3, D-67); negli altri stati la nota dell'API o il testo dello stato, per esempio "Il server risponde, ma la partita non è avviata", seguiti da "Acceso alle HH:mm" se noto [R-11, D-57, D-67]. Il numero dei giocatori non si scrive qui: sta nell'indicatore "Giocatori";
+- "Salvato alle …" non sta più qui: compare nel pannello Ultimo log [D-69].
 
 Durante l'avvio compare sotto la riga lo `StartupPanel`, a tutta larghezza: barra di avanzamento determinata (un `<div role="progressbar">` con `aria-valuenow`), fase, percentuale, tempo trascorso e "avvio tipico 3 min" [R-10]. È l'unico resto del vecchio "ciclo di vita" (variante B).
 
@@ -592,13 +602,13 @@ Schermo largo (da 900 px in su):
 │   Log    │ ┌─ Avvio del server (solo in IN_AVVIO) ───────────────────┐   │
 │          │ │ [▓▓▓▓▓▓▓░░░] Caricamento mappa · 2 min                  │   │
 │          │ └─────────────────────────────────────────────────────────┘   │
-│          │ ┌─ Giocatori online ─┐ ┌─ Partita ──────┐ ┌─ Ultimo log ───┐  │
-│          │ │ G Giocatore1 59 min│ │ [mappa]        │ │ (ciambella per │  │
-│          │ │ G Giocatore2 43 min│ │ Illschwang     │ │  impatto)      │  │
-│          │ │ G Giocatore3 31 min│ │ (ciambella     │ │ (barre delle   │  │
-│          │ │ ...                │ │  degli slot)   │ │  3 mod)        │  │
-│          │ │                    │ │                │ │ [Analizza log] │  │
-│          │ └────────────────────┘ └────────────────┘ └────────────────┘  │
+│          │ ┌─ Ultimo log ───────────────┐ ┌─ Mappa ───────────────────┐  │
+│          │ │ Analizzato alle 11:08      │ │ [mappa a tutta larghezza] │  │
+│          │ │ (ciambella per impatto)    │ │ Partita                   │  │
+│          │ │ (barre delle 3 mod)        │ │ Nome · Mappa · Versione   │  │
+│          │ │ (3 problemi più frequenti) │ │                           │  │
+│          │ │ [Analizza log] Apri il Log │ │                           │  │
+│          │ └────────────────────────────┘ └───────────────────────────┘  │
 └──────────┴───────────────────────────────────────────────────────────────┘
 ```
 
@@ -619,9 +629,8 @@ Telefono (sotto i 900 px, 360 px minimo):
 │ ┌──────────┐ ┌──────────┐  │
 │ │ Mod      │ │ Errori   │  │
 │ └──────────┘ └──────────┘  │
-│ ┌─ Giocatori online ─────┐ │
-│ ┌─ Partita ──────────────┐ │
 │ ┌─ Ultimo log ───────────┐ │
+│ ┌─ Mappa ────────────────┐ │
 └────────────────────────────┘
 ```
 
@@ -630,14 +639,14 @@ Regole:
 - **Topbar**: sempre visibile in alto; contiene l'ultimo controllo (R-05), "Aggiorna ora" ed "Esci" (R-03), quindi questi tre controlli sono raggiungibili da ogni pagina. Se l'uscita non riesce si resta sulla pagina e sotto la topbar compare "Uscita non riuscita: riprova." (D-50). Su telefono il titolo della pagina va a capo su due righe invece di accorciarsi con i puntini (D-60); i pulsanti sono da 32 px e il titolo da 18 px, da 900 px in su da 44 px e 20 px (D-61).
 - **Area dei contenuti**: larghezza massima 1280 px, margine di 24 px (16 su telefono). Nessuno scroll orizzontale a 360 px [R-06].
 - **Riga degli indicatori**: sotto i 900 px due colonne, con l'indicatore dello stato su tutta la riga, come nello schema del telefono; da 900 px CSS Grid `repeat(auto-fit, minmax(180px, 1fr))` (D-57). A 360 px restano 328 px utili, quindi `minmax(180px, 1fr)` darebbe una sola colonna.
-- **Pannelli**: CSS Grid `repeat(auto-fit, minmax(320px, 1fr))`, quindi 3 colonne su desktop e una su telefono senza breakpoint a mano.
-- **Altre pagine**: stesso guscio. Utenti online = un pannello con l'elenco. Mod = tre indicatori (presenti, attive, scartate), tabella e liste di problemi e conflitti. Log = filtri e gruppi espandibili.
+- **Pannelli** [D-67]: da 900 px CSS Grid a due colonne uguali, "Ultimo log" a sinistra e "Mappa" a destra; sotto i 900 px una colonna, con "Ultimo log" prima della Mappa. In M1 c'è solo la Mappa, nella colonna di destra, e quella di sinistra resta vuota (D-67, punto 5); sul telefono la Mappa occupa tutta la larghezza.
+- **Altre pagine**: stesso guscio. Utenti online = un pannello con l'elenco dei giocatori, ognuno con tutti i dati del feed tranne la posizione (veicolo, livelli, AI; D-68): è l'unico posto dove compare l'elenco. Mod = tre indicatori (presenti, attive, scartate), tabella e liste di problemi e conflitti. Log = filtri e gruppi espandibili.
 
 Indicatori della Home:
 
 | Indicatore | Valore | Riga di supporto | Fonte |
 |---|---|---|---|
-| Stato | etichetta dello stato (§9.4) | "Acceso da …" o la nota dello stato | `status` |
+| Stato | etichetta dello stato (§9.4) | in gioco "Acceso alle HH:mm" (se noto); negli altri stati la nota dello stato (D-67) | `status` |
 | Giocatori | `5 / 8` | "Nessun giocatore connesso" se zero | `status` |
 | Ping | `23 ms` | "dal server del sito" e metodo (`tcp` o `feed`) [R-13] | `status.ping` |
 | Mod attive | `1001` | "nel salvataggio"; il confronto con le mod aggiunte dal server è nella pagina Mod (R-30) | `status.activeModCount` |
@@ -645,16 +654,16 @@ Indicatori della Home:
 
 ### 9.7 Grafici con Chart.js [D-33]
 
-- Si usa il pacchetto `chart.js` direttamente, senza wrapper come `ng2-charts`: per 3 grafici basta il componente `ChartCanvas` e c'è una dipendenza in meno.
+- Si usa il pacchetto `chart.js` direttamente, senza wrapper come `ng2-charts`: per 2 grafici basta il componente `ChartCanvas` e c'è una dipendenza in meno.
 - **Registrazione selettiva**: solo `DoughnutController`, `BarController`, `ArcElement`, `BarElement`, `CategoryScale`, `LinearScale` e `Tooltip`, per tenere il bundle piccolo. La legenda è in HTML, non quella di Chart.js.
 - **Caricamento**: `ChartCanvas` importa `chart.js` con `import()` dinamico, quindi la pagina di login non lo scarica.
 
 | Grafico | Dove | Tipo | Dati |
 |---|---|---|---|
-| Slot occupati | pannello Partita | ciambella (usati / liberi) | `server.slotsUsed`, `server.slotsTotal` |
 | Messaggi per impatto | pannello Ultimo log | ciambella (alto / medio / basso) | `LogAnalysis.totals` |
 | Mod con più problemi | pannello Ultimo log | barre orizzontali impilate per impatto, prime 3 | `LogAnalysis.mods.reports[].counts` |
 
+- **Quando arrivano**: i due grafici stanno nel pannello Ultimo log, quindi da T-23 (M2). In M1 nessun componente usa Chart.js: l'anello degli slot è stato tolto (D-67) e la dipendenza resta per T-23.
 - **Solo istantanee**: nessun grafico nel tempo, perché richiederebbe uno storico, escluso dalla v1 [D-08, P-02].
 - **Tema**: i colori si leggono dalle variabili CSS con `getComputedStyle` alla creazione e si rileggono quando cambia `prefers-color-scheme` (listener `matchMedia`); nel grafico non c'è nessun colore scritto a mano.
 - **Accessibilità**: un `<canvas>` non è leggibile da uno screen reader, quindi accanto a ogni grafico c'è una legenda HTML con etichette e numeri (es. "Alto 212 · Medio 148 · Basso 390") e il canvas ha `role="img"` con un `aria-label` riassuntivo. Il colore non è l'unico indicatore [P-08, P-09].

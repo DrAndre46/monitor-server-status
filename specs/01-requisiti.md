@@ -131,7 +131,8 @@ Come giocatore voglio capire a colpo d'occhio se posso entrare a giocare.
 - SE un dato di contorno richiede la lettura del log, ALLORA il sistema DEVE mostrarlo solo dopo un'analisi del log (R-40) e segnarlo con l'ora in cui è stato letto.
 
 ### R-12 · Riepilogo della partita
-- Il sistema DEVE mostrare: nome della partita, mappa, versione del gioco, slot occupati sul totale e immagine della mappa.
+- Il sistema DEVE mostrare, nel pannello «Mappa» della Home, l'immagine della mappa a tutta larghezza e, sotto il sottotitolo «Partita», il nome della partita, la mappa e la versione del gioco (D-67).
+- Gli slot occupati sul totale stanno nell'indicatore «Giocatori» (§9.6 del design), non in un grafico del pannello.
 - Fonti: F-FEED (`Server@name`, `Server@mapName`, `Server@version`, `Slots@numUsed`, `Slots@capacity`) e F-MAP, passando dal backend (P-04).
 - SE l'immagine della mappa non è disponibile, ALLORA il sistema DEVE mostrare un segnaposto.
 - DA VERIFICARE: dimensione e peso dell'immagine con `size=512&quality=60`.
@@ -142,19 +143,21 @@ Come giocatore voglio capire a colpo d'occhio se posso entrare a giocare.
 - DA VERIFICARE: se la porta di gioco accetta connessioni TCP (V-7, P-11).
 
 ### R-14 · Riepilogo dell'ultimo log
-- Il sistema DEVE mostrare: ora di avvio, ultimo salvataggio, numero di errori e avvisi divisi per impatto (alto, medio, basso) e le 3 mod con più problemi.
+- Il sistema DEVE mostrare, in un pannello «Ultimo log» della Home (D-69): l'ora dell'analisi con il nome e la dimensione del file, l'ultimo salvataggio, il numero di messaggi divisi per impatto (alto, medio, basso), le 3 mod con più problemi e i 3 problemi più frequenti (titolo, numero di messaggi, mod e spiegazione breve), con un link alla pagina Log. L'ora di avvio sta nell'indicatore dello Stato (R-11).
 - Fonte: F-LOG, tramite l'analisi R-40.
 - SE nessuna analisi è ancora stata fatta, ALLORA il sistema DEVE mostrare il pulsante "Analizza log".
+- Il pannello arriva con la milestone M2 (T-23); in M1 la Home non lo mostra (D-67).
 
 ---
 
 ## 4. Utenti online
 
 ### R-20 · Elenco dei giocatori connessi
-- Il sistema DEVE elencare i giocatori con `isUsed="true"`, mostrando nome, un'etichetta "Admin" se `isAdmin="true"` e da quanto tempo sono connessi.
-- Fonte: F-FEED (`Slots/Player`).
+- Il sistema DEVE elencare i giocatori con `isUsed="true"` nella pagina Utenti online (non più nella Home, D-67), mostrando per ognuno tutti i dati del feed tranne la posizione (D-68): nome, un'etichetta "Admin" se `isAdmin="true"`, da quanto tempo è connesso e, se guida, il veicolo (nome, categoria e tipo), i livelli del veicolo e se l'aiuto automatico (AI) è attivo; se non guida, "Veicolo alla guida: nessuno".
+- Il sistema DEVE mostrare anche gli slot occupati sul totale e quelli liberi.
+- Fonte: F-FEED (`Slots/Player`; per il veicolo `Vehicles/Vehicle` con `controller` uguale al nome del giocatore, e di questo `name`, `category`, `type`, `fillTypes`, `fillLevels`, `isAIActive`).
 - SE non c'è nessun giocatore, ALLORA il sistema DEVE mostrare "Nessun giocatore connesso".
-- Il sistema NON DEVE mostrare le coordinate `x/y/z`.
+- Il sistema NON DEVE mostrare le coordinate `x/y/z`, né del giocatore né del veicolo.
 - `uptime` è in **minuti** dall'ultimo ingresso (verificato su VeryGames; su Bisect da riconfermare con feed e log dello stesso momento, V-12).
 
 ---
