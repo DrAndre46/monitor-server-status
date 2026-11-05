@@ -135,12 +135,12 @@ Come giocatore voglio capire a colpo d'occhio se posso entrare a giocare.
 - Gli slot occupati sul totale stanno nell'indicatore «Giocatori» (§9.6 del design), non in un grafico del pannello.
 - Fonti: F-FEED (`Server@name`, `Server@mapName`, `Server@version`, `Slots@numUsed`, `Slots@capacity`) e F-MAP, passando dal backend (P-04).
 - SE l'immagine della mappa non è disponibile, ALLORA il sistema DEVE mostrare un segnaposto.
-- DA VERIFICARE: dimensione e peso dell'immagine con `size=512&quality=60`.
+- Verificato sulla Preview il 2026-11-05 (V-8): l'immagine con `size=512&quality=60` pesa 20,2 KB.
 
 ### R-13 · Ping
 - Il sistema DEVE mostrare la latenza in ms tra il backend e il server, con la dicitura "dal server del sito".
 - Fonte: F-PING. SE la porta non accetta connessioni TCP, ALLORA il sistema DEVE usare il tempo di risposta del feed e indicarlo.
-- DA VERIFICARE: se la porta di gioco accetta connessioni TCP (V-7, P-11).
+- DA VERIFICARE: se la porta di gioco accetta connessioni TCP (V-7, P-11). Sulla Preview il 2026-11-05 il ping usa il tempo del feed (`method: 'feed'`).
 
 ### R-14 · Riepilogo dell'ultimo log
 - Il sistema DEVE mostrare, in un pannello «Ultimo log» della Home (D-69): l'ora dell'analisi con il nome e la dimensione del file, l'ultimo salvataggio, il numero di messaggi divisi per impatto (alto, medio, basso), le 3 mod con più problemi e i 3 problemi più frequenti (titolo, numero di messaggi, mod e spiegazione breve), con un link alla pagina Log. L'ora di avvio sta nell'indicatore dello Stato (R-11).
@@ -275,9 +275,9 @@ Non vanno proposti né implementati:
 | V-3 | `uptime` del feed in minuti (verificato su VeryGames) | confronto tra feed e log dello stesso momento (V-12) | R-20 |
 | V-4 | Relazione tra mod nel salvataggio, aggiunte e caricate: su VeryGames "1000 + 9 − 2 = 1007" (**riaperta**: su Bisect 995 presenti, 990 aggiunte, 1001 nel salvataggio) | campioni dello stesso momento (V-12) | R-30 |
 | V-5 | Perché il server non aggiunge 12 mod del salvataggio senza messaggi; altri messaggi di scarto oltre a `Missing title` | altri log, domanda a Davide | R-32 |
-| V-6 | L'interfaccia GIANTS (HTTP, porta non standard) è raggiungibile dai server Vercel `fra1` | primo deploy (T-15) | R-40 |
-| V-7 | La porta di gioco accetta connessioni TCP | primo deploy (T-15) | R-13 |
-| V-8 | Peso dell'immagine della mappa | primo deploy | R-12 |
+| V-6 | L'interfaccia GIANTS (HTTP, porta non standard) è raggiungibile dai server Vercel `fra1` | primo deploy (T-15). **Preview, 2026-11-05: il feed risponde da `fra1`** (stato «In attesa di giocatori»); la produzione si riprova in T-15 | R-40 |
+| V-7 | La porta di gioco accetta connessioni TCP | primo deploy (T-15). **Preview, 2026-11-05: il ping mostra «feed»**, cioè vale il fallback di R-13; `GAME_PORT` va controllata come porta pubblica di gioco su Bisect | R-13 |
+| V-8 | Peso dell'immagine della mappa | primo deploy. **Preview, 2026-11-05: 20,2 KB** con `size=512&quality=60` | R-12 |
 | V-9 | Chart.js funziona con la CSP `default-src 'self'` (D-33) | Preview con CSP attiva | R-14 |
 | V-10 | Richiesta esatta per il salvataggio (`dedicated-server-savegame.xml`): parametri, codice del feed o sessione admin | prova reale con permesso di Andrea, oppure dal pannello | R-33 |
 | V-11 | Login dell'interfaccia GIANTS: metodo (GET con parametri nell'indirizzo, o POST), cookie o legame con l'IP, durata della sessione, se un accesso dal sito disconnette Davide | prova reale con permesso di Andrea (T-16) | R-40 |
