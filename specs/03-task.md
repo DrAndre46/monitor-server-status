@@ -175,7 +175,7 @@ Regole:
   - Test: parser sul fixture (a piedi, in veicolo, senza livelli, AI mancante); un test che serializza il risultato e non trova i valori `x/y/z` del fixture; `/api/status` con il feed finto.
   - Dipende da: T-08, T-10
 
-- [ ] **T-39 · Pagina Utenti online con tutti i dati**
+- [x] **T-39 · Pagina Utenti online con tutti i dati**
   - Requisiti: R-20, D-68
   - File: `src/app/players/player-list.*`, `src/app/players/players.*`
   - Completato quando: ogni giocatore mostra nome, badge Admin, «connesso da N min» e, se guida, «Veicolo alla guida» (nome e `categoria · tipo`), «Livelli» (per esempio «DIESEL 308,97 · AIR 3096,56») e «Aiuto automatico (AI) attivo» sì/no («—» se il feed non lo dice); se non guida, «Veicolo alla guida: nessuno»; l'intestazione dice «Giocatori online · N su M slot» e in fondo c'è «N slot liberi su M»; restano i tre testi vuoti di D-59; a 360 px i dati vanno a capo senza scroll orizzontale; nessuna coordinata; `npm run check` verde.
