@@ -159,12 +159,35 @@ Regole:
   - Dipende da: T-06
   - 👤 Andrea mette `AUTH_PASSWORD` su Vercel al posto di `AUTH_PASSWORD_HASH` (Production + Preview, Sensitive) e rifà il Redeploy.
 
+> Modifiche chieste da Andrea il 5/11 prima di `release/m1` (D-67, D-68): T-12, T-13 e T-33 restano chiusi; il lavoro nuovo sta in T-37, T-38 e T-39.
+
+- [ ] **T-37 · Home: pannello Mappa, via «Giocatori online» e anello degli slot, riga dello Stato**
+  - Requisiti: R-10, R-12, D-67
+  - File: `src/app/home/home.html` e `home.css`, `src/app/shared/server-summary.*`, `src/app/shared/status-kpi.ts`; tolti `src/app/shared/charts/slots-chart.ts` e il suo test (`ChartCanvas`, `chart-setup` e `chart.js` restano per T-23)
+  - Completato quando: la Home non mostra più «Giocatori online»; il pannello si chiama «Mappa», l'immagine riempie la larghezza e sotto c'è il sottotitolo «Partita» con Nome, Mappa e Versione; l'anello degli slot e il suo segnaposto non ci sono più; da 900 px la Mappa sta nella colonna di destra e quella di sinistra è vuota, sotto i 900 px c'è una sola colonna; in gioco la riga di supporto dello Stato dice solo «Acceso alle HH:mm» (nessuna riga se `runningSince` è `null`, come in M1), mentre gli altri stati restano come in D-57 (in attesa con la nota della pausa); nessuno scroll orizzontale a 360 px; i tre testi del pannello («—», «Mappa non disponibile», «Nessuna partita attiva») restano; `npm run check` verde.
+  - Test: `StatusKpi` (in gioco con e senza `runningSince`, in attesa con la nota, gli altri stati invariati), `ServerSummary` (titolo, sottotitolo, nessun anello), Home (nessun elenco dei giocatori).
+  - Dipende da: T-14, T-33
+
+- [ ] **T-38 · Dati completi dei giocatori: veicolo nel feed e nel contratto**
+  - Requisiti: R-20, D-68
+  - File: `core/feed/parse-feed.ts` (abbinamento di `Vehicle@controller` al nome del giocatore), `shared/api-types.ts` (`PlayerVehicle`, `Player.vehicle`), i test che costruiscono un `Player` (`tests/core/parse-feed.test.ts`, `tests/api/status.test.ts`, `tests/make-fixtures.test.ts`, `src/app/players/player-list.spec.ts`)
+  - Completato quando: `parseFeed` dà `vehicle` ai giocatori che guidano (nome, categoria, tipo, livelli, AI) e `null` agli altri; senza `fillTypes` o `fillLevels`, o con liste di lunghezza diversa, `levels` è vuoto; se manca `isAIActive` il valore è `null`; con `feed-acceso.xml` Giocatore2, Giocatore3 e Giocatore5 hanno il veicolo e gli altri `null`; nel risultato e in `/api/status` non compare nessuna coordinata; `npm run check` verde.
+  - Test: parser sul fixture (a piedi, in veicolo, senza livelli, AI mancante); un test che serializza il risultato e non trova i valori `x/y/z` del fixture; `/api/status` con il feed finto.
+  - Dipende da: T-08, T-10
+
+- [ ] **T-39 · Pagina Utenti online con tutti i dati**
+  - Requisiti: R-20, D-68
+  - File: `src/app/players/player-list.*`, `src/app/players/players.*`
+  - Completato quando: ogni giocatore mostra nome, badge Admin, «connesso da N min» e, se guida, «Veicolo alla guida» (nome e `categoria · tipo`), «Livelli» (per esempio «DIESEL 308,97 · AIR 3096,56») e «Aiuto automatico (AI) attivo» sì/no («—» se il feed non lo dice); se non guida, «Veicolo alla guida: nessuno»; l'intestazione dice «Giocatori online · N su M slot» e in fondo c'è «N slot liberi su M»; restano i tre testi vuoti di D-59; a 360 px i dati vanno a capo senza scroll orizzontale; nessuna coordinata; `npm run check` verde.
+  - Test: componente con giocatore a piedi, giocatore in veicolo, livelli vuoti, AI sconosciuta, lista vuota e «Nessuna partita attiva».
+  - Dipende da: T-38, T-13
+
 - [ ] **T-15 · Primo rilascio e verifiche** 🔒 👤
-  - Requisiti: P-11, V-6, V-7, V-8, D-64, D-65
+  - Requisiti: P-11, V-6, V-7, V-8, D-64, D-65, D-67, D-68
   - File: `api/tsconfig.json` (D-65), branch `release/m1` con la PR verso `main` (D-64), checklist in questo file
-  - Completato quando: la produzione mostra stato e giocatori reali, quindi il feed è raggiungibile da Vercel (V-6); il ping TCP funziona oppure si usa il fallback (V-7); il peso della mappa è annotato (V-8).
+  - Completato quando: la produzione mostra lo stato reale con il numero di giocatori e, in Utenti online, i giocatori reali, quindi il feed è raggiungibile da Vercel (V-6); il ping TCP funziona oppure si usa il fallback (V-7); il peso della mappa è annotato (V-8).
   - Test: smoke test manuale su Preview e produzione.
-  - Dipende da: T-02, T-12, T-13, T-14, T-33, T-36
+  - Dipende da: T-02, T-12, T-13, T-14, T-33, T-36, T-37, T-39
 
 ## M2 · Analisi del log
 
@@ -226,11 +249,12 @@ Regole:
   - Dipende da: T-16, T-18, T-21
 
 - [ ] **T-23 · Pulsante di analisi e pannello Ultimo log nella Home**
-  - Requisiti: R-14, R-40, D-33
-  - File: `src/app/core/analysis.store.ts`, `src/app/shared/analyze-button.*`, `src/app/home/log-summary-panel.*`, `src/app/shared/charts/*.ts` (configurazioni dei due grafici del log)
-  - Completato quando: il pulsante mostra avanzamento e conto alla rovescia; il pannello mostra la ciambella dei messaggi per impatto e le barre delle 3 mod peggiori, con legenda HTML; l'indicatore "Errori nel log" della riga si aggiorna; l'analisi resta in `sessionStorage`.
-  - Test: componente (cooldown), store e funzioni di configurazione dei due grafici.
-  - Dipende da: T-22, T-12, T-33
+  - Requisiti: R-11, R-14, R-40, D-33, D-69
+  - File: `src/app/core/analysis.store.ts`, `src/app/shared/analyze-button.*`, `src/app/home/log-summary-panel.*` (colonna di sinistra, accanto alla Mappa), `src/app/home/home.html`, `src/app/shared/charts/*.ts` (configurazioni dei due grafici del log), indicatore «Errori nel log» della riga
+  - Completato quando: il pulsante mostra avanzamento e conto alla rovescia; il pannello «Ultimo log» (D-69) mostra, in ordine, la riga «Analizzato alle HH:mm · file · dimensione» con l'ultimo salvataggio se noto, la ciambella dei messaggi per impatto, le barre delle 3 mod peggiori e i 3 «Problemi più frequenti» (impatto, poi numero di messaggi; titolo, ×conteggio, mod, spiegazione su al più due righe), con legenda HTML, e il link «Apri il Log»; prima dell'analisi dice «Nessuna analisi: usa «Analizza log»»; l'indicatore «Errori nel log» mostra i messaggi ad alto impatto con «Analizzato alle HH:mm» e al posto del testo di D-58 torna «Nessuna analisi: usa Analizza log»; l'analisi resta in `sessionStorage`.
+  - DA VERIFICARE con Andrea prima di iniziare: se «Acceso alle HH:mm» dell'indicatore Stato si prende anche da `session.startedAt` dell'analisi (in M1 `runningSince` è `null`, D-67 punto 4).
+  - Test: componente (cooldown, pannello con e senza analisi, ordine dei 3 problemi più frequenti), store e funzioni di configurazione dei due grafici.
+  - Dipende da: T-22, T-37, T-33
 
 - [ ] **T-24 · Pagina Log**
   - Requisiti: R-41, R-42, R-43
@@ -288,10 +312,11 @@ Fondamenta   T-01 → T-02, T-03, T-04, T-30, T-31;  T-35 (👤, senza dipendenz
 Accesso      T-04 → T-05 → T-06 → T-07 (anche T-31) → T-32 (anche T-31);  T-06 → T-36
 Stato        T-03 → T-08 ┐
              T-04 → T-09 ┴→ T-10 (anche T-06) → T-11 (anche T-32) → T-12 → T-13, T-14 (anche T-09), T-33
-Rilascio M1  T-02 + T-12 + T-13 + T-14 + T-33 + T-36 → T-15
+Home 5/11    T-14 + T-33 → T-37;  T-08 + T-10 → T-38;  T-38 + T-13 → T-39
+Rilascio M1  T-02 + T-12 + T-13 + T-14 + T-33 + T-36 + T-37 + T-39 → T-15
 Log (core)   T-03 → T-17 → T-18, T-19, T-20;  T-19 + T-20 → T-21;  T-03 → T-34
 Log (API)    T-15 + T-34 → T-16;  T-16 + T-18 + T-21 → T-22
-Log (UI)     T-22 + T-12 + T-33 → T-23 → T-24
+Log (UI)     T-22 + T-37 + T-33 → T-23 → T-24
 Mod          T-10 + T-19 → T-25;  T-22 → T-26;  T-25 + T-26 + T-24 → T-27
 Avvio        T-16 + T-12 + campione V-1 → T-28
 Chiusura     tutti → T-29 (rilascio v1)
