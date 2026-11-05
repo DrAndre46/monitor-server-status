@@ -27,10 +27,21 @@
   }
 }
 
-/* 3 colonne su desktop e una su telefono senza media query (§9.6).
-   min(320px, 100%): sotto i 352 px la colonna si stringe invece di uscire dallo schermo */
+/* Telefono e tablet: una colonna (D-67). min-width: 0 lascia stringere il pannello: niente scroll orizzontale (R-06) */
 .panels {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr));
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-4);
+}
+
+/* Da 900 px: due colonne uguali. In M1 la Mappa sta nella colonna di destra e quella di sinistra resta
+   vuota, in attesa del pannello «Ultimo log» (T-23, D-67 punto 5): per questo la colonna è fissata */
+@media (min-width: 900px) {
+  .panels {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  app-server-summary {
+    grid-column: 2;
+  }
 }

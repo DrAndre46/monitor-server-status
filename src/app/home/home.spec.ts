@@ -3,7 +3,6 @@ import { TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { ServerState, StatusResponse } from '../../../shared/api-types';
 import { StatusStore } from '../core/status-store';
-import { provideFakeCharts } from '../shared/chart-canvas.testing';
 import { Home } from './home';
 
 const SERVER = { name: 'Partita di prova', mapName: 'Illschwang', version: '1.0', slotsTotal: 8 };
@@ -52,11 +51,7 @@ describe('Home', () => {
   beforeEach(() => {
     stale.set(false);
     TestBed.configureTestingModule({
-      providers: [
-        { provide: StatusStore, useValue: { status: current, isStale: stale } },
-        // L'anello degli slot del pannello Partita: jsdom non ha un canvas vero
-        ...provideFakeCharts().providers,
-      ],
+      providers: [{ provide: StatusStore, useValue: { status: current, isStale: stale } }],
     });
   });
 
@@ -70,17 +65,19 @@ describe('Home', () => {
     );
 
     expect(kpis(element)).toEqual([
-      ['Stato', 'In gioco', '5 giocatori connessi su 8'],
+      // In gioco nessuna riga di supporto: l'ora di accensione in M1 non c'è (D-67)
+      ['Stato', 'In gioco', ''],
       ['Giocatori', '5 / 8', 'slot occupati'],
       ['Ping', '23 ms TCP', 'dal server del sito'],
       ['Mod attive', '1001', 'nel salvataggio'],
       ['Errori nel log', '—', 'Nessuna analisi del log'],
     ]);
     expect(element.querySelector('app-startup-panel')).toBeNull();
+    expect(text(element.querySelector('app-server-summary h2'))).toBe('Mappa');
     expect(text(element.querySelector('app-server-summary dd'))).toBe('Partita di prova');
   });
 
-  it('il pannello Giocatori online sta nella griglia, prima di Partita', async () => {
+  it('non mostra l’elenco dei giocatori: nella griglia c’è solo la Mappa (D-67)', async () => {
     const element = await render(
       status('IN_GIOCO', {
         server: { ...SERVER, slotsUsed: 2 },
@@ -94,11 +91,11 @@ describe('Home', () => {
     const panels = Array.from(element.querySelectorAll('.panels > *')).map((panel) =>
       panel.tagName.toLowerCase(),
     );
-    expect(panels).toEqual(['app-player-list', 'app-server-summary']);
-    const rows = Array.from(element.querySelectorAll('app-player-list .player')).map((row) =>
-      text(row),
-    );
-    expect(rows).toEqual(['Giocatore1 Admin connesso da 59 min', 'Giocatore2 connesso da 43 min']);
+    expect(panels).toEqual(['app-server-summary']);
+    expect(element.querySelector('app-player-list')).toBeNull();
+    expect(element.querySelector('.player')).toBeNull();
+    expect(text(element)).not.toContain('Giocatore1');
+    expect(text(element)).not.toContain('Giocatori online');
   });
 
   it('senza giocatori lo dice nell’indicatore Giocatori', async () => {

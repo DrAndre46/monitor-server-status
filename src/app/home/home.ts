@@ -1,7 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import type { StatusResponse } from '../../../shared/api-types';
 import { StatusStore } from '../core/status-store';
-import { PlayerList } from '../players/player-list';
 import { KpiCard } from '../shared/kpi-card';
 import { PingBadge } from '../shared/ping-badge';
 import { ServerSummary } from '../shared/server-summary';
@@ -25,13 +24,14 @@ function playersKpi(status: StatusResponse | null): KpiText {
 }
 
 /**
- * Home: riga di indicatori, avanzamento dell'avvio e pannelli Giocatori online e Partita (D-30, 02-design.md §9.6).
+ * Home: riga di indicatori, avanzamento dell'avvio e pannello Mappa (D-30, D-67, 02-design.md §9.6).
+ * L'elenco dei giocatori non è qui: sta solo nella pagina Utenti online (D-67).
  * I dati arrivano dallo StatusStore della shell, lo stesso della topbar: una sola richiesta ogni 60 s.
  * Il pannello Ultimo log arriva con T-23.
  */
 @Component({
   selector: 'app-home',
-  imports: [StatusKpi, KpiCard, PingBadge, StartupPanel, PlayerList, ServerSummary],
+  imports: [StatusKpi, KpiCard, PingBadge, StartupPanel, ServerSummary],
   templateUrl: './home.html',
   styleUrl: './home.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
