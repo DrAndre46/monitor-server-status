@@ -1,7 +1,7 @@
 import type { TooltipItem, TooltipModel } from 'chart.js';
 import { describe, expect, it } from 'vitest';
 import { buildChartConfig, type ChartTheme } from './chart-config';
-import { buildSlotsChart } from './slots-chart';
+import { sampleDoughnut } from './chart-spec.testing';
 
 // Tema finto: ogni colore dice da quale variabile arriva, così si vede che nessuno è scritto a mano
 const THEME: ChartTheme = {
@@ -19,7 +19,7 @@ function colorValues(value: unknown, key = ''): string[] {
 }
 
 describe('buildChartConfig', () => {
-  const config = buildChartConfig(buildSlotsChart(5, 8), THEME);
+  const config = buildChartConfig(sampleDoughnut(5, 8), THEME);
 
   it('mette etichette, valori e colori degli spicchi nella ciambella', () => {
     const [dataset] = config.data.datasets;
@@ -56,7 +56,7 @@ describe('buildChartConfig', () => {
   });
 
   it("lascia l'animazione predefinita e la spegne se il sistema chiede meno movimento", () => {
-    const still = buildChartConfig(buildSlotsChart(5, 8), { ...THEME, reducedMotion: true });
+    const still = buildChartConfig(sampleDoughnut(5, 8), { ...THEME, reducedMotion: true });
 
     expect(config.options).not.toHaveProperty('animation');
     expect(still.options?.animation).toBe(false);

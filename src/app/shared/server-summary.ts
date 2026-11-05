@@ -1,8 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, effect, input, signal } from '@angular/core';
 import type { StatusResponse } from '../../../shared/api-types';
-import { ChartCanvas } from './chart-canvas';
-import type { DoughnutSpec } from './charts/chart-spec';
-import { buildSlotsChart } from './charts/slots-chart';
 import { Panel } from './panel';
 
 /** Dati della partita del feed, presenti solo se il feed la riporta. */
@@ -13,17 +10,11 @@ interface Row {
   readonly value: string;
 }
 
-/** Anello degli slot: descrizione del grafico e testo al centro, es. «5 / 8». */
-interface Slots {
-  readonly spec: DoughnutSpec;
-  readonly count: string;
-}
-
 /** Cosa mostra il riquadro della mappa: «—» prima del primo dato, l'immagine o il segnaposto. */
 type MapView = 'pending' | 'image' | 'failed';
 
 // Prima del primo controllo le voci ci sono già, con «—»: la pagina non salta quando arriva il dato.
-// Gli slot non sono una voce: li mostra l'anello sotto (D-63)
+// Gli slot non sono una voce: stanno nell'indicatore «Giocatori» della Home (D-67)
 function rowsOf(server: GameServer | null): Row[] {
   return [
     { label: 'Nome', value: server?.name ?? '—' },
@@ -33,13 +24,13 @@ function rowsOf(server: GameServer | null): Row[] {
 }
 
 /**
- * Pannello «Partita»: immagine della mappa, nome, mappa, versione e anello degli slot occupati
- * (R-12, 02-design.md §9.2, §9.7). L'immagine passa da `/api/map`, così il browser non chiama mai
+ * Pannello «Mappa»: immagine a tutta larghezza e, sotto il sottotitolo «Partita», nome, mappa e versione
+ * (R-12, D-67, 02-design.md §9.2). L'immagine passa da `/api/map`, così il browser non chiama mai
  * il server GIANTS (P-04).
  */
 @Component({
   selector: 'app-server-summary',
-  imports: [Panel, ChartCanvas],
+  imports: [Panel],
   templateUrl: './server-summary.html',
   styleUrl: './server-summary.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -55,16 +46,6 @@ export class ServerSummary {
     const server = this.server();
     if (this.loaded() && server === null) return null;
     return rowsOf(server);
-  });
-
-  // null prima del primo dato: al posto dell'anello c'è il segnaposto con «—» (D-63)
-  protected readonly slots = computed<Slots | null>(() => {
-    const server = this.server();
-    if (server === null) return null;
-    return {
-      spec: buildSlotsChart(server.slotsUsed, server.slotsTotal),
-      count: `${server.slotsUsed} / ${server.slotsTotal}`,
-    };
   });
 
   // L'immagine si chiede solo se il feed riporta la partita: senza, il server non la può dare (D-62)

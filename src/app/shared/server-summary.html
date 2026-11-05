@@ -1,4 +1,4 @@
-<app-panel heading="Partita">
+<app-panel heading="Mappa">
   @if (rows(); as list) {
   <!-- Il riquadro c'è sempre, della stessa misura: la pagina non salta quando arriva l'immagine -->
   <div class="map">
@@ -17,6 +17,7 @@
     <p class="map-note">—</p>
     } }
   </div>
+  <h3 class="subtitle">Partita</h3>
   <dl class="facts">
     @for (row of list; track row.label) {
     <div class="fact">
@@ -25,19 +26,7 @@
     </div>
     }
   </dl>
-  <!-- Anello degli slot al posto della riga «Slot» (D-63) -->
-  @if (slots(); as slot) {
-  <app-chart-canvas [spec]="slot.spec">
-    <!-- Il canvas ha già l'aria-label con gli stessi numeri: il testo al centro serve a chi guarda -->
-    <span aria-hidden="true">{{ slot.count }}</span>
-  </app-chart-canvas>
   } @else {
-  <!-- Prima del primo dato: segnaposto della misura dell'anello, così la pagina non salta -->
-  <div class="slots-pending">
-    <p class="ring-pending">—</p>
-    <p class="slots-title">Slot</p>
-  </div>
-  } } @else {
   <p class="empty">Nessuna partita attiva</p>
   }
 </app-panel>

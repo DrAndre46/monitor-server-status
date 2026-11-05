@@ -1,7 +1,6 @@
 import { ApplicationRef } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { beforeEach, describe, expect, it } from 'vitest';
-import { provideFakeCharts } from './chart-canvas.testing';
+import { describe, expect, it } from 'vitest';
 import { type GameServer, ServerSummary } from './server-summary';
 
 const SERVER: GameServer = {
@@ -12,11 +11,7 @@ const SERVER: GameServer = {
   slotsTotal: 8,
 };
 
-// Chart.js finto: jsdom non ha un canvas vero (chart-canvas.testing.ts)
-let fake: ReturnType<typeof provideFakeCharts>;
-
 async function setup(server: GameServer | null, loaded: boolean) {
-  TestBed.configureTestingModule({ providers: fake.providers });
   const fixture = TestBed.createComponent(ServerSummary);
   const element = fixture.nativeElement as HTMLElement;
   /** Cambia i dati come farebbe un nuovo stato dell'API e aspetta il disegno. */
@@ -27,12 +22,6 @@ async function setup(server: GameServer | null, loaded: boolean) {
   };
   await update(server, loaded);
   return { element, update };
-}
-
-// Il disegno con Chart.js parte dopo il primo render ed è asincrono
-async function settle(): Promise<void> {
-  await TestBed.inject(ApplicationRef).whenStable();
-  await new Promise((resolve) => setTimeout(resolve));
 }
 
 async function render(server: GameServer | null, loaded: boolean): Promise<HTMLElement> {
@@ -56,14 +45,11 @@ function facts(element: HTMLElement): string[][] {
 }
 
 describe('ServerSummary', () => {
-  beforeEach(() => {
-    fake = provideFakeCharts();
-  });
-
-  it("mostra nome, mappa e versione della partita; gli slot sono nell'anello (D-63)", async () => {
+  it('il pannello si chiama «Mappa» e sotto il sottotitolo «Partita» ha nome, mappa e versione (D-67)', async () => {
     const element = await render(SERVER, true);
 
-    expect(element.querySelector('h2')?.textContent?.trim()).toBe('Partita');
+    expect(element.querySelector('h2')?.textContent?.trim()).toBe('Mappa');
+    expect(element.querySelector('h3')?.textContent?.trim()).toBe('Partita');
     expect(facts(element)).toEqual([
       ['Nome', 'Partita di prova'],
       ['Mappa', 'Illschwang'],
@@ -95,7 +81,9 @@ describe('ServerSummary', () => {
       // Larghezza e altezza riservano lo spazio prima che l'immagine arrivi
       expect(image?.getAttribute('width')).toBe('512');
       expect(image?.getAttribute('height')).toBe('512');
-      expect(element.querySelector('.map')?.nextElementSibling?.matches('dl.facts')).toBe(true);
+      // Immagine, poi il sottotitolo «Partita», poi i dati (D-67)
+      expect(element.querySelector('.map')?.nextElementSibling?.matches('h3.subtitle')).toBe(true);
+      expect(element.querySelector('h3')?.nextElementSibling?.matches('dl.facts')).toBe(true);
       expect(mapNote(element)).toBeUndefined();
     });
 
@@ -111,6 +99,7 @@ describe('ServerSummary', () => {
 
       expect(element.querySelector('.map')).toBeNull();
       expect(element.querySelector('img')).toBeNull();
+      expect(element.querySelector('h3')).toBeNull();
       expect(element.querySelector('.empty')?.textContent?.trim()).toBe('Nessuna partita attiva');
     });
 
@@ -142,50 +131,19 @@ describe('ServerSummary', () => {
     });
   });
 
-  describe('anello degli slot (T-33, D-63)', () => {
-    const legend = (element: HTMLElement) =>
-      Array.from(element.querySelectorAll('app-chart-canvas .item')).map((item) =>
-        item.textContent?.replace(/\s+/g, ' ').trim(),
-      );
+  it('non ha né anello né riga «Slot» (D-67)', async () => {
+    const element = await render(SERVER, true);
 
-    it("con la partita mostra l'anello sotto i dati, con legenda, numero al centro e aria-label", async () => {
-      const element = await render(SERVER, true);
+    expect(element.querySelector('app-chart-canvas')).toBeNull();
+    expect(element.querySelector('canvas')).toBeNull();
+    expect(facts(element).map(([label]) => label)).not.toContain('Slot');
+    expect(element.textContent).not.toContain('Slot');
+  });
 
-      const ring = element.querySelector('app-chart-canvas');
-      expect(ring?.previousElementSibling?.matches('dl.facts')).toBe(true);
-      expect(ring?.querySelector('canvas')?.getAttribute('aria-label')).toBe(
-        'Slot occupati: 5 su 8',
-      );
-      expect(ring?.querySelector('.center')?.textContent?.trim()).toBe('5 / 8');
-      expect(legend(element)).toEqual(['Occupati 5', 'Liberi 3']);
-      expect(element.querySelector('.slots-pending')).toBeNull();
-    });
+  it('prima del primo dato non mostra nessun segnaposto dell’anello', async () => {
+    const element = await render(null, false);
 
-    it('prima del primo dato mostra il segnaposto con «—» e non disegna nulla', async () => {
-      const element = await render(null, false);
-      await settle();
-
-      expect(element.querySelector('app-chart-canvas')).toBeNull();
-      expect(element.querySelector('.ring-pending')?.textContent?.trim()).toBe('—');
-      expect(element.querySelector('.slots-title')?.textContent?.trim()).toBe('Slot');
-      expect(fake.charts).toHaveLength(0);
-    });
-
-    it("senza partita non mostra né l'anello né il segnaposto", async () => {
-      const element = await render(null, true);
-
-      expect(element.querySelector('app-chart-canvas')).toBeNull();
-      expect(element.querySelector('.slots-pending')).toBeNull();
-    });
-
-    it('a ogni aggiornamento della partita aggiorna lo stesso anello', async () => {
-      const { element, update } = await setup(SERVER, true);
-      await settle();
-      await update({ ...SERVER, slotsUsed: 6 });
-
-      expect(fake.charts).toHaveLength(1);
-      expect(fake.charts[0]?.configs.at(-1)?.data.datasets[0]?.data).toEqual([6, 2]);
-      expect(element.querySelector('.center')?.textContent?.trim()).toBe('6 / 8');
-    });
+    expect(element.querySelector('app-chart-canvas')).toBeNull();
+    expect(element.textContent).not.toContain('Slot');
   });
 });

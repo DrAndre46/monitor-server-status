@@ -4,9 +4,9 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { CHART_LOADER, ChartCanvas } from './chart-canvas';
 import { type FakeChart, provideFakeCharts } from './chart-canvas.testing';
 import type { ChartSpec } from './charts/chart-spec';
-import { buildSlotsChart } from './charts/slots-chart';
+import { sampleDoughnut } from './charts/chart-spec.testing';
 
-// Ospite di prova: passa la spec come farebbe il pannello Partita e mette un testo al centro
+// Ospite di prova: passa una spec finta e mette un testo al centro
 @Component({
   imports: [ChartCanvas],
   template: `<app-chart-canvas [spec]="spec()"
@@ -14,7 +14,7 @@ import { buildSlotsChart } from './charts/slots-chart';
   >`,
 })
 class Host {
-  readonly spec = signal<ChartSpec>(buildSlotsChart(5, 8));
+  readonly spec = signal<ChartSpec>(sampleDoughnut(5, 8));
 }
 
 /** MediaQueryList finta: `change()` simula il cambio di tema del sistema. */
@@ -124,7 +124,7 @@ describe('ChartCanvas', () => {
 
   it('con nuovi dati aggiorna lo stesso grafico, senza crearne un altro', async () => {
     const { fixture, chart, charts } = await render();
-    fixture.componentInstance.spec.set(buildSlotsChart(6, 8));
+    fixture.componentInstance.spec.set(sampleDoughnut(6, 8));
     await settle(fixture);
 
     expect(charts).toHaveLength(1);
