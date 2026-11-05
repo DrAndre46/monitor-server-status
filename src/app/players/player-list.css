@@ -7,6 +7,14 @@
   color: var(--text-muted);
 }
 
+/* Occupa lo spazio libero dell'intestazione con il testo a sinistra: sta subito dopo il titolo */
+.slots {
+  flex: 1 1 0;
+  color: var(--text-muted);
+  font-size: 0.875rem;
+  font-weight: 400;
+}
+
 .players {
   display: grid;
   margin: 0;
@@ -14,13 +22,10 @@
   list-style: none;
 }
 
-/* Il nome prende lo spazio libero; badge e durata vanno a capo in una riga stretta invece di uscire (R-06) */
 .player {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-1) var(--space-2);
-  padding: var(--space-2) 0;
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-4) 0;
   border-top: 1px solid var(--border);
 }
 
@@ -29,15 +34,65 @@
   border-top: 0;
 }
 
+/* Il nome prende lo spazio libero; badge e durata vanno a capo in una riga stretta invece di uscire (R-06) */
+.top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+}
+
 .name {
   flex: 1 1 8rem;
   min-width: 0;
-  font-weight: 500;
+  font-weight: 600;
   overflow-wrap: anywhere;
+}
+
+.meta {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
 }
 
 .since {
   color: var(--text-muted);
   font-size: 0.875rem;
   font-variant-numeric: tabular-nums;
+}
+
+/* Colonne che si affiancano finché c'è posto e vanno a capo da sole: a 360 px una sotto l'altra, senza scroll orizzontale */
+.data {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+  gap: var(--space-3) var(--space-4);
+  margin: 0;
+}
+
+.field {
+  min-width: 0;
+}
+
+dt {
+  color: var(--text-muted);
+  font-size: 0.875rem;
+}
+
+dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+/* «categoria · tipo»: il tipo può essere lungo, va a capo invece di uscire */
+.detail {
+  display: block;
+  color: var(--text-muted);
+  font-size: 0.875rem;
+}
+
+.free {
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--border);
+  color: var(--text-muted);
+  font-size: 0.875rem;
 }
