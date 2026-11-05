@@ -56,14 +56,16 @@ describe('parseFeed sul feed acceso', () => {
     });
   });
 
-  it('elenca solo i giocatori connessi, con uptime in minuti e senza coordinate (R-20)', () => {
-    expect(feed.players).toEqual([
-      { name: 'Giocatore1', isAdmin: false, connectedMinutes: 158 },
-      { name: 'Giocatore2', isAdmin: false, connectedMinutes: 138 },
-      { name: 'Giocatore3', isAdmin: true, connectedMinutes: 47 },
-      { name: 'Giocatore4', isAdmin: false, connectedMinutes: 47 },
-      { name: 'Giocatore5', isAdmin: true, connectedMinutes: 32 },
-      { name: 'Giocatore6', isAdmin: false, connectedMinutes: 0 },
+  it('elenca solo i giocatori connessi, con uptime in minuti (R-20)', () => {
+    expect(
+      feed.players.map(({ name, isAdmin, connectedMinutes }) => [name, isAdmin, connectedMinutes]),
+    ).toEqual([
+      ['Giocatore1', false, 158],
+      ['Giocatore2', false, 138],
+      ['Giocatore3', true, 47],
+      ['Giocatore4', false, 47],
+      ['Giocatore5', true, 32],
+      ['Giocatore6', false, 0],
     ]);
   });
 
@@ -99,6 +101,133 @@ describe('parseFeed sul feed acceso', () => {
       /&(?:#\d+|amp|apos|quot|lt|gt);/.test(m.author + m.version),
     );
     expect(leftovers).toEqual([]);
+  });
+});
+
+/** Il fixture con una modifica sulla riga del veicolo di un giocatore (nomi finti, D-15). */
+function feedWithVehicleEdit(player: string, edit: (line: string) => string): string {
+  return FEED.replace(new RegExp(`<Vehicle [^>]*controller="${player}"[^>]*/>`), edit);
+}
+
+const MF_7400 = {
+  name: 'MF 7400',
+  category: 'TRACTORSM',
+  type: 'tractor',
+  levels: [
+    { fillType: 'DIESEL', level: 308.973 },
+    { fillType: 'AIR', level: 3096.561 },
+  ],
+  isAiActive: false,
+};
+
+describe('parseFeed: veicolo alla guida (R-20, D-68)', () => {
+  const feed = parseFeed(FEED);
+  const vehicleOf = (name: string) => feed.players.find((p) => p.name === name)?.vehicle;
+
+  it('dà il veicolo a chi guida, abbinandolo per controller', () => {
+    expect(vehicleOf('Giocatore2')).toEqual(MF_7400);
+    expect(vehicleOf('Giocatore3')).toEqual({
+      name: '6030 Comfort Series',
+      category: 'TRACTORSM',
+      type: 'FS25_JohnDeere6030comfort.6030series',
+      levels: [
+        { fillType: 'DIESEL', level: 176.979 },
+        { fillType: 'AIR', level: 2000 },
+      ],
+      isAiActive: false,
+    });
+    expect(vehicleOf('Giocatore5')).toMatchObject({ name: '150-170', type: 'tractor' });
+  });
+
+  it('dà null a chi è a piedi: solo Giocatore2, 3 e 5 hanno il veicolo', () => {
+    const withVehicle = feed.players.filter((p) => p.vehicle !== null).map((p) => p.name);
+    expect(withVehicle).toEqual(['Giocatore2', 'Giocatore3', 'Giocatore5']);
+    expect(vehicleOf('Giocatore1')).toBeNull();
+    expect(vehicleOf('Giocatore4')).toBeNull();
+    expect(vehicleOf('Giocatore6')).toBeNull();
+  });
+
+  it('non dà a nessuno i veicoli parcheggiati, cioè senza controller', () => {
+    const names = feed.players.flatMap((p) => (p.vehicle === null ? [] : [p.vehicle.name]));
+    expect(names).toEqual(['MF 7400', '6030 Comfort Series', '150-170']);
+  });
+
+  it('senza fillTypes e fillLevels i livelli sono vuoti', () => {
+    const xml = feedWithVehicleEdit('Giocatore2', (line) =>
+      line.replace(/ fillTypes="[^"]*"/, '').replace(/ fillLevels="[^"]*"/, ''),
+    );
+    expect(parseFeed(xml).players[1]?.vehicle).toEqual({ ...MF_7400, levels: [] });
+  });
+
+  it('se manca solo uno dei due attributi i livelli sono vuoti', () => {
+    const noTypes = feedWithVehicleEdit('Giocatore2', (l) => l.replace(/ fillTypes="[^"]*"/, ''));
+    const noLevels = feedWithVehicleEdit('Giocatore2', (l) => l.replace(/ fillLevels="[^"]*"/, ''));
+    expect(parseFeed(noTypes).players[1]?.vehicle?.levels).toEqual([]);
+    expect(parseFeed(noLevels).players[1]?.vehicle?.levels).toEqual([]);
+  });
+
+  it('con liste di lunghezza diversa i livelli sono vuoti, non mezzi sbagliati', () => {
+    const xml = feedWithVehicleEdit('Giocatore2', (l) => l.replace('308.973 3096.561', '308.973'));
+    expect(parseFeed(xml).players[1]?.vehicle).toEqual({ ...MF_7400, levels: [] });
+  });
+
+  it("se manca isAIActive l'aiuto automatico è null; con true è true", () => {
+    const missing = feedWithVehicleEdit('Giocatore2', (l) => l.replace(' isAIActive="false"', ''));
+    const active = feedWithVehicleEdit('Giocatore2', (l) =>
+      l.replace('isAIActive="false"', 'isAIActive="true"'),
+    );
+    expect(parseFeed(missing).players[1]?.vehicle?.isAiActive).toBeNull();
+    expect(parseFeed(active).players[1]?.vehicle?.isAiActive).toBe(true);
+  });
+
+  it('senza la sezione <Vehicles> nessuno ha un veicolo', () => {
+    const xml = FEED.replace(/<Vehicles>[\s\S]*?<\/Vehicles>/, '');
+    expect(parseFeed(xml).players.map((p) => p.vehicle)).toEqual([
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+    ]);
+  });
+
+  it('se due veicoli hanno lo stesso controller vale il primo (D-68)', () => {
+    const xml = feedWithVehicleEdit(
+      'Giocatore2',
+      (line) => `${line}\n<Vehicle name="Altro" category="X" type="y" controller="Giocatore2"/>`,
+    );
+    expect(parseFeed(xml).players[1]?.vehicle).toEqual(MF_7400);
+  });
+
+  it('rifiuta un livello che non è un numero, senza riportarne il valore (D-51)', () => {
+    const xml = feedWithVehicleEdit('Giocatore2', (l) => l.replace('308.973', 'valore-segreto'));
+    const error = parseError(xml);
+    expect(error.reason).toBe('UNEXPECTED_FORMAT');
+    expect(error.message).toContain('fillLevels');
+    expect(error.message).not.toContain('valore-segreto');
+  });
+
+  it('rifiuta un isAIActive che non è true o false', () => {
+    const xml = feedWithVehicleEdit('Giocatore2', (l) =>
+      l.replace('isAIActive="false"', 'isAIActive="forse"'),
+    );
+    expect(expectError(xml, 'UNEXPECTED_FORMAT').message).toContain('isAIActive');
+  });
+
+  it('rifiuta un veicolo guidato senza nome', () => {
+    const xml = feedWithVehicleEdit('Giocatore2', (l) => l.replace(' name="MF 7400"', ''));
+    expect(expectError(xml, 'UNEXPECTED_FORMAT').message).toContain('name');
+  });
+
+  it('non lascia uscire nessuna coordinata, né del giocatore né del veicolo (R-20)', () => {
+    const coordinates = [...FEED.matchAll(/ [xyz]="(-?\d+\.\d+)"/g)].map((m) => m[1] ?? '');
+    expect(coordinates.length).toBeGreaterThan(100);
+    // Si cercano sia il testo del feed sia il numero come lo scriverebbe JSON
+    const json = JSON.stringify(feed.players);
+    const leaked = coordinates.filter((c) => json.includes(c) || json.includes(String(Number(c))));
+    expect(leaked).toEqual([]);
+    expect(json).not.toMatch(/"[xyz]":/);
   });
 });
 

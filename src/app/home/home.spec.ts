@@ -82,8 +82,8 @@ describe('Home', () => {
       status('IN_GIOCO', {
         server: { ...SERVER, slotsUsed: 2 },
         players: [
-          { name: 'Giocatore1', isAdmin: true, connectedMinutes: 59 },
-          { name: 'Giocatore2', isAdmin: false, connectedMinutes: 43 },
+          { name: 'Giocatore1', isAdmin: true, connectedMinutes: 59, vehicle: null },
+          { name: 'Giocatore2', isAdmin: false, connectedMinutes: 43, vehicle: null },
         ],
       }),
     );

@@ -2,7 +2,7 @@
 // Funzione pura, senza I/O. L'XML si legge con un lettore minimo scritto a mano, senza dipendenze (D-51).
 // Gli errori non riportano mai testo del feed: potrebbe contenere i nomi dei giocatori (P-06).
 
-import type { ModInfo, Player, StatusResponse } from '../../shared/api-types';
+import type { ModInfo, Player, PlayerVehicle, StatusResponse } from '../../shared/api-types';
 
 /** Dati della partita, nella forma di `StatusResponse.server`. */
 export type FeedServer = NonNullable<StatusResponse['server']>;
@@ -48,7 +48,7 @@ export function parseFeed(xml: string): ParsedFeed {
       slotsUsed: readCount(slots, 'numUsed'),
       slotsTotal: readCount(slots, 'capacity'),
     },
-    players: readPlayers(slots),
+    players: readPlayers(root, slots),
     mods: onlyChild(root, 'Mods')
       .children.filter((c) => c.name === 'Mod')
       .map(readMod),
@@ -57,15 +57,67 @@ export function parseFeed(xml: string): ParsedFeed {
 
 // --- Dal documento XML ai tipi del contratto ----------------------------------------------------
 
-function readPlayers(slots: XmlElement): Player[] {
+function readPlayers(root: XmlElement, slots: XmlElement): Player[] {
+  const vehicles = vehiclesByController(root);
   // Gli slot liberi hanno solo isUsed="false"; le coordinate x/y/z non escono mai (R-20)
   return slots.children
     .filter((slot) => slot.name === 'Player' && readBoolean(slot, 'isUsed'))
-    .map((player) => ({
-      name: requireText(player),
-      isAdmin: readBoolean(player, 'isAdmin'),
-      connectedMinutes: readCount(player, 'uptime'), // minuti dall'ultimo ingresso (V-3)
-    }));
+    .map((player) => {
+      const name = requireText(player);
+      return {
+        name,
+        isAdmin: readBoolean(player, 'isAdmin'),
+        connectedMinutes: readCount(player, 'uptime'), // minuti dall'ultimo ingresso (V-3)
+        vehicle: vehicles.get(name) ?? null,
+      };
+    });
+}
+
+/**
+ * Veicoli guidati, per nome del giocatore: `Vehicle@controller` è l'unico legame che il feed offre (D-68).
+ * Si leggono solo i veicoli con un controller (gli altri sono ~100 mezzi e attrezzi parcheggiati);
+ * se due veicoli hanno lo stesso controller vale il primo.
+ */
+function vehiclesByController(root: XmlElement): Map<string, PlayerVehicle> {
+  const byController = new Map<string, PlayerVehicle>();
+  // <Vehicles> può mancare (nessun mezzo in partita): allora nessuno guida, non è un formato inatteso
+  for (const section of root.children.filter((c) => c.name === 'Vehicles')) {
+    for (const vehicle of section.children) {
+      const controller = vehicle.attributes.get('controller');
+      if (vehicle.name !== 'Vehicle' || controller === undefined || controller.trim() === '')
+        continue;
+      if (!byController.has(controller)) byController.set(controller, readVehicle(vehicle));
+    }
+  }
+  return byController;
+}
+
+function readVehicle(vehicle: XmlElement): PlayerVehicle {
+  return {
+    name: requireAttribute(vehicle, 'name'),
+    category: requireAttribute(vehicle, 'category'),
+    type: requireAttribute(vehicle, 'type'),
+    levels: readLevels(vehicle),
+    isAiActive: vehicle.attributes.has('isAIActive') ? readBoolean(vehicle, 'isAIActive') : null,
+  };
+}
+
+/** `fillTypes="DIESEL AIR"` e `fillLevels="308.973 3096.561"` sono due liste da leggere in parallelo. */
+function readLevels(vehicle: XmlElement): PlayerVehicle['levels'] {
+  const types = splitList(vehicle.attributes.get('fillTypes'));
+  const levels = splitList(vehicle.attributes.get('fillLevels'));
+  if (types.length !== levels.length) return []; // liste che non combaciano: meglio nessun livello che livelli sbagliati
+  return types.map((fillType, index) => ({ fillType, level: toLevel(levels[index] ?? '') }));
+}
+
+function splitList(value: string | undefined): string[] {
+  const text = (value ?? '').trim();
+  return text === '' ? [] : text.split(/\s+/);
+}
+
+function toLevel(value: string): number {
+  if (!/^-?\d+(\.\d+)?$/.test(value)) throw unexpected('fillLevels in <Vehicle> non è un numero');
+  return Number(value);
 }
 
 function readMod(mod: XmlElement): ModInfo {

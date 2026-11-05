@@ -11,7 +11,7 @@ describe('Players', () => {
       state: 'IN_GIOCO',
       checkedAt: new Date(2026, 10, 4, 21, 22).toISOString(),
       server: { name: 'Prova', mapName: 'Mappa', version: '1.0', slotsUsed: 1, slotsTotal: 8 },
-      players: [{ name: 'Giocatore1', isAdmin: false, connectedMinutes: 12 }],
+      players: [{ name: 'Giocatore1', isAdmin: false, connectedMinutes: 12, vehicle: null }],
       activeModCount: null,
       ping: null,
       startup: null,

@@ -41,9 +41,9 @@ describe('PlayerList', () => {
   it('con la lista piena mostra nome, badge Admin e minuti, nell’ordine del feed', async () => {
     const element = await render(
       status([
-        { name: 'Giocatore2', isAdmin: false, connectedMinutes: 43 },
-        { name: 'Giocatore1', isAdmin: true, connectedMinutes: 59 },
-        { name: 'Giocatore3', isAdmin: false, connectedMinutes: 90 },
+        { name: 'Giocatore2', isAdmin: false, connectedMinutes: 43, vehicle: null },
+        { name: 'Giocatore1', isAdmin: true, connectedMinutes: 59, vehicle: null },
+        { name: 'Giocatore3', isAdmin: false, connectedMinutes: 90, vehicle: null },
       ]),
     );
 

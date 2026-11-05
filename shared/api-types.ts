@@ -33,11 +33,22 @@ export interface SessionResponse {
   expiresAt: string; // ISO
 }
 
+/** Veicolo alla guida di un giocatore (R-20, D-68). Senza coordinate: x/y/z non entrano mai nel contratto. */
+export interface PlayerVehicle {
+  name: string; // Vehicle@name, es. "MF 7400"
+  category: string; // Vehicle@category, es. TRACTORSM
+  type: string; // Vehicle@type
+  levels: { fillType: string; level: number }[]; // fillTypes e fillLevels in parallelo; [] se mancano o hanno lunghezze diverse
+  isAiActive: boolean | null; // Vehicle@isAIActive; null se l'attributo manca
+}
+
 export interface Player {
   name: string;
   isAdmin: boolean;
   connectedMinutes: number; // Player@uptime, in minuti (V-3 verificato)
+  vehicle: PlayerVehicle | null; // Vehicle il cui controller è il nome del giocatore; null se non guida (D-68)
 }
+// Le coordinate x/y/z, di giocatore e veicolo, non entrano mai nel contratto (R-20)
 
 export interface StartupProgress {
   startedAt: string; // ISO, dal nome del file di log

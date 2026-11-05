@@ -19,8 +19,8 @@ function server(slotsUsed: number): FeedServer {
 }
 
 const PLAYERS = [
-  { name: 'Giocatore1', isAdmin: true, connectedMinutes: 59 },
-  { name: 'Giocatore2', isAdmin: false, connectedMinutes: 3 },
+  { name: 'Giocatore1', isAdmin: true, connectedMinutes: 59, vehicle: null },
+  { name: 'Giocatore2', isAdmin: false, connectedMinutes: 3, vehicle: null },
 ];
 const MODS = [
   {
