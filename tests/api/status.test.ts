@@ -188,6 +188,33 @@ describe('GET /api/status: stati del server', () => {
     await expectNoSecrets(response);
   });
 
+  it('riporta il veicolo di chi guida e nessuna coordinata, nemmeno nel testo della risposta (R-20, D-68)', async () => {
+    feedReturns(FEED_BYTES);
+    socketThat('connect');
+    const response = await status(statusRequest());
+    const text = await response.clone().text();
+    const body = await readStatus(response);
+    expect(body.players.map((p) => p.vehicle?.name ?? null)).toEqual([
+      null,
+      'MF 7400',
+      '6030 Comfort Series',
+      null,
+      '150-170',
+      null,
+    ]);
+    expect(body.players[1]?.vehicle?.levels).toEqual([
+      { fillType: 'DIESEL', level: 308.973 },
+      { fillType: 'AIR', level: 3096.561 },
+    ]);
+    // Le coordinate del fixture (giocatori a piedi e veicoli guidati) non compaiono in nessuna forma
+    const coordinates = FEED_BYTES.toString('utf8').matchAll(/ [xyz]="(-?\d+\.\d+)"/g);
+    const leaked = [...coordinates]
+      .map((m) => m[1] ?? '')
+      .filter((c) => text.includes(c) || text.includes(String(Number(c))));
+    expect(leaked).toEqual([]);
+    expect(text).not.toMatch(/"[xyz]":/);
+  });
+
   it('fa partire feed e ping insieme, senza aspettare il feed (§4.1)', async () => {
     let answerFeed: (response: Response) => void = () => undefined;
     const fetch = feedThat(() => new Promise((resolve) => (answerFeed = resolve)));
