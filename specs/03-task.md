@@ -168,7 +168,7 @@ Regole:
   - Test: `StatusKpi` (in gioco con e senza `runningSince`, in attesa con la nota, gli altri stati invariati), `ServerSummary` (titolo, sottotitolo, nessun anello), Home (nessun elenco dei giocatori).
   - Dipende da: T-14, T-33
 
-- [ ] **T-38 · Dati completi dei giocatori: veicolo nel feed e nel contratto**
+- [x] **T-38 · Dati completi dei giocatori: veicolo nel feed e nel contratto**
   - Requisiti: R-20, D-68
   - File: `core/feed/parse-feed.ts` (abbinamento di `Vehicle@controller` al nome del giocatore), `shared/api-types.ts` (`PlayerVehicle`, `Player.vehicle`), i test che costruiscono un `Player` (`tests/core/parse-feed.test.ts`, `tests/api/status.test.ts`, `tests/make-fixtures.test.ts`, `src/app/players/player-list.spec.ts`)
   - Completato quando: `parseFeed` dà `vehicle` ai giocatori che guidano (nome, categoria, tipo, livelli, AI) e `null` agli altri; senza `fillTypes` o `fillLevels`, o con liste di lunghezza diversa, `levels` è vuoto; se manca `isAIActive` il valore è `null`; con `feed-acceso.xml` Giocatore2, Giocatore3 e Giocatore5 hanno il veicolo e gli altri `null`; nel risultato e in `/api/status` non compare nessuna coordinata; `npm run check` verde.
