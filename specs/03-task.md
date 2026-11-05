@@ -151,7 +151,7 @@ Regole:
   - Test: integrazione dell'handler con risposta finta.
   - Dipende da: T-09, T-12
 
-- [ ] **T-36 · Password in chiaro nelle env** 👤
+- [x] **T-36 · Password in chiaro nelle env** 👤
   - Requisiti: R-01, P-04, P-05, D-66
   - File: `server/config.ts` (`AUTH_PASSWORD` al posto di `AUTH_PASSWORD_HASH`, minimo 8 caratteri; il valore entra in `sensitiveValues()`), `api/login.ts` (confronto a tempo costante), `.env.example`, `package.json` (via lo script `hash-password`); tolti `server/auth/password.ts`, `scripts/hash-password.ts` e i loro test
   - Completato quando: il login funziona con `AUTH_PASSWORD`; password o utente sbagliati danno `401` dopo 1 s; con meno di 8 caratteri `loadConfig` segnala la variabile senza mostrarne il valore; `AUTH_PASSWORD_HASH` e `scrypt` non compaiono più nel codice; la password non compare in log né errori; `npm run check` verde.
@@ -303,6 +303,6 @@ Chiusura     tutti → T-29 (rilascio v1)
 - [ ] V-7: la porta di gioco accetta connessioni TCP
 - [ ] V-8: peso dell'immagine della mappa
 - [ ] V-11: login GIANTS (metodo, sessione, effetto sul pannello di Davide) 🔒 👤
-- [ ] Su Vercel `AUTH_PASSWORD` (almeno 8 caratteri) al posto di `AUTH_PASSWORD_HASH`, Production + Preview, Sensitive, poi Redeploy 👤 (T-36, D-66)
+- [x] Su Vercel `AUTH_PASSWORD` (almeno 8 caratteri) al posto di `AUTH_PASSWORD_HASH`, Production + Preview, Sensitive, poi Redeploy 👤 (T-36, D-66; fatto da Andrea il 5/11, login riuscito sul deploy `6c54a8d`)
 - [ ] Password admin e codice del feed solo nelle env di Vercel; nessun valore nel repository 👤
 - [x] Cambiare la password admin GIANTS e la password di accesso alla partita, incollate in chat il 28/10 👤 (fatto da Andrea il 29/10)
