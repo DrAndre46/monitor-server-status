@@ -191,7 +191,7 @@ Regole:
 
 ## M2 · Analisi del log
 
-- [ ] **T-34 · Parser della pagina dei log**
+- [x] **T-34 · Parser della pagina dei log**
   - Requisiti: R-40, R-41, D-36
   - File: `core/log/parse-log-page.ts`
   - Completato quando: dalla pagina `logs.html` si ottengono nome del file (`logFile`), `logActive` e testo del log, con entità HTML decodificate e righe divise sia su LF sia su CRLF; una pagina di accesso al posto dei log genera un errore tipizzato; una pagina senza `log_textarea` genera un errore tipizzato.
