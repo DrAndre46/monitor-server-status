@@ -221,7 +221,7 @@ Regole:
   - Test: unità su righe sintetiche `Current located pallets` + numero (i log di Bisect non hanno questo rumore) e sui due log.
   - Dipende da: T-17
 
-- [ ] **T-19 · Inventario delle mod**
+- [x] **T-19 · Inventario delle mod**
   - Requisiti: R-30, R-32
   - File: `core/log/inventory.ts`
   - Completato quando: sul log delle 23:54 presenti = 995, DLC disponibili = 11, aggiunte = 990 (981 mod + 9 DLC), non aggiunte = 14 (2 scartate con `Missing title`, 12 non caricate); le versioni con spazi vengono lette bene e `Load mod: Screenshot` non è contata come mod.
