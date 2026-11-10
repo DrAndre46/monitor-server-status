@@ -1,0 +1,8 @@
+<app-kpi-card label="Stato" [icon]="view()?.icon ?? null" [support]="support()">
+  @if (view(); as state) {
+  <span class="state">
+    <span class="dot" aria-hidden="true"></span>
+    <span>{{ state.label }}</span>
+  </span>
+  } @else { — }
+</app-kpi-card>

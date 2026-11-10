@@ -1,0 +1,2 @@
+# Fixture: byte esatti (BOM e fine riga CRLF/LF dei campioni), senza conversioni di Git (T-03)
+tests/fixtures/** -text

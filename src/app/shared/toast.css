@@ -1,0 +1,51 @@
+/* In basso, sopra il contenuto di ogni pagina. pointer-events: none sull'area vuota, così la
+   regione sempre presente non blocca i clic su ciò che sta sotto */
+:host {
+  position: fixed;
+  inset-inline: var(--space-4);
+  bottom: var(--space-4);
+  z-index: 2;
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+}
+
+/* Da 900 px la sidebar è fissa: l'avviso si centra nell'area dei contenuti, non nella finestra.
+   --sidebar-width è definita da AppShell e arriva fin qui per ereditarietà (stesso 900 px di app-shell.css) */
+@media (min-width: 900px) {
+  :host {
+    inset-inline-start: calc(var(--sidebar-width, 0px) + var(--space-4));
+  }
+}
+
+/* Bordo del colore d'errore più l'icona: il colore non è l'unico indicatore (P-08) */
+.toast {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  max-width: 32rem;
+  padding: var(--space-2) var(--space-2) var(--space-2) var(--space-4);
+  background: var(--surface-raised);
+  border: 1px solid var(--status-unreachable);
+  border-radius: var(--radius);
+  color: var(--text);
+  pointer-events: auto;
+}
+
+.toast > app-icon {
+  color: var(--status-unreachable);
+}
+
+/* min-width: 0 lascia andare a capo un messaggio lungo invece di allargare la pagina (R-06) */
+.message {
+  flex: 1;
+  min-width: 0;
+}
+
+/* Almeno 44 × 44 px: l'avviso compare di rado e va chiuso con un tocco sicuro; non rientra in D-61 */
+.close {
+  min-width: 2.75rem;
+  min-height: 2.75rem;
+  padding-inline: var(--space-2);
+}

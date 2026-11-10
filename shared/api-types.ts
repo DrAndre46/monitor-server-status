@@ -1,0 +1,156 @@
+// Contratti delle API (02-design.md §3.1): unica fonte dei tipi per api/ e src/ (P-07).
+// Qui non c'è logica né import: solo tipi, così lo importano sia Node sia il browser.
+
+export type ServerState = 'IN_GIOCO' | 'IN_ATTESA' | 'IN_AVVIO' | 'FERMA' | 'IRRAGGIUNGIBILE';
+
+export type Impact = 'alto' | 'medio' | 'basso';
+export type Confidence = 'alta' | 'media' | 'bassa';
+
+export interface ApiError {
+  error:
+    | 'UNAUTHENTICATED'
+    | 'INVALID_CREDENTIALS'
+    | 'TOO_MANY_ATTEMPTS'
+    | 'COOLDOWN'
+    | 'FEED_UNAVAILABLE'
+    | 'GIANTS_LOGIN_FAILED' // login admin rifiutato: utente o password nelle env
+    | 'LOG_UNAVAILABLE' // interfaccia GIANTS non raggiungibile o pagina inattesa
+    | 'TIMEOUT'
+    | 'INTERNAL';
+  message: string; // in italiano, senza dati sensibili [R-05]
+  retryAfterSec?: number;
+}
+
+/** Corpo di `POST /api/login` (§3.2). */
+export interface LoginRequest {
+  username: string;
+  password: string;
+}
+
+/** Risposta di `GET /api/session` (§3.2). */
+export interface SessionResponse {
+  user: string;
+  expiresAt: string; // ISO
+}
+
+/** Veicolo alla guida di un giocatore (R-20, D-68). Senza coordinate: x/y/z non entrano mai nel contratto. */
+export interface PlayerVehicle {
+  name: string; // Vehicle@name, es. "MF 7400"
+  category: string; // Vehicle@category, es. TRACTORSM
+  type: string; // Vehicle@type
+  levels: { fillType: string; level: number }[]; // fillTypes e fillLevels in parallelo; [] se mancano o hanno lunghezze diverse
+  isAiActive: boolean | null; // Vehicle@isAIActive; null se l'attributo manca
+}
+
+export interface Player {
+  name: string;
+  isAdmin: boolean;
+  connectedMinutes: number; // Player@uptime, in minuti (V-3 verificato)
+  vehicle: PlayerVehicle | null; // Vehicle il cui controller è il nome del giocatore; null se non guida (D-68)
+}
+// Le coordinate x/y/z, di giocatore e veicolo, non entrano mai nel contratto (R-20)
+
+export interface StartupProgress {
+  startedAt: string; // ISO, dal nome del file di log
+  phase: 'PROCESSO' | 'RETE' | 'MAPPA' | 'QUASI_PRONTO';
+  percent: number; // stima, 0–100
+  elapsedSec: number;
+}
+
+export interface StatusResponse {
+  state: ServerState;
+  checkedAt: string; // ISO, ora del controllo
+  server: {
+    name: string;
+    mapName: string;
+    version: string;
+    slotsUsed: number;
+    slotsTotal: number;
+  } | null; // null se il feed non riporta la partita
+  players: Player[];
+  activeModCount: number | null;
+  ping: { ms: number; method: 'tcp' | 'feed' } | null;
+  startup: StartupProgress | null; // solo se state = IN_AVVIO
+  runningSince: string | null; // ISO, dal nome del log in corso, se noto
+  notes: string[]; // es. "Tempo di gioco in pausa: nessun giocatore"
+}
+
+export interface ModInfo {
+  name: string; // nome tecnico, es. FS25_Crai2
+  title: string;
+  author: string;
+  version: string;
+  hash: string;
+  isDlc: boolean; // prefisso pdlc_
+}
+
+export interface ModsResponse {
+  checkedAt: string;
+  active: ModInfo[]; // dal feed
+}
+
+export interface RuleRef {
+  id: string;
+  title: string;
+  explanation: string; // italiano
+  action: string; // cosa fare
+  impact: Impact;
+}
+
+export interface Attribution {
+  mod: string | null; // null = "Gioco / sconosciuta"
+  certainty: 'certa' | 'probabile';
+  method: 'percorso' | 'citazione' | 'tag' | 'load-mod' | 'vicinanza' | 'stack';
+}
+
+export interface MessageGroup {
+  rule: RuleRef | null; // null = non classificato
+  level: string; // Error, Warning, Warning (percorso)…
+  attribution: Attribution;
+  count: number;
+  firstAt: string | null; // ora locale del server, "AAAA-MM-GG HH:mm:ss"
+  lastAt: string | null;
+  examples: { text: string; stack: string[] }[]; // max 3
+}
+
+export interface ModReport {
+  name: string;
+  title: string | null;
+  status: 'attiva' | 'scartata' | 'non-caricata'; // R-32: scartata = il log dice perché
+  discardReason: string | null;
+  inSavegame: boolean | null; // null = salvataggio non letto
+  counts: Record<Impact, number>;
+}
+
+export interface ConflictHint {
+  kind:
+    | 'DUPLICATO'
+    | 'FS22'
+    | 'STACK_ALTRA_MOD'
+    | 'RICHIESTA_ASSENTE'
+    | 'NON_CARICATA_NEL_SALVATAGGIO'
+    | 'SPECIALIZZAZIONE_DOPPIA';
+  mods: string[];
+  confidence: Confidence;
+  detail: string; // italiano
+}
+
+export interface LogAnalysis {
+  analyzedAt: string; // ISO
+  file: { name: string; sizeBytes: number };
+  session: {
+    startedAt: string | null;
+    enteredGameplayAt: string | null;
+    lastSaveAt: string | null;
+  };
+  totals: Record<Impact, number> & { unclassified: number };
+  noise: { pattern: string; lines: number; probableSource: string | null }[];
+  mods: {
+    presentCount: number; // Available mod
+    addedCount: number; // adding mod, DLC compresi
+    dlcCount: number; // di cui con prefisso pdlc_
+    reports: ModReport[]; // solo mod con messaggi, scartate o non caricate
+  };
+  groups: MessageGroup[];
+  conflicts: ConflictHint[];
+}

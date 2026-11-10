@@ -1,0 +1,36 @@
+:host {
+  display: block;
+}
+
+/* Binario della barra: bordo di 1 px come le card, così si vede anche a 0% */
+.track {
+  height: 0.75rem;
+  overflow: hidden;
+  background: var(--surface-raised);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+}
+
+/* Colore dello stato «In avvio» (§9.4); fase e percentuale sono scritte anche nel testo (P-08) */
+.fill {
+  height: 100%;
+  background: var(--status-starting);
+  transition: width 0.3s ease;
+}
+
+.details {
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.phase {
+  color: var(--text);
+  font-weight: 600;
+}
+
+/* Chi ha chiesto meno movimento al sistema non vede l'animazione della barra */
+@media (prefers-reduced-motion: reduce) {
+  .fill {
+    transition: none;
+  }
+}

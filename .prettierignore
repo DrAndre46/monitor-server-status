@@ -1,0 +1,12 @@
+dist/
+.angular/
+.vercel/
+coverage/
+node_modules/
+samples/
+package-lock.json
+# Fixture: copie dei campioni reali, da non riformattare (T-03)
+tests/fixtures/
+# Specifiche e istruzioni: si modificano solo con l'ok di Andrea (P-10), non con il formattatore
+specs/
+*.md

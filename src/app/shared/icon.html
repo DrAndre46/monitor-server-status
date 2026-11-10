@@ -1,0 +1,7 @@
+@if (paths(); as d) {
+<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" [attr.data-icon]="name()">
+  @for (p of d; track $index) {
+  <path [attr.d]="p" />
+  }
+</svg>
+}

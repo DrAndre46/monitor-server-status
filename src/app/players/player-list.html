@@ -1,0 +1,50 @@
+<app-panel heading="Giocatori online">
+  <!-- Gli slot stanno nell'intestazione, in grigio accanto al titolo (mockup 4-utenti-online) -->
+  @if (slotsUsed(); as slots) {
+  <span panel-actions class="slots">{{ slots }}</span>
+  } @if (message(); as text) {
+  <p class="empty">{{ text }}</p>
+  } @else {
+  <ul class="players">
+    @for (player of players(); track $index) {
+    <li class="player">
+      <div class="top">
+        <span class="name">{{ player.name }}</span>&ngsp;
+        <!-- &ngsp; = uno spazio che Angular non toglie: lo screen reader non legge «Giocatore1Adminconnesso» -->
+        <span class="meta">
+          @if (player.isAdmin) {
+          <span class="badge">Admin</span>&ngsp; }
+          <span class="since">{{ duration(player) }}</span>
+        </span>
+      </div>
+      <dl class="data">
+        @if (player.vehicle; as vehicle) {
+        <div class="field">
+          <dt>Veicolo alla guida</dt>
+          <dd>
+            {{ vehicle.name }}
+            <span class="detail">{{ kind(vehicle) }}</span>
+          </dd>
+        </div>
+        <div class="field">
+          <dt>Livelli</dt>
+          <dd>{{ levels(vehicle) }}</dd>
+        </div>
+        <div class="field">
+          <dt>Aiuto automatico (AI) attivo</dt>
+          <dd>{{ ai(vehicle) }}</dd>
+        </div>
+        } @else {
+        <div class="field">
+          <dt>Veicolo alla guida</dt>
+          <dd>nessuno</dd>
+        </div>
+        }
+      </dl>
+    </li>
+    }
+  </ul>
+  @if (slotsFree(); as free) {
+  <p class="free">{{ free }}</p>
+  } }
+</app-panel>

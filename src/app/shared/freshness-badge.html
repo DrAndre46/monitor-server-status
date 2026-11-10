@@ -1,0 +1,6 @@
+@if (stale()) {
+<app-icon name="alert" />
+} @else {
+<span class="dot" [class.on]="checkedAt() !== null" aria-hidden="true"></span>
+}
+<span>{{ label() }}</span>

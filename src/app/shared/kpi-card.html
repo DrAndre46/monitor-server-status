@@ -1,0 +1,12 @@
+<section class="card kpi">
+  <div class="head">
+    <h2 class="label">{{ label() }}</h2>
+    @if (icon(); as name) {
+    <app-icon class="icon" [name]="name" />
+    }
+  </div>
+  <div class="value"><ng-content /></div>
+  @if (support(); as text) {
+  <p class="support">{{ text }}</p>
+  }
+</section>

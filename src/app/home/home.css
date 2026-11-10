@@ -1,0 +1,47 @@
+/* Dall'alto: indicatori, avvio (solo in IN_AVVIO) e griglia dei pannelli (02-design.md §9.6) */
+:host {
+  display: grid;
+  gap: var(--space-4);
+}
+
+/* Telefono e tablet: due colonne, con lo stato su tutta la riga come nello schema (D-57).
+   minmax(0, 1fr) lascia stringere le card: niente scroll orizzontale a 360 px (R-06) */
+.kpis {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3);
+}
+
+.status {
+  grid-column: 1 / -1;
+}
+
+/* Da 900 px: tante colonne quante ne stanno, almeno 180 px l'una; lo stato torna una card come le altre */
+@media (min-width: 900px) {
+  .kpis {
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  }
+
+  .status {
+    grid-column: auto;
+  }
+}
+
+/* Telefono e tablet: una colonna (D-67). min-width: 0 lascia stringere il pannello: niente scroll orizzontale (R-06) */
+.panels {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+}
+
+/* Da 900 px: due colonne uguali. In M1 la Mappa sta nella colonna di destra e quella di sinistra resta
+   vuota, in attesa del pannello «Ultimo log» (T-23, D-67 punto 5): per questo la colonna è fissata */
+@media (min-width: 900px) {
+  .panels {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  app-server-summary {
+    grid-column: 2;
+  }
+}

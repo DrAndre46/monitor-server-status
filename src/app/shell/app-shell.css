@@ -1,0 +1,72 @@
+/* Larghezza della sidebar e del menu mobile (02-design.md §9.6) */
+:host {
+  --sidebar-width: 232px;
+  display: block;
+}
+
+/* Telefono: una sola colonna, la sidebar sta nel menu ☰.
+   minmax(0, 1fr) lascia stringere la colonna: niente scroll orizzontale a 360 px (R-06) */
+.layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-height: 100vh;
+}
+
+.sidebar {
+  display: none;
+}
+
+.content {
+  width: 100%;
+  max-width: 1280px;
+  margin-inline: auto;
+  padding: var(--space-4);
+}
+
+/* Schermo largo: sidebar fissa a sinistra, sempre visibile mentre il contenuto scorre */
+@media (min-width: 900px) {
+  .layout {
+    grid-template-columns: var(--sidebar-width) minmax(0, 1fr);
+  }
+
+  .sidebar {
+    position: sticky;
+    top: 0;
+    display: block;
+    height: 100vh;
+    overflow-y: auto;
+    background: var(--surface);
+    border-right: 1px solid var(--border);
+  }
+
+  .content {
+    padding: var(--space-5);
+  }
+}
+
+/* Menu mobile: pannello a sinistra, alto quanto lo schermo, come la sidebar */
+.menu {
+  width: min(var(--sidebar-width), 85vw);
+  max-width: none;
+  height: 100%;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  background: var(--surface);
+  border: none;
+  border-right: 1px solid var(--border);
+  color: var(--text);
+}
+
+/* Dietro il menu la pagina resta visibile ma velata, con il colore di sfondo del tema */
+.menu::backdrop {
+  background: var(--bg);
+  opacity: 0.75;
+}
+
+/* 32 × 32 px, come il ☰ della topbar sul telefono (D-61); il menu si vede solo sotto i 900 px */
+.close-button {
+  min-width: 2rem;
+  min-height: 2rem;
+  padding: 0 var(--space-2);
+}

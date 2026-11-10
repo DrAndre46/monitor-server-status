@@ -1,0 +1,63 @@
+/* Grafico a sinistra e legenda a destra; se lo spazio non basta la legenda va sotto (R-06) */
+:host {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+/* Misura fissa: con maintainAspectRatio: false Chart.js riempie esattamente questo riquadro */
+.frame {
+  position: relative;
+  flex: none;
+  width: var(--chart-size, 7rem);
+  height: var(--chart-size, 7rem);
+}
+
+/* Testo sopra il buco della ciambella; pointer-events: none lascia arrivare il mouse al tooltip */
+.center {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-size: 1.25rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+
+.legend {
+  min-width: 0;
+}
+
+.title {
+  color: var(--text-muted);
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+
+.items {
+  display: grid;
+  gap: var(--space-1);
+  padding: 0;
+  list-style: none;
+}
+
+.item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+/* Il colore dello spicchio arriva dal template con var(--…), mai scritto a mano */
+.swatch {
+  flex: none;
+  width: 0.75rem;
+  height: 0.75rem;
+  border-radius: 2px;
+}
+
+.value {
+  font-variant-numeric: tabular-nums;
+}

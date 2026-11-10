@@ -1,0 +1,61 @@
+import {
+  ChangeDetectionStrategy,
+  Component,
+  ElementRef,
+  computed,
+  inject,
+  viewChild,
+} from '@angular/core';
+import { Router, RouterOutlet, isActive } from '@angular/router';
+import { StatusStore } from '../core/status-store';
+import { Icon } from '../shared/icon';
+import { NAV_ITEMS, NAV_MATCH, Sidebar } from './sidebar';
+import { Topbar } from './topbar';
+
+// Larghezza da cui la sidebar è fissa: la stessa del `@media (min-width: 900px)` di app-shell.css e topbar.css
+const DESKTOP_MIN_WIDTH = 900;
+
+/** Struttura delle pagine protette: sidebar, topbar, contenuto e menu mobile (D-30, 02-design.md §9.6). */
+@Component({
+  selector: 'app-shell',
+  imports: [RouterOutlet, Sidebar, Topbar, Icon],
+  templateUrl: './app-shell.html',
+  styleUrl: './app-shell.css',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  // Un solo StatusStore per topbar e pagine, che vive quanto la shell: dopo il logout la shell si
+  // chiude e il polling si ferma (D-55)
+  providers: [StatusStore],
+  // Ascolta il resize della finestra, come $(window).on('resize', …) in AngularJS
+  host: { '(window:resize)': 'closeMenuOnDesktop()' },
+})
+export class AppShell {
+  private readonly router = inject(Router);
+  private readonly menu = viewChild.required<ElementRef<HTMLDialogElement>>('menu');
+
+  // isActive() dà un signal che segue il router: il titolo cambia da solo a ogni navigazione
+  private readonly navigation = NAV_ITEMS.map((item) => ({
+    label: item.label,
+    active: isActive(item.path, this.router, NAV_MATCH),
+  }));
+
+  /** Titolo della topbar: l'etichetta della voce attiva, la stessa evidenziata nella sidebar. */
+  protected readonly heading = computed(
+    () => this.navigation.find((entry) => entry.active())?.label ?? '',
+  );
+
+  // showModal() e non show(): il dialog modale blocca il resto della pagina e chiude con Esc
+  protected openMenu(): void {
+    this.menu().nativeElement.showModal();
+  }
+
+  protected closeMenu(): void {
+    this.menu().nativeElement.close();
+  }
+
+  // Se la finestra si allarga a menu aperto (es. si ruota un tablet) la sidebar fissa torna visibile:
+  // il dialog modale resterebbe sopra la pagina senza più il ☰ per chiuderlo
+  protected closeMenuOnDesktop(): void {
+    const dialog = this.menu().nativeElement;
+    if (dialog.open && window.innerWidth >= DESKTOP_MIN_WIDTH) dialog.close();
+  }
+}

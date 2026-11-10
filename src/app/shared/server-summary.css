@@ -1,0 +1,59 @@
+:host {
+  display: block;
+  min-width: 0;
+}
+
+/* Etichette a sinistra e valori a destra; minmax(0, 1fr) lascia stringere i valori lunghi (R-06) */
+.facts {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--space-2) var(--space-4);
+}
+
+/* display: contents: dt e dd finiscono direttamente nella griglia, il div serve solo all'HTML */
+.fact {
+  display: contents;
+}
+
+dt,
+.empty,
+.map-note {
+  color: var(--text-muted);
+}
+
+/* Sottotitolo che separa l'immagine dai dati (D-67). È un h3: sotto il titolo «Mappa» del pannello */
+.subtitle {
+  font-size: 1rem;
+}
+
+/* Quadrato come l'immagine (size=512, R-12) e largo quanto il pannello (D-67) */
+.map {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  aspect-ratio: 1;
+  overflow: hidden;
+  background: var(--surface-raised);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+}
+
+/* L'immagine riempie il riquadro; width e height dell'HTML servono solo a riservare lo spazio */
+.map img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.map-note {
+  margin: 0;
+  padding: var(--space-3);
+  text-align: center;
+}
+
+dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
