@@ -325,9 +325,9 @@ Chiusura     tutti → T-29 (rilascio v1)
 
 ## Checklist del primo deploy (T-15, T-16)
 - [ ] Web API Interval portato a 60 s nell'interfaccia GIANTS 👤 (10/11: letto 360 da Andrea; lo cambia a server vuoto, non blocca T-15)
-- [x] V-6: l'interfaccia GIANTS (feed) è raggiungibile da Vercel `fra1` (Preview, 5/11: stato «In attesa di giocatori»; regione `fra1` dai log)
-- [x] V-7: la porta di gioco accetta connessioni TCP (Preview, 5/11: il ping mostra «feed», quindi vale il fallback di R-13; `GAME_PORT` da controllare come porta pubblica su Bisect 👤)
-- [x] V-8: peso dell'immagine della mappa (Preview, 5/11: 20,2 KB)
+- [x] V-6: l'interfaccia GIANTS (feed) è raggiungibile da Vercel `fra1` (Preview, 5/11: stato «In attesa di giocatori»; regione `fra1` dai log; produzione, 10/11: la Home mostra lo stato reale, non «Irraggiungibile», e l'header `x-vercel-id` dice `fra1::fra1`)
+- [x] V-7: la porta di gioco accetta connessioni TCP (Preview, 5/11: il ping mostra «feed», quindi vale il fallback di R-13; `GAME_PORT` da controllare come porta pubblica su Bisect 👤; produzione, 10/11: ancora «feed»)
+- [x] V-8: peso dell'immagine della mappa (Preview, 5/11: 20,2 KB; produzione, 10/11: 20,2 KB)
 - [ ] V-11: login GIANTS (metodo, sessione, effetto sul pannello di Davide) 🔒 👤
 - [x] Su Vercel `AUTH_PASSWORD` (almeno 8 caratteri) al posto di `AUTH_PASSWORD_HASH`, Production + Preview, Sensitive, poi Redeploy 👤 (T-36, D-66; fatto da Andrea il 5/11, login riuscito sul deploy `6c54a8d`)
 - [ ] Password admin e codice del feed solo nelle env di Vercel; nessun valore nel repository 👤
