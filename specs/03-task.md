@@ -206,7 +206,7 @@ Regole:
   - Dipende da: T-15, T-34
   - 👤 Andrea inserisce utente e password admin nelle env di Vercel.
 
-- [ ] **T-17 · Tokenizer del log**
+- [x] **T-17 · Tokenizer del log**
   - Requisiti: R-41
   - File: `core/log/tokenize.ts`
   - Completato quando: righe con e senza timestamp, tutti i livelli osservati, tag `[X]` e call stack uniti al messaggio; le righe di evento (`joined the game`, `left the game`, `lost connection to the game`, `Game saved successfully`) sono separate dai messaggi; LF e CRLF danno lo stesso risultato.
