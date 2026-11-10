@@ -5,7 +5,8 @@ import angular from 'angular-eslint';
 
 export default tseslint.config(
   {
-    ignores: ['dist/', '.angular/', '.vercel/', 'coverage/', 'node_modules/', 'samples/'],
+    // `**/._*`: file AppleDouble di macOS su disco esterno, binari, non sono sorgenti
+    ignores: ['dist/', '.angular/', '.vercel/', 'coverage/', 'node_modules/', 'samples/', '**/._*'],
   },
   {
     files: ['**/*.ts'],
