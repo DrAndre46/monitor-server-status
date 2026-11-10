@@ -776,6 +776,6 @@ D-22 (Angular Material, M3) è stata scelta da Andrea il 2026-10-27 e poi sostit
 GitHub Actions è il servizio di GitHub che esegue dei comandi in automatico ogni volta che si apre o si aggiorna una PR, o che si fa un push su `dev`. Il file è `.github/workflows/ci.yml`.
 - Si attiva su ogni PR verso `dev` e `main` e su ogni push su `dev` [D-44].
 - Passi: `npm ci`, poi `npm run typecheck`, `npm run lint`, `npm run format:check`, `npm test`.
-- Una PR si unisce solo con la CI verde. Un push su `dev` si chiede solo dopo `npm run check` verde in locale; se la CI su `dev` diventa rossa, si corregge prima di ogni altro lavoro, perché il push non è bloccato dalla CI.
+- Una PR si unisce solo con la CI verde; fa eccezione la PR di rilascio verso `main`, che non ha `.github/` e quindi nessuna CI (D-73): il controllo è la CI verde dell'ultimo push su `dev` e la Preview di Vercel. Un push su `dev` si chiede solo dopo `npm run check` verde in locale; se la CI su `dev` diventa rossa, si corregge prima di ogni altro lavoro, perché il push non è bloccato dalla CI.
 - Nessun segreto nella CI: i test non usano la rete né variabili d'ambiente reali.
 
