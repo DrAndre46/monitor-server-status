@@ -183,7 +183,7 @@ Regole:
   - Test: componente con giocatore a piedi, giocatore in veicolo, livelli vuoti, AI sconosciuta, lista vuota e «Nessuna partita attiva».
   - Dipende da: T-38, T-13
 
-- [ ] **T-15 · Primo rilascio e verifiche** 🔒 👤
+- [x] **T-15 · Primo rilascio e verifiche** 🔒 👤
   - Requisiti: P-11, V-6, V-7, V-8, D-64, D-65, D-67, D-68, D-73
   - File: `api/tsconfig.json` (D-65), branch `release/m1` con la PR verso `main` (D-64, D-73: senza `specs/`, `tests/`, `scripts/` e `.github/`), checklist in questo file
   - Completato quando: la produzione mostra lo stato reale con il numero di giocatori e, in Utenti online, i giocatori reali, quindi il feed è raggiungibile da Vercel (V-6); il ping TCP funziona oppure si usa il fallback (V-7); il peso della mappa è annotato (V-8).
