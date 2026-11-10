@@ -213,7 +213,7 @@ Regole:
   - Test: unità sul fixture del log, con conteggi attesi per livello.
   - Dipende da: T-03
 
-- [ ] **T-18 · Rumore ripetitivo**
+- [x] **T-18 · Rumore ripetitivo**
   - Requisiti: R-41, D-21
   - File: `core/log/noise.ts`
   - Completato quando: `Current located pallets` + numero viene riconosciuto come rumore e contato, ma non mostrato; nei log di Bisect nessuna riga supera la soglia.
