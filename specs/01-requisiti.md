@@ -46,9 +46,10 @@ Cadono rispetto a VeryGames: F-LOGDIR (elenco dei log nella radice dell'FTP) e F
 - Il log intero è nella pagina: 733.522 byte con fine riga CRLF, che coincidono con `logReadOffset`. Un aggiornamento in diretta passa da una richiesta `log.json.longpoll` (`offset` in byte), non necessaria alla v1.
 - Il login è richiesto (provato da Andrea in incognito e da telefono). Come funziona il login è DA VERIFICARE (V-11).
 - La pagina elenca 6 file di tipo Game; il più recente è quello della sessione in corso.
+- Pagina del 10/11/2026: l'elenco dei file non sta in un `<select>` ma nello script, `logFiles = {'3': [...], '0': [...], '1': [...]}`, dal più recente al più vecchio (il `log_file` del modulo è vuoto). `logFile` è il primo di `logFiles['3']` (`log_2026-11-09_13-15-00.txt`) e `logActive = 1` con la sessione in corso (V-2). Il testo ha 863.245 byte, uguale a `logReadOffset`; il `<div>` inizia con un a capo in più.
 
 **F-LOG, contenuto** (`log_2026-10-28_23-54-48.txt`, 726 KB, 7.283 righe; `log_2026-10-28_22-19-16.txt`, 737 KB, 7.466 righe)
-- I timestamp sono in ora locale del server (CET, UTC+1), senza fuso.
+- I timestamp sono in UTC (V-13, verificato il 10/11/2026; prima si era supposto CET, UTC+1), senza indicazione del fuso. Vale anche per l'ora nel nome del file.
 - L'intestazione ha `Available mod` (995 righe), `Available dlc` (11) e righe `Error:` / `Warning:` senza timestamp (per esempio `Error: Missing title in mod NOME`).
 - Poi `adding mod Titolo;versione;autore;NOME HASH` (990, di cui 9 DLC `pdlc_*`) e `Load mod: NOME` (981 mod; altre righe `Load mod:` non sono mod, per esempio `Load mod: Screenshot`).
 - Marcatori dell'avvio, dal nome del file: `Starting multiplayer server game` (+1:22 / +1:30), `Started network game`, `Loading map` (+1:35 / +1:46), `Entered Gameplay` (+2:48 / +3:03). L'avvio dura circa 3 minuti, non 11 come su VeryGames.
@@ -59,9 +60,12 @@ Cadono rispetto a VeryGames: F-LOGDIR (elenco dei log nella radice dell'FTP) e F
 - Il file non ha una riga di chiusura: una sessione finisce senza marcatore.
 - Nessuna password, indirizzo o token nel log.
 
-**Mod: feed, salvataggio e log non coincidono**
-- Nel log delle 23:54: 995 mod presenti, 990 aggiunte (981 mod + 9 DLC), 14 presenti ma non aggiunte. Di queste 14, 2 hanno `Missing title in mod NOME`; le altre 12 sono nel salvataggio ma il log non dà nessun motivo.
-- Feed e salvataggio sono di un'ora precedente (1001 voci): i conteggi vanno confrontati solo su campioni presi nello stesso momento (V-12).
+**Mod: feed, salvataggio e log coincidono se presi nello stesso momento** (V-12)
+- 28/10, momenti diversi (feed e salvataggio di circa un'ora prima del log): nel log delle 23:54, 995 mod presenti, 990 aggiunte (981 mod + 9 DLC), 14 presenti ma non aggiunte; 2 con `Missing title in mod NOME`, 12 nel salvataggio (1001 voci) senza nessun motivo nel log. Quella differenza non si è ripresentata.
+- 10/11, campioni dello stesso momento (sessione avviata il 09/11 alle 13:15; feed ≈ 18:55, salvataggi dopo gli autosave delle 18:40 e delle 19:01, log tra le 18:50 e le 19:05, ora del log; 4 giocatori connessi): feed e salvataggio hanno le stesse 989 voci (982 mod + 7 DLC), con gli stessi nomi, hash, titoli e versioni. Il log ha `adding mod` 989 (gli stessi nomi), `Load mod:` 982 (solo le mod, senza i DLC), `Available mod` 1011 (DLC esclusi) e `Available dlc` 11.
+- Le 29 mod presenti ma non aggiunte (1011 − 982) non sono né nel salvataggio né nel feed: 2 hanno `Error: Missing title in mod NOME` (le stesse 2 del 28/10), 27 non hanno nessun messaggio. Quattro DLC disponibili su 11 non sono aggiunti. Le 12 mod senza motivo del 28/10 sono ancora tra le 27, ma non sono più nel salvataggio.
+- Il server scansiona tutte le mod della cartella, anche quelle non aggiunte: 22 mod hanno messaggi nell'intestazione (`Missing title`, `Duplicate l10n entry`, `No l10n file(s) found`), 16 sono aggiunte e 6 no.
+- Un autore con `;` nel feed (`A; B`) compare nel `adding mod` con uno spazio al posto del `;` (1 caso): mod feed e log si abbinano per nome tecnico e hash, non per autore.
 
 ---
 
@@ -158,7 +162,7 @@ Come giocatore voglio capire a colpo d'occhio se posso entrare a giocare.
 - Fonte: F-FEED (`Slots/Player`; per il veicolo `Vehicles/Vehicle` con `controller` uguale al nome del giocatore, e di questo `name`, `category`, `type`, `fillTypes`, `fillLevels`, `isAIActive`).
 - SE non c'è nessun giocatore, ALLORA il sistema DEVE mostrare "Nessun giocatore connesso".
 - Il sistema NON DEVE mostrare le coordinate `x/y/z`, né del giocatore né del veicolo.
-- `uptime` è in **minuti** dall'ultimo ingresso (verificato su VeryGames; su Bisect da riconfermare con feed e log dello stesso momento, V-12).
+- `uptime` è in **minuti** dall'ultimo ingresso (verificato su VeryGames e su Bisect, V-3). Il 10/11/2026, con il feed preso verso le 18:55 (ora del log), per 3 giocatori su 4 coincide, entro 1 minuto, con l'orario dell'ultimo `NOME joined the game` del log; per il giocatore connesso da quasi 10 ore (593 min) il feed dà circa 8 minuti meno di quelli del log (causa non nota). Il sistema mostra la durata così com'è e non ne ricava l'ora di ingresso.
 
 ---
 
@@ -166,14 +170,14 @@ Come giocatore voglio capire a colpo d'occhio se posso entrare a giocare.
 
 ### R-30 · Mod presenti e attive
 - Il sistema DEVE mostrare:
-  - il numero di mod presenti sul server (fonte F-LOG, righe `Available mod`; nel campione sono 995);
-  - il numero di mod nel salvataggio, cioè le mod attive per la partita (fonte F-FEED `Mods/Mod`, oppure F-SAVE; nel campione sono 1001, DLC compresi);
-  - dopo un'analisi, il numero di mod aggiunte dal server (fonte F-LOG, righe `adding mod`; nel campione sono 990, DLC compresi).
+  - il numero di mod presenti sul server (fonte F-LOG, righe `Available mod`, DLC esclusi; 995 il 28/10, 1011 il 10/11);
+  - il numero di mod nel salvataggio, cioè le mod attive per la partita (fonte F-FEED `Mods/Mod`; F-SAVE ha le stesse voci, V-4; 1001 il 28/10, 989 il 10/11, DLC compresi);
+  - dopo un'analisi, il numero di mod aggiunte dal server (fonte F-LOG, righe `adding mod`; 990 il 28/10, 989 il 10/11, DLC compresi).
 - Il sistema DEVE offrire una ricerca per nome o titolo e un filtro per stato: attive, non caricate, scartate.
 - Per ogni mod il sistema DEVE mostrare: titolo, nome tecnico, autore e versione.
 - Le mod `pdlc_*` sono DLC di GIANTS e si mostrano come tali.
 - La versione può contenere spazi (es. `1.0.0.0 [RC]`): il parser deve tenerne conto.
-- Su VeryGames "attive = presenti + DLC − scartate"; su Bisect non vale (R-32): V-4 è riaperta.
+- Relazione su Bisect (V-4, 10/11/2026): mod attive = mod del salvataggio = mod del feed = `adding mod`; attive = presenti + DLC aggiunti − non aggiunte (1011 + 7 − 29 = 989). La formula di VeryGames sottraeva solo le scartate: qui le non aggiunte sono anche mod non selezionate (R-32).
 
 ### R-31 · Mod con errori
 - Il sistema DEVE elencare le mod a cui sono attribuiti errori o avvisi, ordinate per impatto e poi per numero di messaggi.
@@ -184,10 +188,12 @@ Come giocatore voglio capire a colpo d'occhio se posso entrare a giocare.
 ### R-32 · Mod non caricate e scartate
 - Il sistema DEVE elencare le mod presenti sul server che il server non ha aggiunto alla partita (righe `Available mod` senza la corrispondente `adding mod`), in due gruppi:
   - **scartate con motivo**: il log dice perché (per esempio `Error: Missing title in mod NOME`);
-  - **non caricate senza motivo**: il log non dice nulla. Se la mod è nel salvataggio (F-SAVE o F-FEED) il sistema DEVE segnalarlo, perché il salvataggio la richiede ma il server non la usa.
-- Fonte: F-LOG (confronto tra `Available mod` e `adding mod`, più gli errori dell'intestazione) e, per il segnale, F-SAVE o F-FEED.
-- Campione (log delle 23:54): 14 mod presenti ma non aggiunte; 2 con `Missing title in mod NOME` e 12 senza motivo, tutte e 12 nel salvataggio.
-- DA VERIFICARE: perché il server non aggiunge quelle 12 mod (V-5) e se esistono altri messaggi di scarto.
+  - **non caricate senza motivo**: il log non dice nulla; di norma sono mod nella cartella ma non selezionate per la partita, quindi non sono nel salvataggio. Se la mod è nel salvataggio (F-FEED o F-SAVE) il sistema DEVE segnalarlo come anomalia, perché il salvataggio la richiede ma il server non la usa.
+- Il sistema NON DEVE presentare le non caricate senza motivo come un problema: sono una condizione normale (27 su 29 il 10/11).
+- Fonte: F-LOG (confronto tra `Available mod` e `adding mod`, più gli errori dell'intestazione) e, per il segnale, F-FEED o F-SAVE (stesse voci, V-4).
+- Campione del 10/11 (stesso momento): 29 mod presenti ma non aggiunte; 2 con `Missing title in mod NOME` e 27 senza motivo, nessuna nel salvataggio né nel feed. Anche le 2 con `Missing title` non sono nel salvataggio: il campione non dice se il server le avrebbe scartate o se non erano selezionate.
+- Nell'intestazione del 10/11 l'unico messaggio di scarto è `Missing title`; gli altri (`Duplicate l10n entry`, `No l10n file(s) found`) riguardano anche mod aggiunte.
+- DA VERIFICARE (V-5): altri messaggi di scarto in altri log; se cambiare le mod dall'interfaccia senza riavviare fa divergere salvataggio e `adding mod`.
 
 ### R-33 · Possibili conflitti
 - Il sistema DEVE mostrare gli indizi di conflitto, ognuno con il tipo e un grado di affidabilità (D-09):
@@ -198,7 +204,7 @@ Come giocatore voglio capire a colpo d'occhio se posso entrare a giocare.
 | Mod con prefisso `FS22_` | nome della mod | media |
 | Errore di una mod avvenuto nel codice di un'altra | `LUA call stack` | media |
 | Mod richiesta dal salvataggio ma assente sul server | F-SAVE `required="true"` contro F-LOG `Available mod` | alta |
-| Mod nel salvataggio ma non aggiunta dal server, senza motivo nel log | F-SAVE o F-FEED contro F-LOG `adding mod` | media (nuovo, dal campione Bisect; vedi R-32) |
+| Mod nel salvataggio ma non aggiunta dal server, senza motivo nel log | F-SAVE o F-FEED contro F-LOG `adding mod` | bassa (12 casi il 28/10, con campioni di momenti diversi; 0 il 10/11, stesso momento; vedi R-32) |
 | Stessa specializzazione registrata più volte (`Specialization 'X' already exists`) | F-LOG | bassa |
 
 - Il sistema DEVE presentare gli indizi come "possibili conflitti", mai come certezze (P-09).
@@ -229,7 +235,7 @@ Come giocatore voglio capire a colpo d'occhio se posso entrare a giocare.
 - Il sistema DEVE riconoscere le righe di rumore ripetitivo (es. `Current located pallets`), escluderle dai conteggi e mostrarne solo il totale con la probabile origine.
 - Il sistema DEVE riconoscere le righe di evento senza livello (`NOME joined the game`, `NOME left the game`, `NOME lost connection to the game`, `Game saved successfully`) e non contarle tra i messaggi da spiegare: servono solo alle informazioni di sessione (R-11, R-14).
 - Il sistema DEVE leggere il log con fine riga sia LF sia CRLF.
-- Il sistema DEVE mostrare gli orari del log come ora locale del server (CET/CEST).
+- Il sistema DEVE mostrare gli orari del log nel fuso del browser: i timestamp del log sono in UTC (V-13) e il backend li converte con `SERVER_TIMEZONE` (D-71).
 
 ### R-42 · Attribuzione alla mod
 - Il sistema DEVE attribuire ogni messaggio a una mod, seguendo quest'ordine di affidabilità:
@@ -271,14 +277,15 @@ Non vanno proposti né implementati:
 | # | Cosa | Come | Requisiti |
 |---|---|---|---|
 | V-1 | Risposta del feed a partita ferma e durante l'avvio | campione `feed-fermo.xml` (un avvio o uno stop dal pannello, con permesso di Andrea) | R-10 |
-| V-2 | La pagina `logs.html` mostra per primo il log Game più recente e `logActive` indica un file in scrittura | prima lettura reale da Preview (T-16) | R-10, R-11, R-40 |
-| V-3 | `uptime` del feed in minuti (verificato su VeryGames) | confronto tra feed e log dello stesso momento (V-12) | R-20 |
-| V-4 | Relazione tra mod nel salvataggio, aggiunte e caricate: su VeryGames "1000 + 9 − 2 = 1007" (**riaperta**: su Bisect 995 presenti, 990 aggiunte, 1001 nel salvataggio) | campioni dello stesso momento (V-12) | R-30 |
-| V-5 | Perché il server non aggiunge 12 mod del salvataggio senza messaggi; altri messaggi di scarto oltre a `Missing title` | altri log, domanda a Davide | R-32 |
+| V-2 | La pagina `logs.html` mostra per primo il log Game più recente e `logActive` indica un file in scrittura | prima lettura reale da Preview (T-16). **Pagina salvata, 2026-11-10: `logFile` è il primo di `logFiles['3']` (dal più recente) e `logActive = 1` con la sessione in corso**; resta da vedere `logActive` con il log chiuso | R-10, R-11, R-40 |
+| V-3 | `uptime` del feed in minuti (verificato su VeryGames) | confronto tra feed e log dello stesso momento (V-12). **Verificato anche su Bisect, 2026-11-10**: 3 giocatori su 4 entro 1 minuto dall'ultimo `joined the game`; il quarto, connesso da quasi 10 ore, ha circa 8 minuti in meno (causa non nota) | R-20 |
+| V-4 | Relazione tra mod nel salvataggio, aggiunte e caricate (VeryGames "1000 + 9 − 2 = 1007"; Bisect 28/10: 995 presenti, 990 aggiunte, 1001 nel salvataggio) | campioni dello stesso momento (V-12). **Chiusa, 2026-11-10**: salvataggio = feed = `adding mod` = 989 (982 mod + 7 DLC); `Available mod` 1011 − 29 non aggiunte = 982; `Load mod:` 982. Il 1001 contro 990 del 28/10 veniva probabilmente da campioni di momenti diversi (non dimostrabile) | R-30 |
+| V-5 | Perché il server non aggiunge 12 mod del salvataggio senza messaggi; altri messaggi di scarto oltre a `Missing title` | altri log, domanda a Davide. **In parte chiusa, 2026-11-10**: con campioni dello stesso momento nessuna mod del salvataggio manca fra le aggiunte; le 27 senza messaggi sono nella cartella ma non nel salvataggio. L'unico messaggio di scarto è `Missing title` (2 mod, le stesse del 28/10). **Resta**: altri messaggi in altri log; cambiare le mod senza riavviare | R-32 |
 | V-6 | L'interfaccia GIANTS (HTTP, porta non standard) è raggiungibile dai server Vercel `fra1` | primo deploy (T-15). **Preview, 2026-11-05: il feed risponde da `fra1`** (stato «In attesa di giocatori»); la produzione si riprova in T-15 | R-40 |
 | V-7 | La porta di gioco accetta connessioni TCP | primo deploy (T-15). **Preview, 2026-11-05: il ping mostra «feed»**, cioè vale il fallback di R-13; `GAME_PORT` va controllata come porta pubblica di gioco su Bisect | R-13 |
 | V-8 | Peso dell'immagine della mappa | primo deploy. **Preview, 2026-11-05: 20,2 KB** con `size=512&quality=60` | R-12 |
 | V-9 | Chart.js funziona con la CSP `default-src 'self'` (D-33) | Preview con CSP attiva | R-14 |
 | V-10 | Richiesta esatta per il salvataggio (`dedicated-server-savegame.xml`): parametri, codice del feed o sessione admin | prova reale con permesso di Andrea, oppure dal pannello | R-33 |
 | V-11 | Login dell'interfaccia GIANTS: metodo (GET con parametri nell'indirizzo, o POST), cookie o legame con l'IP, durata della sessione, se un accesso dal sito disconnette Davide | prova reale con permesso di Andrea (T-16) | R-40 |
-| V-12 | Campioni dello stesso momento: feed, salvataggio e log presi a distanza di pochi minuti, con giocatori connessi | Andrea li scarica insieme | R-20, R-30, R-32 |
+| V-12 | Campioni dello stesso momento: feed, salvataggio e log presi a distanza di pochi minuti, con giocatori connessi | Andrea li scarica insieme. **Chiusa, 2026-11-10** (T-35): feed verso le 18:55, salvataggi dopo gli autosave delle 18:40 e delle 19:01, log tra le 18:50 e le 19:05 (ora del log), 4 giocatori connessi | R-20, R-30, R-32 |
+| V-13 | Fuso orario dei timestamp del log (R-41 scriveva CET/CEST) | Andrea ha scaricato i campioni del 10/11 fra le 19:57 e le 20:03 ora italiana (18:57–19:03 UTC); il log arriva alle 19:01 (ultimo `Game saved successfully`). **Verificato, 2026-11-10: timestamp e ora nel nome del file sono in UTC** (scarto entro pochi minuti). `SERVER_TIMEZONE` va impostata a `UTC`; come mostrare gli orari: D-71 | R-11, R-41 |

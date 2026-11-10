@@ -202,7 +202,7 @@ export interface MessageGroup {
   level: string;             // Error, Warning, Warning (percorso)…
   attribution: Attribution;
   count: number;
-  firstAt: string | null;    // ora locale del server, "AAAA-MM-GG HH:mm:ss"
+  firstAt: string | null;    // ISO, dal timestamp del log (UTC, V-13; D-71)
   lastAt: string | null;
   examples: { text: string; stack: string[] }[];   // max 3
 }
@@ -298,7 +298,7 @@ Calcolato sui marcatori osservati nei due log di Bisect (tempi dal nome del file
 | `Info: Entered Gameplay` | — | +2:48 … +3:03 | 100 → lo stato passa a IN_ATTESA o IN_GIOCO al refresh successivo |
 
 - L'avvio dura circa 3 minuti; su VeryGames erano 11. `StartupPanel` mostra "avvio tipico 3 min".
-- Il nome del file è in ora locale del server: per il tempo trascorso si converte con `SERVER_TIMEZONE`.
+- Il nome del file e i timestamp del log sono in UTC (V-13): per il tempo trascorso e per le ore mostrate si convertono in ISO con `SERVER_TIMEZONE`, e il browser le mostra nel proprio fuso (D-71).
 
 ### 4.3 Dati di contorno [R-11]
 
@@ -386,9 +386,9 @@ Nel primo task si ricavano dai campioni le regole che coprono i messaggi più fr
 ### 5.4 Inventario e mod scartate [R-30, R-32]
 
 - **Presenti**: le righe `Available mod: (Hash: H) (Version: V) NOME`. La versione può contenere spazi, quindi il nome è l'ultimo token.
-- **Aggiunte**: le righe `adding mod Titolo;versione;autore;NOME HASH`, DLC `pdlc_*` compresi (9 nel campione, su 11 `Available dlc`). Nome tecnico e hash sono gli ultimi due token; l'autore può contenere virgole.
+- **Aggiunte**: le righe `adding mod Titolo;versione;autore;NOME HASH`, DLC `pdlc_*` compresi (9 il 28/10, 7 il 10/11, su 11 `Available dlc`). Nome tecnico e hash sono gli ultimi due token; l'autore può contenere virgole, mentre un `;` dell'autore compare come spazio (confronto col feed per nome e hash).
 - **Caricate**: le righe `Load mod: NOME`, ma contano solo i nomi dell'inventario: esistono righe `Load mod:` che non sono mod (nel campione `Load mod: Screenshot`).
-- **Non aggiunte**: `Available mod` senza `adding mod` (14 nel campione). Sono **scartate** se il log dice perché (`Error: Missing title in mod NOME` o un'altra regola marcata `discards: true`), altrimenti **non caricate**; per queste `inSavegame` dice se il salvataggio le richiede (F-SAVE letto durante l'analisi) [R-32].
+- **Non aggiunte**: `Available mod` senza `adding mod` (14 il 28/10, 29 il 10/11). Sono **scartate** se il log dice perché (`Error: Missing title in mod NOME` o un'altra regola marcata `discards: true`), altrimenti **non caricate**; per queste `inSavegame` dice se il salvataggio le richiede (F-SAVE letto durante l'analisi) [R-32].
 
 ### 5.5 Conflitti [R-33, D-09]
 
@@ -398,7 +398,7 @@ Nel primo task si ricavano dai campioni le regole che coprono i messaggi più fr
 | FS22 | nome che inizia con `FS22_` | media |
 | STACK_ALTRA_MOD | errore attribuito a A con percorso nel call stack di B ≠ A | media |
 | RICHIESTA_ASSENTE | `careerSavegame` `required="true"` non presente in `Available mod` (F-SAVE si legge dal feed web durante l'analisi, V-10) | alta |
-| NON_CARICATA_NEL_SALVATAGGIO | mod nel salvataggio, presente nel server, ma senza `adding mod` e senza motivo nel log (12 nel campione) | media |
+| NON_CARICATA_NEL_SALVATAGGIO | mod nel salvataggio, presente nel server, ma senza `adding mod` e senza motivo nel log (12 il 28/10 con campioni di momenti diversi; 0 il 10/11) | bassa |
 | SPECIALIZZAZIONE_DOPPIA | `Specialization 'X' already exists for vehicle type 'A.tipo'` | bassa |
 
 ---
@@ -469,7 +469,7 @@ Senza storage condiviso [D-08] un contatore lato server non è affidabile. Per q
 | `GIANTS_WEB_USER`, `GIANTS_WEB_PASSWORD` | account admin dell'interfaccia GIANTS, solo per la pagina dei log (D-36, §6.4) |
 | `GAME_HOST`, `GAME_PORT` | host e porta di gioco, per il ping |
 | `AUTH_USER`, `AUTH_PASSWORD`, `SESSION_SECRET` | `AUTH_PASSWORD`: password di accesso in chiaro, almeno 8 caratteri (D-66) |
-| `SERVER_TIMEZONE` | `Europe/Berlin` (orari del log, CET) |
+| `SERVER_TIMEZONE` | `UTC` (fuso dei timestamp e del nome del file del log, V-13) |
 
 Niente variabili per FTP o SFTP (D-37). Nessun valore di questa tabella, indirizzo e porte compresi, è scritto nelle specs o nel codice [P-04].
 
