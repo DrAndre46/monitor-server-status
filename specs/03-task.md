@@ -49,12 +49,12 @@ Regole:
   - Test: test che verifica che nessun nome presente in `samples/` compaia nei fixture, anche nelle righe `joined the game`, `left the game` e `lost connection to the game` (si salta se `samples/` manca).
   - Dipende da: T-01
 
-- [ ] **T-35 · Campioni dello stesso momento** 👤
+- [x] **T-35 · Campioni dello stesso momento** 👤
   - Requisiti: V-3, V-4, V-5, V-12
   - File: `samples/` (fuori da git), aggiornamento di `samples/LEGGIMI.md`
   - Completato quando: con il server acceso e almeno due giocatori connessi, entro 5 minuti sono scaricati `feed-2.xml` (feed), `careerSavegame-2.xml` (salvataggio) e la pagina LOG FILES salvata come HTML; i codici e le credenziali non sono comparsi in chat.
   - Test: nessuno; Claude confronta uptime, conteggio delle mod e giocatori, e aggiorna V-3, V-4 e V-5.
-  - Esito (2026-11-10): in `samples/` ci sono `feed-2.xml`, `careerSavegame-2.xml` e `careerSavegame-3.xml` (prima e dopo l'autosave delle 19:01), `logs-2.html` e `logs-3.html`, con 4 giocatori connessi. V-3, V-4, V-12 e V-13 chiuse (log in UTC), V-5 in parte (D-70). Si spunta quando Andrea conferma.
+  - Esito (2026-11-10): in `samples/` ci sono `feed-2.xml`, `careerSavegame-2.xml` e `careerSavegame-3.xml` (prima e dopo l'autosave delle 19:01), `logs-2.html` e `logs-3.html`, con 4 giocatori connessi. V-3, V-4, V-12 e V-13 chiuse (log in UTC), V-5 in parte (D-70). Confermato da Andrea il 2026-11-10.
   - Dipende da: — (non urgente: serve prima di T-25)
   - 👤 Lo fa Andrea. Se serve, un secondo campione con la partita ferma (V-1) si prende con Davide, per T-28.
 
