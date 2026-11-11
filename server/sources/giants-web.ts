@@ -14,8 +14,8 @@ export const GIANTS_TIMEOUT_MS = 8000;
 /** Limite della risposta (§6.4): un log di sessione pesa circa 0,7–0,9 MB. */
 export const GIANTS_MAX_BYTES = 8 * 1024 * 1024;
 
-// DA VERIFICARE (D-76): valore del campo `login` nel link del pannello, chiesto ad Andrea
-const LOGIN_BUTTON_VALUE = 'Login';
+// Valore del parametro `login` nel link del pannello, indicato da Andrea il 2026-11-11 (D-76)
+const LOGIN_BUTTON_VALUE = 'true';
 // Codici di Node come ECONNREFUSED o UND_ERR_SOCKET: costanti, quindi sicuri da mostrare
 const SAFE_CODE = /^[A-Z][A-Z0-9_]{1,40}$/;
 
