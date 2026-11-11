@@ -82,8 +82,8 @@ export const RULES: readonly LogRule[] = [
     pattern: /Specialization '[^']*' already exists/,
     title: 'Funzione registrata due volte',
     explanation:
-      'Due mod, o due copie della stessa mod, registrano la stessa funzione per un tipo di veicolo: ne vale una sola.',
-    action: 'Cerca mod doppie o versioni diverse della stessa mod e tienine una sola.',
+      'Un tipo di veicolo elenca la stessa funzione (specializzazione) più di una volta: ne vale una sola.',
+    action: "Segnalalo all'autore della mod del veicolo.",
     impact: 'medio',
   },
   {
@@ -174,8 +174,8 @@ export const RULES: readonly LogRule[] = [
     pattern: /Using too many distance textures/,
     title: 'Troppe texture a distanza',
     explanation:
-      'La mappa usa per il paesaggio lontano più texture di quante il gioco ne ammetta: alcune non vengono mostrate.',
-    action: `${NO_ACTION} È un limite della mappa.`,
+      'Ci sono più texture a distanza di quante il gioco ne ammetta (al massimo 255): alcune possono non essere mostrate.',
+    action: NO_ACTION,
     impact: 'basso',
   },
   {
@@ -192,7 +192,7 @@ export const RULES: readonly LogRule[] = [
     pattern: /Unable to insert parameters into text/,
     title: 'Testo tradotto con parametri sbagliati',
     explanation:
-      'Un testo della mod non ha il posto per il valore che il gioco vuole inserirci (per esempio un peso): il testo compare senza quel valore.',
+      'Un testo della mod non ha il posto per il valore che il gioco vuole inserirci: il testo può comparire senza quel valore.',
     action: NO_ACTION,
     impact: 'basso',
   },
