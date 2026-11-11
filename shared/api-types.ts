@@ -97,11 +97,14 @@ export interface RuleRef {
   impact: Impact;
 }
 
-export interface Attribution {
-  mod: string | null; // null = "Gioco / sconosciuta"
-  certainty: 'certa' | 'probabile';
-  method: 'percorso' | 'citazione' | 'tag' | 'load-mod' | 'vicinanza' | 'stack';
-}
+export type AttributionMethod =
+  'percorso' | 'citazione' | 'tag' | 'load-mod' | 'vicinanza' | 'stack';
+
+// Due forme: una mod trovata con il suo metodo, oppure "Gioco / sconosciuta" senza metodo né certezza,
+// così il compilatore impedisce di inventarli (D-75, P-09)
+export type Attribution =
+  | { mod: string; certainty: 'certa' | 'probabile'; method: AttributionMethod }
+  | { mod: null; certainty: null; method: null };
 
 export interface MessageGroup {
   rule: RuleRef | null; // null = non classificato
