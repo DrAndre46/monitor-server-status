@@ -457,12 +457,12 @@ Senza storage condiviso [D-08] un contatore lato server non è affidabile. Per q
 
 | Richiesta ammessa | Metodo e percorso | Scopo |
 |---|---|---|
-| `login` | metodo e percorso DA VERIFICARE (V-11); nel link del pannello l'accesso passa dai parametri `login`, `username` e `password` di `index.html` | ottenere la sessione admin |
+| `login` | `GET index.html?login=true&username=…&password=…`, come il link del pannello: solo questi tre parametri, in quest'ordine, e nessun corpo (D-78) | ottenere la sessione admin |
 | `logsPage` | `GET logs.html?lang=en` | pagina con il log Game più recente (e l'elenco dei file) |
 
 - Qualsiasi altro metodo o percorso fa lanciare un errore **prima** di aprire la connessione. Il testo `delete_log` non compare mai nel codice di produzione.
 - Il client non segue reindirizzamenti verso un altro host. Timeout di 8 s per richiesta, risposta limitata a 8 MB.
-- La password non finisce mai in log, errori o risposte (`redact()`), e nemmeno nell'indirizzo mostrato in un errore. Se il login passa da un indirizzo con la password (V-11), l'indirizzo non si registra mai.
+- La password non finisce mai in log, errori o risposte (`redact()`). Il login la manda nell'indirizzo, come il link del pannello (D-78): quell'indirizzo non entra mai in un errore né in un log del sito. **Rischio accettato (D-78)**: resta nel log «Webserver» del server GIANTS.
 - Se la risposta alla pagina dei log è invece la pagina di accesso, l'errore è `GIANTS_LOGIN_FAILED`.
 - L'eventuale cookie di sessione GIANTS vive solo nella memoria della funzione: mai nel browser, mai in un file. Si riusa finché risponde, altrimenti si rifà il login. V-11 dirà se un accesso dal sito disconnette Davide dal pannello: in quel caso si riduce il numero di login (niente lettura del log a ogni refresh, §4.1).
 - **Rischio accettato (D-36)**: l'interfaccia è HTTP semplice, quindi utente e password viaggiano in chiaro dal sito al server, e l'account può fermare il server e cancellare i log. Se Davide ottiene da Bisect HTTPS o un utente con meno poteri, si passa a quello senza cambiare il resto.
