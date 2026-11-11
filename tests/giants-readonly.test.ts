@@ -31,7 +31,7 @@ const BASE = 'http://giants.example.test:8080';
 const CONFIG = {
   giantsBaseUrl: BASE,
   giantsWebUser: 'admin-finto',
-  // Con caratteri speciali: devono arrivare intatti nel corpo e non comparire altrove
+  // Con caratteri speciali: devono arrivare intatti nell'indirizzo del login e non comparire altrove
   giantsWebPassword: 'Password-Finta&=?#1',
 };
 const COOKIE_VALUE = 'cookie-segreto-42';
@@ -199,18 +199,30 @@ function listFiles(dir: string): string[] {
 
 describe('assertAllowedRequest: la lista chiusa', () => {
   const at = (path: string, base = BASE) => new URL(path, base);
-  const loginBody = () => new URLSearchParams({ username: 'u', password: 'p', login: 'Login' });
+  const loginUrl = (query = 'login=true&username=u&password=p') => at(`/index.html?${query}`);
+  // Le credenziali nel corpo: la vecchia ipotesi del POST, ora fuori dalla lista (D-78)
+  const loginBody = () => new URLSearchParams({ username: 'u', password: 'p', login: 'true' });
 
   it('ammette solo il login e la pagina dei log, esattamente come in §6.4', () => {
+    expect(assertAllowedRequest({ method: 'GET', url: loginUrl(), body: null }, BASE)).toBe(
+      'login',
+    );
+    // Credenziali qualunque, anche con caratteri speciali codificati
     expect(
-      assertAllowedRequest({ method: 'POST', url: at('/index.html'), body: loginBody() }, BASE),
+      assertAllowedRequest(
+        {
+          method: 'GET',
+          url: loginUrl('login=true&username=a%26b&password=c%3Dd%23e'),
+          body: null,
+        },
+        BASE,
+      ),
     ).toBe('login');
     expect(
       assertAllowedRequest({ method: 'GET', url: at('/logs.html?lang=en'), body: null }, BASE),
     ).toBe('logsPage');
   });
 
-  const withBody = (fields: Record<string, string>) => new URLSearchParams(fields);
   const forbidden: [string, OutgoingRequest][] = [
     [
       'cancellazione di un log',
@@ -274,36 +286,40 @@ describe('assertAllowedRequest: la lista chiusa', () => {
     ],
     ['frammento', { method: 'GET', url: at('/logs.html?lang=en#x'), body: null }],
     [
-      'login con GET e password nell’indirizzo',
-      { method: 'GET', url: at('/index.html?username=u&password=p&login=Login'), body: null },
+      'login con POST e credenziali nel corpo',
+      { method: 'POST', url: at('/index.html'), body: loginBody() },
     ],
     [
-      'login con un campo in più',
+      'login con POST e credenziali nell’indirizzo',
+      { method: 'POST', url: loginUrl(), body: null },
+    ],
+    ['login con anche un corpo', { method: 'GET', url: loginUrl(), body: loginBody() }],
+    [
+      'login con un altro valore di login',
+      { method: 'GET', url: loginUrl('login=Login&username=u&password=p'), body: null },
+    ],
+    [
+      'login con un parametro in più',
       {
-        method: 'POST',
-        url: at('/index.html'),
-        body: withBody({ username: 'u', password: 'p', login: 'Login', delete_log: 'a.txt' }),
+        method: 'GET',
+        url: loginUrl('login=true&username=u&password=p&delete_log=a.txt'),
+        body: null,
       },
     ],
+    ['login senza password', { method: 'GET', url: loginUrl('login=true&username=u'), body: null }],
     [
-      'login senza password',
-      { method: 'POST', url: at('/index.html'), body: withBody({ username: 'u', login: 'Login' }) },
+      'login senza login=true',
+      { method: 'GET', url: loginUrl('username=u&password=p'), body: null },
     ],
     [
-      'login con un campo ripetuto',
-      {
-        method: 'POST',
-        url: at('/index.html'),
-        body: new URLSearchParams([
-          ['username', 'u'],
-          ['username', 'v'],
-          ['password', 'p'],
-          ['login', 'Login'],
-        ]),
-      },
+      'login con un parametro ripetuto',
+      { method: 'GET', url: loginUrl('login=true&username=u&username=v&password=p'), body: null },
     ],
-    ['login senza corpo', { method: 'POST', url: at('/index.html'), body: null }],
-    ['login con parametri', { method: 'POST', url: at('/index.html?lang=en'), body: loginBody() }],
+    [
+      'login con login=true ripetuto',
+      { method: 'GET', url: loginUrl('login=true&login=true&username=u&password=p'), body: null },
+    ],
+    ['login senza parametri', { method: 'GET', url: at('/index.html'), body: null }],
     [
       'POST alla pagina dei log',
       { method: 'POST', url: at('/logs.html?lang=en'), body: loginBody() },
@@ -339,26 +355,25 @@ describe('assertAllowedRequest: la lista chiusa', () => {
 });
 
 describe('login', () => {
-  it('invia solo POST /index.html con le credenziali nel corpo, mai nell’indirizzo', async () => {
+  it('invia solo GET /index.html con login=true, utente e password, come il link del pannello', async () => {
     const fetch = fakeFetch(async () => loginResponse());
     await login(CONFIG, { fetch });
 
     expect(fetch).toHaveBeenCalledTimes(1);
     const request = sent(fetch);
-    expect(request.method).toBe('POST');
+    expect(request.method).toBe('GET');
     expect(request.url.origin).toBe(BASE);
     expect(request.url.pathname).toBe('/index.html');
-    expect(request.url.search).toBe('');
-    expect(request.body?.get('username')).toBe(CONFIG.giantsWebUser);
-    expect(request.body?.get('password')).toBe(CONFIG.giantsWebPassword);
-    expect([...(request.body?.keys() ?? [])]).toEqual(['username', 'password', 'login']);
+    // Stesso ordine del link (D-78); i caratteri speciali della password arrivano intatti
+    expect([...request.url.searchParams]).toEqual([
+      ['login', 'true'],
+      ['username', CONFIG.giantsWebUser],
+      ['password', CONFIG.giantsWebPassword],
+    ]);
+    expect(request.body).toBeNull();
     expect(request.headers.has('Cookie')).toBe(false);
     expect(request.init?.redirect).toBe('manual');
     expect(request.init?.signal).toBeInstanceOf(AbortSignal);
-    // Nell'indirizzo c'è l'host, ovviamente; utente e password no, in nessuna forma
-    for (const credential of ['admin-finto', 'Password-Finta', 'password=', 'username=']) {
-      expect(request.url.href).not.toContain(credential);
-    }
     expectOnlyAllowed(fetch);
   });
 
@@ -421,14 +436,12 @@ describe('login', () => {
   });
 
   it('un errore di rete tiene solo il codice, non indirizzo né credenziali', async () => {
-    const fetch = fakeFetch(async () => {
-      const cause = Object.assign(
-        new Error(
-          `connect ECONNREFUSED http://admin-finto:Password-Finta@giants.example.test:8080`,
-        ),
-        { code: 'ECONNREFUSED' },
-      );
-      throw new TypeError(`fetch failed ${BASE}/index.html`, { cause });
+    // L'errore finto riporta l'indirizzo vero del login, che contiene la password (D-78)
+    const fetch = fakeFetch(async (input) => {
+      const cause = Object.assign(new Error(`connect ECONNREFUSED ${String(input)}`), {
+        code: 'ECONNREFUSED',
+      });
+      throw new TypeError(`fetch failed ${String(input)}`, { cause });
     });
     const error = await expectGiantsError(login(CONFIG, { fetch }), 'NETWORK');
     expect(error.code).toBe('ECONNREFUSED');

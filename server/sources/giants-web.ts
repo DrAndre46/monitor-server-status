@@ -14,8 +14,6 @@ export const GIANTS_TIMEOUT_MS = 8000;
 /** Limite della risposta (§6.4): un log di sessione pesa circa 0,7–0,9 MB. */
 export const GIANTS_MAX_BYTES = 8 * 1024 * 1024;
 
-// Valore del parametro `login` nel link del pannello, indicato da Andrea il 2026-11-11 (D-76)
-const LOGIN_BUTTON_VALUE = 'true';
 // Codici di Node come ECONNREFUSED o UND_ERR_SOCKET: costanti, quindi sicuri da mostrare
 const SAFE_CODE = /^[A-Z][A-Z0-9_]{1,40}$/;
 
@@ -24,31 +22,32 @@ const SAFE_CODE = /^[A-Z][A-Z0-9_]{1,40}$/;
 type AllowedName = 'login' | 'logsPage';
 
 interface AllowedRequest {
-  readonly method: 'GET' | 'POST';
+  readonly method: 'GET';
   readonly path: string;
-  /** Parametri dell'indirizzo, con nome e valore esatti. */
+  /** Parametri dell'indirizzo con nome e valore fissi. */
   readonly query: Readonly<Record<string, string>>;
-  /** Nomi dei campi del modulo nel corpo (solo POST): i valori sono le credenziali. */
-  readonly formFields: readonly string[];
+  /** Parametri dell'indirizzo con le credenziali (solo login): nome fisso, valore dalle env. */
+  readonly credentialParams: readonly string[];
 }
 
 const ALLOWED_NAMES: readonly AllowedName[] = ['login', 'logsPage'];
 
 /**
- * Le sole richieste che il sito può fare con l'account admin. Il login è un'ipotesi fino alla
- * prova reale (V-11, D-76): se cambia, cambia solo questa riga.
+ * Le sole richieste che il sito può fare con l'account admin. Il login copia il link del
+ * pannello, `login=true` compreso: il `POST` con le credenziali nel corpo non apriva la sessione
+ * (prova reale del 2026-11-11, D-78).
  */
 const ALLOWED_REQUESTS: Readonly<Record<AllowedName, AllowedRequest>> = {
   login: {
-    method: 'POST',
+    method: 'GET',
     path: '/index.html',
-    query: {},
-    formFields: ['username', 'password', 'login'],
+    query: { login: 'true' },
+    credentialParams: ['username', 'password'],
   },
-  logsPage: { method: 'GET', path: '/logs.html', query: { lang: 'en' }, formFields: [] },
+  logsPage: { method: 'GET', path: '/logs.html', query: { lang: 'en' }, credentialParams: [] },
 };
 
-/** Una richiesta da controllare: metodo, indirizzo e corpo del modulo, se c'è. */
+/** Una richiesta da controllare: metodo, indirizzo e corpo (nessuna richiesta ammessa ne ha). */
 export interface OutgoingRequest {
   readonly method: string;
   readonly url: URL;
@@ -57,8 +56,9 @@ export interface OutgoingRequest {
 
 /**
  * Controlla che una richiesta sia esattamente una della lista chiusa: stessa origine di
- * GIANTS_BASE_URL, stesso metodo e percorso, parametri identici e soli campi del modulo attesi.
- * Funzione pura, non invia nulla (D-76); altrimenti lancia `FORBIDDEN_REQUEST`.
+ * GIANTS_BASE_URL, stesso metodo e percorso, nessun corpo, parametri fissi identici e, per il
+ * login, i soli parametri delle credenziali. Funzione pura, non invia nulla (D-76); altrimenti
+ * lancia `FORBIDDEN_REQUEST`.
  */
 export function assertAllowedRequest(request: OutgoingRequest, giantsBaseUrl: string): AllowedName {
   const { url } = request;
@@ -72,9 +72,10 @@ export function assertAllowedRequest(request: OutgoingRequest, giantsBaseUrl: st
       ALLOWED_REQUESTS[candidate].path === url.pathname,
   );
   if (name === undefined) forbid('metodo o percorso fuori dalla lista');
-  const allowed = ALLOWED_REQUESTS[name];
-  if (!sameParams(url.searchParams, allowed.query)) forbid("parametri dell'indirizzo diversi");
-  if (!sameFields(request.body, allowed.formFields)) forbid('campi del modulo diversi');
+  if (request.body !== null) forbid('corpo non ammesso');
+  if (!sameParams(url.searchParams, ALLOWED_REQUESTS[name])) {
+    forbid("parametri dell'indirizzo diversi");
+  }
   return name;
 }
 
@@ -82,30 +83,31 @@ function forbid(detail: string): never {
   throw new GiantsWebError('FORBIDDEN_REQUEST', { detail });
 }
 
-// Ogni parametro atteso, una volta sola e con il suo valore, e nessun altro
-function sameParams(params: URLSearchParams, expected: Readonly<Record<string, string>>): boolean {
+// Ogni parametro atteso una volta sola: i fissi con il loro valore, le credenziali con un valore
+// qualunque; nessun altro
+function sameParams(params: URLSearchParams, allowed: AllowedRequest): boolean {
   const entries = [...params];
   const names = new Set(entries.map(([name]) => name));
   return (
-    entries.length === Object.keys(expected).length &&
+    entries.length === Object.keys(allowed.query).length + allowed.credentialParams.length &&
     names.size === entries.length &&
-    entries.every(([name, value]) => Object.hasOwn(expected, name) && expected[name] === value)
+    entries.every(([name, value]) =>
+      Object.hasOwn(allowed.query, name)
+        ? allowed.query[name] === value
+        : allowed.credentialParams.includes(name),
+    )
   );
 }
 
-// Senza campi attesi il corpo non deve esserci; con i campi, ognuno una volta sola e nessun altro
-function sameFields(body: URLSearchParams | null, fields: readonly string[]): boolean {
-  if (fields.length === 0) return body === null;
-  if (body === null) return false;
-  return (
-    [...body.keys()].length === fields.length &&
-    fields.every((field) => body.getAll(field).length === 1)
-  );
-}
-
-function buildUrl(giantsBaseUrl: string, allowed: AllowedRequest): URL {
+// Prima i parametri fissi, poi le credenziali: lo stesso ordine del link del pannello (D-78)
+function buildUrl(
+  giantsBaseUrl: string,
+  allowed: AllowedRequest,
+  credentials: Readonly<Record<string, string>> = {},
+): URL {
   const url = new URL(allowed.path, giantsBaseUrl);
-  for (const [name, value] of Object.entries(allowed.query)) url.searchParams.set(name, value);
+  for (const [name, value] of Object.entries(allowed.query)) url.searchParams.append(name, value);
+  for (const [name, value] of Object.entries(credentials)) url.searchParams.append(name, value);
   return url;
 }
 
@@ -273,13 +275,13 @@ export async function login(
   const allowed = ALLOWED_REQUESTS.login;
   const request: OutgoingRequest = {
     method: allowed.method,
-    url: buildUrl(config.giantsBaseUrl, allowed),
-    // Nel corpo e non nell'indirizzo: la password non finisce in nessun indirizzo (D-76)
-    body: new URLSearchParams({
+    // Come nel link del pannello la password sta nell'indirizzo (D-78): per questo l'indirizzo
+    // non entra mai in un errore e questo modulo non scrive log (§6.4, P-04)
+    url: buildUrl(config.giantsBaseUrl, allowed, {
       username: config.giantsWebUser,
       password: config.giantsWebPassword,
-      login: LOGIN_BUTTON_VALUE,
     }),
+    body: null,
   };
   return exchange(request, config, null, deps, async (response) => {
     await discardBody(response);
