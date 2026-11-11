@@ -249,6 +249,7 @@ Regole:
   - File: `core/log/analyze.ts`, `api/log/analyze.ts`, `server/auth/cooldown.ts`
   - Completato quando: `POST /api/log/analyze` legge il log dall'interfaccia GIANTS e restituisce `LogAnalysis` (max 3 esempi per gruppo); login rifiutato → `502 GIANTS_LOGIN_FAILED`, interfaccia non raggiungibile → `502 LOG_UNAVAILABLE`; un secondo clic entro 60 s → 429 con `retryAfterSec`.
   - Test: `analyze` sul fixture, handler con interfaccia GIANTS finta, cooldown.
+  - Da proporre ad Andrea prima di iniziare (D-77): aggiungere `version` a `ModReport`, letta da `Available mod`, così la tabella delle mod (T-25) mostra la versione anche delle mod non caricate e scartate; oggi mostra «—».
   - Dipende da: T-16, T-18, T-21
 
 - [ ] **T-23 · Pulsante di analisi e pannello Ultimo log nella Home**

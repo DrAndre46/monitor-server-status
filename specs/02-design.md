@@ -253,13 +253,13 @@ export interface LogAnalysis {
 | `POST /api/logout` | — | `204`, cookie cancellato | — | R-03 |
 | `GET /api/session` | — | `200 { user: string; expiresAt: string }` | `401` | R-02 |
 | `GET /api/status` | — | `200 StatusResponse` | `401`, `500 INTERNAL`, `502 FEED_UNAVAILABLE` | R-10…R-13, R-20 |
-| `GET /api/mods` | — | `200 ModsResponse` | `401`, `502 FEED_UNAVAILABLE` | R-30 |
+| `GET /api/mods` | — | `200 ModsResponse` | `401`, `500 INTERNAL`, `502 FEED_UNAVAILABLE` | R-30 |
 | `GET /api/map` | — | `200 image/jpeg` | `401`, `502` | R-12 |
 | `POST /api/log/analyze` | — | `200 LogAnalysis` | `401`, `429 COOLDOWN`, `502 GIANTS_LOGIN_FAILED`, `502 LOG_UNAVAILABLE`, `504 TIMEOUT` | R-14, R-31…R-33, R-40…R-43 |
 
 Note:
 - Con la sessione valida `/api/status` risponde 200 anche quando il feed non risponde: "Irraggiungibile" è uno stato valido, non un errore [R-10]. Risponde con un errore solo se il feed risponde ma non si può leggere (§4.4, D-54).
-- `/api/mods` è separato da `/api/status` perché l'elenco delle mod (1001 voci, circa 150 KB) non serve a ogni refresh.
+- `/api/mods` è separato da `/api/status` perché l'elenco delle mod (1001 voci, circa 150 KB) non serve a ogni refresh. Legge solo il feed: ogni errore del feed, anche timeout e rete, dà `502 FEED_UNAVAILABLE`; XML non valido o formato inatteso `500 INTERNAL`, come per `/api/status`; un feed senza partita dà `active: []` (D-77). La pagina Mod lo chiede una volta all'apertura, senza polling (D-77).
 - `/api/log/analyze` è un `POST`, perché non è idempotente (consuma il cooldown).
 
 ---
@@ -534,7 +534,7 @@ Tutti i componenti sono `standalone` e scritti in HTML e CSS nostri [D-29, D-28]
 | `LogSummaryPanel` | pannello "Ultimo log": pulsante di analisi, riga dell'analisi, totali per impatto (grafico), 3 mod peggiori (grafico), 3 problemi più frequenti, link al Log [D-69] | R-14 |
 | `AnalyzeButton` | cooldown, conto alla rovescia, avanzamento | R-40 |
 | `PlayerList` | nella pagina Utenti online, per ogni giocatore: nome, badge Admin, "connesso da X min", veicolo, livelli, AI; intestazione "N su M slot" e slot liberi [D-68] | R-20 |
-| `ModTable` | tabella HTML con ricerca e filtri attive / non attive | R-30 |
+| `ModTable` | tabella HTML con ricerca e filtri attive / non caricate / scartate; le ultime due vengono dall'analisi [D-77] | R-30 |
 | `ModIssues`, `ModDiscarded`, `ModConflicts` | liste ordinate per impatto o affidabilità; `ModDiscarded` separa le scartate con motivo dalle non caricate e avvisa se il salvataggio le richiede | R-31…R-33 |
 | `LogFilters`, `LogGroupList` | filtri; gruppi espandibili con `<details>`, esempi e call stack | R-41…R-43 |
 | `Toast` | avvisi temporanei (es. errore di rete), con `role="status"`: compare a ogni aggiornamento fallito e si chiude dopo 8 s o con ✕ [D-55] | R-05 |
@@ -603,7 +603,7 @@ Al posto dei componenti di Material si usa HTML nativo, che è già accessibile:
 |---|---|
 | `mat-sidenav`, `mat-toolbar` | `Sidebar` e `Topbar` nostre; su telefono `<dialog>` |
 | `mat-card`, `mat-chip`, `mat-list` | classi `.card`, `.badge` e liste `<ul>` |
-| `mat-table` | `<table>` con CSS; sui telefoni scorre dentro il suo riquadro |
+| `mat-table` | `<table>` con CSS; sotto i 600 px ogni riga diventa un blocco, senza scroll orizzontale (D-77) |
 | `mat-expansion-panel` | `<details>` e `<summary>` |
 | `mat-form-field`, `mat-button` | `<input>` con `<label>` e `<button>` con la classe `.btn` |
 | `mat-progress-bar` | `<div role="progressbar">` |
