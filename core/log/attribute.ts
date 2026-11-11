@@ -194,7 +194,7 @@ function loadingMods(
 
 /**
  * `Load mod: NOME` con un nome dell'inventario. Le altre righe `Load mod:` non aprono né chiudono la finestra:
- * nei campioni `Load mod: Screenshot Mode (v…) by …` la scrive la mod stessa mentre si carica (§5.2).
+ * nei campioni `Load mod: Screenshot Mode (v…) by …` sembra scritta dalla mod stessa mentre si carica (§5.2).
  */
 function loadedMod(message: LogMessage, names: ReadonlySet<string>): string | null {
   const name = LOAD_MOD.exec(headLine(message.text))?.[1].trim();
