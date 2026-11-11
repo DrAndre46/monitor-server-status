@@ -236,7 +236,8 @@ Regole:
   - Esito (2026-11-11): 24 regole (D-74), copertura di Error e Warning 93,6% nel log delle 23:54 e 93,5% in quello delle 22:19, ricontrollata con grep; `Missing title` sta solo in `rules.ts` e l'inventario di T-19 non cambia. Corrette tre spiegazioni che i campioni non sostenevano (`spec-already-exists`, `l10n-params`, `distance-textures`). Confermato da Andrea il 2026-11-11.
   - Dipende da: T-17
 
-- [ ] **T-21 · Attribuzione alla mod**
+- [x] **T-21 · Attribuzione alla mod**
+  - Esito (2026-11-11): verificato con `npm run check` verde e ricalcolo a parte sui due log: «Gioco / sconosciuta» 541 / 563 su 1109 / 1125 messaggi da spiegare, percorso 488 / 489, citazione 48 / 48, tag 0 / 0, load-mod 5 / 5, vicinanza 23 / 16, stack 4 / 4; load-mod e vicinanza non contraddicono mai i metodi certi (23 e 421 / 420 confronti) e nessun messaggio cita due mod diverse. Stack e «not available anymore» come in D-75.
   - Requisiti: R-42, D-75
   - File: `core/log/attribute.ts` (anche la probabile origine del rumore, D-75), `shared/api-types.ts` (tipo `Attribution` a due forme)
   - Completato quando: i 6 metodi funzionano nell'ordine previsto, con certezza "certa" o "probabile".
