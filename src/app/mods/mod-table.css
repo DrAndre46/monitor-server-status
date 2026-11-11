@@ -1,5 +1,5 @@
-/* container-type: la tabella cambia forma secondo la larghezza del pannello, non dello schermo:
-   a 900 px di finestra la sidebar ne prende 232 e alle colonne ne restano meno di 600 (D-77) */
+/* container-type: la tabella cambia forma secondo la larghezza del pannello, non della finestra,
+   che con la sidebar (232 px da 900 px in su) è più larga dello spazio vero delle colonne (D-77) */
 :host {
   display: block;
   min-width: 0;
