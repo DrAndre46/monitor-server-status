@@ -9,6 +9,7 @@ import { routes } from './app.routes';
 import { authInterceptor } from './core/auth-interceptor';
 import { Home } from './home/home';
 import { Login } from './login/login';
+import { Mods } from './mods/mods';
 import { Players } from './players/players';
 import { AppShell } from './shell/app-shell';
 
@@ -75,7 +76,7 @@ describe('rotte', () => {
     http.expectOne('/api/status');
   });
 
-  // È la rotta jolly a riportare alla Home /mod e /log finché non esistono (D-50)
+  // È la rotta jolly a riportare alla Home /log finché non esiste (D-50)
   it('con una sessione valida un indirizzo sconosciuto riporta alla Home', async () => {
     const navigation = harness.navigateByUrl('/pagina-che-non-esiste');
     const session = await vi.waitFor(() => http.expectOne('/api/session'));
@@ -97,6 +98,19 @@ describe('rotte', () => {
     expect(harness.fixture.debugElement.query(By.directive(Players))).not.toBeNull();
     expect(harness.routeNativeElement?.querySelector('h1')?.textContent).toContain('Utenti online');
     http.expectOne('/api/status');
+  });
+
+  it('con una sessione valida /mod apre la pagina Mod dentro la shell e chiede le mod', async () => {
+    const navigation = harness.navigateByUrl('/mod');
+    const session = await vi.waitFor(() => http.expectOne('/api/session'));
+    session.flush(validSession());
+    await navigation;
+
+    expect(TestBed.inject(Router).url).toBe('/mod');
+    expect(harness.fixture.debugElement.query(By.directive(Mods))).not.toBeNull();
+    expect(harness.routeNativeElement?.querySelector('h1')?.textContent).toContain('Mod');
+    http.expectOne('/api/status');
+    http.expectOne('/api/mods');
   });
 
   it('il login si apre senza chiedere la sessione', async () => {
