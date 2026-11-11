@@ -269,7 +269,8 @@ Regole:
 
 ## M3 · Mod e conflitti
 
-- [ ] **T-25 · API mod e tabella delle mod**
+- [x] **T-25 · API mod e tabella delle mod**
+  - Esito (2026-11-11): verificato con `npm run check` verde (584 test Node e 194 Angular). `GET /api/mods` chiede prima la sessione (401 senza cookie, e il feed non viene contattato), poi dà 502 `FEED_UNAVAILABLE` per ogni errore del feed e 500 `INTERNAL` per XML non valido, come in D-77. Provato in un browser con un'API finta in locale e il fixture del feed (1001 mod più 2 inventate): a 360 px, nel tema chiaro e in quello scuro, nessuno scroll orizzontale, anche con un nome tecnico lunghissimo senza spazi; da 600 px di pannello si vedono le quattro colonne (a 900 px di finestra il pannello è 620 px). Ricerca per titolo e nome tecnico e filtro Attive funzionano; «Non caricate» e «Scartate» dicono «Nessuna analisi del log» finché manca T-22. I colori sono solo variabili di `tokens.css`, definite per entrambi i temi. Nessun contatto con feed, server di gioco o GIANTS, nessun segreto né indirizzo nel diff.
   - Requisiti: R-30
   - File: `api/mods.ts`, `src/app/mods/mod-table.*`
   - Completato quando: la tabella mostra le mod attive, con ricerca e filtro per stato attive / non caricate / scartate (le ultime due arrivano dall'analisi del log).
