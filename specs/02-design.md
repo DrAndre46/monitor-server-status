@@ -360,35 +360,49 @@ lettura (login GIANTS + pagina logs.html) → testo → righe → tokenize → r
 - I nomi validi sono quelli dell'inventario (`Available mod`): si evitano falsi positivi su parole qualsiasi.
 - Le mod `pdlc_*` e quelle di GIANTS si mostrano come DLC.
 
-### 5.3 Regole iniziali (`core/log/rules.ts`)
+### 5.3 Regole (`core/log/rules.ts`) [R-41, D-74]
 
-Nel primo task si ricavano dai campioni le regole che coprono i messaggi più frequenti. Esempi già osservati nei log (le prime sei righe anche su Bisect, con 2, 5, 6, 8, 2 e 42 occorrenze nel log delle 23:54):
+Le regole sono ricavate dai due log di Bisect del 28/10 (T-20). Le prime 14 righe erano già nel design; le 10 segnate «nuova» le ha aggiunte T-20, perché le prime 14 classificavano solo il 67,7% dei messaggi. Il numero è quello dei messaggi nel log delle 23:54 (in quello delle 22:19 cambia solo `traffic-spline`, 28).
 
-| ID | Pattern (semplificato) | Titolo | Impatto |
-|---|---|---|---|
-| `missing-title` | `Missing title in mod` | Mod senza titolo: non caricata | alto |
-| `resource-not-found` | `Can't load resource '…'` | File mancante nella mod | alto |
-| `unknown-specialization` | `unknown specialization` / `Could not find specialization` | Funzione del veicolo non trovata | alto |
-| `spec-already-exists` | `Specialization '…' already exists` | Funzione registrata due volte | medio |
-| `missing-l10n` | `No l10n file(s) found` | Traduzioni mancanti | basso |
-| `perf-warning` | `Warning (performance)` | Avviso di prestazioni | basso |
-| `deprecated-api` | `… is not available anymore` | Mod con script vecchio: funzione non più disponibile (440 righe) | medio |
-| `duplicate-save-id` | `Duplicated saveId` | Identificatore di salvataggio ripetuto (80) | medio |
-| `xml-not-found` | `Failed to open xml file` | File XML non trovato (49) | medio |
-| `load-areas-missing` | `LOAD AREAS MISSING` | Area di carico mancante in un veicolo | medio |
-| `backslash-path` | `backslash in filepath` | Percorso con barre rovesciate (50) | basso |
-| `duplicate-l10n` | `Duplicate l10n entry` | Testo tradotto ripetuto (41) | basso |
-| `traffic-spline` | `abrupt change of traffic spline direction` | Curva brusca nel traffico della mappa (14) | basso |
-| `distance-textures` | `Using too many distance textures` | Troppe texture a distanza (9) | basso |
+| ID | Pattern (semplificato) | Titolo | Impatto | N. |
+|---|---|---|---|---|
+| `missing-title` | `Missing title in mod` | Mod senza titolo: non caricata | alto | 2 |
+| `resource-not-found` | `Can't load resource '…'` | File mancante nella mod | alto | 5 |
+| `unknown-specialization` | `unknown specialization` / `Could not find specialization` | Funzione del veicolo non trovata | alto | 6 |
+| `spec-already-exists` | `Specialization '…' already exists` | Funzione registrata due volte | medio | 8 |
+| `missing-l10n` | `No l10n file(s) found` | Traduzioni mancanti | basso | 2 |
+| `perf-warning` | `Warning (performance)` | Avviso di prestazioni | basso | 42 |
+| `deprecated-api` | `… is not available anymore` | Mod con script vecchio: funzione non più disponibile | medio | 440 |
+| `duplicate-save-id` | `Duplicated saveId` | Identificatore di salvataggio ripetuto | medio | 80 |
+| `xml-not-found` | `Failed to open xml file` | File XML non trovato | medio | 49 |
+| `load-areas-missing` | `*** LOAD AREAS MISSING ***` (riga senza livello) | Area di carico mancante in un veicolo | medio | 4 |
+| `backslash-path` | `backslash in filepath` | Percorso con barre rovesciate | basso | 50 |
+| `duplicate-l10n` | `Duplicate l10n entry` | Testo tradotto ripetuto | basso | 41 |
+| `traffic-spline` | `abrupt change of traffic spline direction` | Curva brusca nel traffico della mappa | basso | 14 |
+| `distance-textures` | `Using too many distance textures` | Troppe texture a distanza | basso | 9 |
+| `invalid-rgb-color` (nuova) | `Invalid rgb color '…'` | Colore scritto male nella mod | basso | 81 |
+| `l10n-params` (nuova) | `Unable to insert parameters into text` | Testo tradotto con parametri sbagliati | basso | 41 |
+| `xml-key-unsupported` (nuova) | `'…' is not supported anymore` | Voce XML non più supportata | basso | 41 |
+| `config-not-defined` (nuova) | `Configuration name '…' is not defined` | Configurazione del veicolo non definita | medio | 34 |
+| `config-index-missing` (nuova) | `Index '…' not defined for configuration` | Variante di configurazione mancante | medio | 24 |
+| `unknown-brand` (nuova) | `'…' is an unknown brand!` | Marca sconosciuta | basso | 17 |
+| `moving-part-distance` (nuova) | `No max. update distance set for isActiveDirty` | Parte mobile senza distanza di aggiornamento | basso | 13 |
+| `material-template` (nuova) | `Material template '…' not defined` / `Unable to find material template` | Materiale non trovato | basso | 13 |
+| `color-parse` (nuova) | `…ItemColor.lua:N: Warning: Failed to parse parameter '…' into the number` | Colore non leggibile | basso | 12 |
+| `bale-unload-trigger` (nuova) | `does not have a BaleUnloadTrigger` | Punto di scarico senza scarico delle balle | basso | 10 |
 
-- L'obiettivo della v1 è almeno l'80% dei messaggi (Error e Warning) classificati sui campioni. Il resto finisce in "non classificati".
+- Passano dalle regole i messaggi `Error` e `Warning`, in tutte le forme di R-41, e in più le sole righe senza livello che una regola cerca di proposito (`unlevelled`: oggi solo `load-areas-missing`). I messaggi `Info` e le altre righe senza livello (`Available mod`, `adding mod`, …) non sono problemi da spiegare: non entrano né fra i classificati né in «Non classificati» [D-74].
+- Vince la prima regola che corrisponde (§5.1, passo 4); nei due fixture nessun messaggio corrisponde a due regole.
+- Copertura, misurata sui soli `Error` e `Warning`: 93,6% nel log delle 23:54 (1034 su 1105) e 93,5% in quello delle 22:19 (1048 su 1121). L'obiettivo della v1 è almeno l'80%; il resto finisce in «Non classificati», così si vede quali regole aggiungere. I casi con meno di 10 messaggi restano lì di proposito.
+- `missing-title` ha `discards: true` e legge il nome della mod: è l'unico posto in cui si riconosce uno scarto, e l'inventario (§5.4) usa la stessa regola [D-74].
 
 ### 5.4 Inventario e mod scartate [R-30, R-32]
 
 - **Presenti**: le righe `Available mod: (Hash: H) (Version: V) NOME`. La versione può contenere spazi, quindi il nome è l'ultimo token.
 - **Aggiunte**: le righe `adding mod Titolo;versione;autore;NOME HASH`, DLC `pdlc_*` compresi (9 il 28/10, 7 il 10/11, su 11 `Available dlc`). Nome tecnico e hash sono gli ultimi due token; l'autore può contenere virgole, mentre un `;` dell'autore compare come spazio (confronto col feed per nome e hash).
 - **Caricate**: le righe `Load mod: NOME`, ma contano solo i nomi dell'inventario: esistono righe `Load mod:` che non sono mod (nel campione `Load mod: Screenshot`).
-- **Non aggiunte**: `Available mod` senza `adding mod` (14 il 28/10, 29 il 10/11). Sono **scartate** se il log dice perché (`Error: Missing title in mod NOME` o un'altra regola marcata `discards: true`), altrimenti **non caricate**; per queste `inSavegame` dice se il salvataggio le richiede (F-SAVE letto durante l'analisi) [R-32].
+- **Non aggiunte**: `Available mod` senza `adding mod` (14 il 28/10, 29 il 10/11). Sono **scartate** se il log dice perché, cioè se un loro messaggio corrisponde a una regola di §5.3 con `discards: true` (oggi solo `missing-title`, `Error: Missing title in mod NOME`), altrimenti **non caricate**; per queste `inSavegame` dice se il salvataggio le richiede (F-SAVE letto durante l'analisi) [R-32].
+- **Nessun doppio conteggio** [D-74]: il pattern dello scarto sta solo in `rules.ts`. Il messaggio conta una volta sola fra i messaggi (impatto alto) e lo stato «scartata» della mod viene dallo stesso messaggio, senza un secondo conteggio.
 
 ### 5.5 Conflitti [R-33, D-09]
 
