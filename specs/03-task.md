@@ -228,11 +228,12 @@ Regole:
   - Test: unità sul fixture.
   - Dipende da: T-17
 
-- [ ] **T-20 · Regole e spiegazioni in italiano**
+- [x] **T-20 · Regole e spiegazioni in italiano**
   - Requisiti: R-41
   - File: `core/log/rules.ts`
   - Completato quando: almeno l'80% dei messaggi Error e Warning del fixture è classificato; il resto finisce in "non classificati".
   - Test: unità sulla copertura e su ogni regola.
+  - Esito (2026-11-11): 24 regole (D-74), copertura di Error e Warning 93,6% nel log delle 23:54 e 93,5% in quello delle 22:19, ricontrollata con grep; `Missing title` sta solo in `rules.ts` e l'inventario di T-19 non cambia. Corrette tre spiegazioni che i campioni non sostenevano (`spec-already-exists`, `l10n-params`, `distance-textures`). Confermato da Andrea il 2026-11-11.
   - Dipende da: T-17
 
 - [ ] **T-21 · Attribuzione alla mod**
