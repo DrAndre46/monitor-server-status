@@ -237,10 +237,10 @@ Regole:
   - Dipende da: T-17
 
 - [ ] **T-21 · Attribuzione alla mod**
-  - Requisiti: R-42
-  - File: `core/log/attribute.ts`
+  - Requisiti: R-42, D-75
+  - File: `core/log/attribute.ts` (anche la probabile origine del rumore, D-75), `shared/api-types.ts` (tipo `Attribution` a due forme)
   - Completato quando: i 6 metodi funzionano nell'ordine previsto, con certezza "certa" o "probabile".
-  - Test: un caso per metodo, più il caso "Gioco / sconosciuta".
+  - Test: un caso per metodo, più il caso "Gioco / sconosciuta"; sui due log, conteggi per metodo e nessun disaccordo fra i metodi 4–5 e quelli certi.
   - Dipende da: T-19, T-20
 
 - [ ] **T-22 · Analisi completa e API**

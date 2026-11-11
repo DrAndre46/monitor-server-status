@@ -191,11 +191,12 @@ export interface RuleRef {
   impact: Impact;
 }
 
-export interface Attribution {
-  mod: string | null;        // null = "Gioco / sconosciuta"
-  certainty: 'certa' | 'probabile';
-  method: 'percorso' | 'citazione' | 'tag' | 'load-mod' | 'vicinanza' | 'stack';
-}
+export type AttributionMethod = 'percorso' | 'citazione' | 'tag' | 'load-mod' | 'vicinanza' | 'stack';
+
+// Due forme: una mod trovata con il suo metodo, oppure "Gioco / sconosciuta" senza metodo né certezza (D-75)
+export type Attribution =
+  | { mod: string; certainty: 'certa' | 'probabile'; method: AttributionMethod }
+  | { mod: null; certainty: null; method: null };
 
 export interface MessageGroup {
   rule: RuleRef | null;      // null = non classificato
@@ -340,7 +341,7 @@ lettura (login GIANTS + pagina logs.html) → testo → righe → tokenize → r
    - le righe rientrate `=file.lua:N funzione` dopo `LUA call stack:`, che vengono unite al messaggio precedente [R-41];
    - fine riga LF e CRLF (il file del server ha CRLF);
    - le righe di evento senza livello (`NOME joined the game`, `NOME left the game`, `NOME lost connection to the game`, `Game saved successfully`), che alimentano `session` e non i messaggi da spiegare [R-41].
-3. **Rumore**: una riga senza livello che si ripete più di 1000 volte con lo stesso testo normalizzato (numeri → `N`) è rumore. Si conta, non si mostra. La probabile origine è la mod caricata o citata più vicina alla prima occorrenza [R-41].
+3. **Rumore**: una riga senza livello che si ripete più di 1000 volte con lo stesso testo normalizzato (numeri → `N`) è rumore. Si conta, non si mostra. La probabile origine è la mod caricata o citata più vicina alla prima occorrenza, calcolata in `attribute.ts` (§5.2) [R-41, D-75].
    - Nei due log di Bisect nessuna riga senza livello supera 100 ripetizioni, quindi la soglia non scatta; resta per i log con rumore come `Current located pallets` (D-21).
 4. **Regole**: lista ordinata `{ id, pattern: RegExp, title, explanation, action, impact }`. Vince la prima che corrisponde; senza corrispondenza il messaggio va in "non classificato" [R-41].
 5. **Attribuzione**: vedi §5.2 [R-42].
@@ -350,15 +351,22 @@ lettura (login GIANTS + pagina logs.html) → testo → righe → tokenize → r
 
 | Ordine | Metodo | Pattern | Certezza |
 |---|---|---|---|
-| 1 | percorso | `/mods/([^/]+)/` (anche `Z:/data/mods/…`) | certa |
-| 2 | citazione | nome di una mod presente; anche `'NOME.tipo'`, `in mod "NOME"`, `mod NOME` | certa |
-| 3 | tag | `^\[([A-Z0-9_]+)\]` confrontato con i nomi delle mod (senza distinguere maiuscole e minuscole e ignorando `FS25_`) | certa |
-| 4 | load-mod | ultima riga `Load mod: NOME` precedente, solo durante la fase di caricamento delle mod | probabile |
-| 5 | vicinanza | messaggio attribuito con lo stesso timestamp (±1 ms) | probabile |
-| 6 | stack | prima voce `/mods/NOME/` nel call stack | probabile |
+| 1 | percorso | primo `/mods/([^/]+)/` con un nome valido nel testo del messaggio, righe di continuazione comprese (nei campioni `Z://home//profile//FS25-Profile/mods/…`) | certa |
+| 2 | citazione | primo nome valido che compare come parola intera (lettere, cifre e `_`, come i nomi dei campioni); copre `'NOME.tipo'`, `in mod "NOME"`, `mod NOME` | certa |
+| 3 | tag | il tag `[…]` del messaggio confrontato con i nomi delle mod, senza distinguere maiuscole e minuscole e ignorando `FS25_` da entrambe le parti; se due nomi danno lo stesso tag, il tag non attribuisce | certa |
+| 4 | load-mod | ultima riga `Load mod: NOME` precedente, solo fra il primo e l'ultimo `Load mod:` del log: una riga `Load dlc:` chiude la finestra fino al `Load mod:` successivo | probabile |
+| 5 | vicinanza | messaggi entro ±1 ms attribuiti con i metodi 1–3, escluse le righe d'inventario (`Available mod`, `Available dlc`, `adding mod`, `Load mod`, `Load dlc`); vale solo se indicano tutti la stessa mod | probabile |
+| 6 | stack | prima voce `/mods/NOME/` con un nome valido nel call stack | probabile |
 
+- Vince il primo metodo che trova una mod. Se nessuno la trova, il messaggio va a «Gioco / sconosciuta», con `mod`, `certainty` e `method` a `null` (§3.1, D-75).
 - I nomi validi sono quelli dell'inventario (`Available mod`): si evitano falsi positivi su parole qualsiasi.
+- Si attribuisce ogni messaggio del tokenizer; l'analisi (T-22) usa quelli da spiegare (§5.3).
+- `attribute.ts` dà anche, per ogni messaggio, la mod che trova ciascun metodo preso da solo (`findClues`): serve a confrontare i metodi sui log (P-09) e all'indizio STACK_ALTRA_MOD (§5.5).
+- Una riga `Load mod:` con un nome fuori dall'inventario non apre né chiude la finestra del metodo 4: nei campioni `Load mod: Screenshot Mode (v…) by …` la scrive la mod `FS25_ScreenshotMode` mentre si carica.
+- La finestra del metodo 4 si chiude all'ultimo `Load mod:` perché dopo non si sa quando l'ultima mod ha finito: in entrambi i campioni seguono 440 `… is not available anymore` senza alcun nome, che andrebbero tutti all'ultima mod caricata [D-75].
 - Le mod `pdlc_*` e quelle di GIANTS si mostrano come DLC.
+- **Rumore** (§5.1, passo 3): la probabile origine è la mod della riga `Load mod:` o del messaggio attribuito con i metodi 1–3 (righe d'inventario escluse) più vicina, per numero di riga, alla prima ripetizione; a pari distanza vince quella che precede [D-75].
+- **Misure sui due log** (messaggi da spiegare, 23:54 / 22:19): percorso 488 / 489, citazione 48 / 48, tag 0 / 0, load-mod 5 / 5, vicinanza 23 / 16, stack 4 / 4, «Gioco / sconosciuta» 541 / 563. Dove c'è anche un metodo certo, load-mod e vicinanza indicano sempre la stessa mod (load-mod 23 su 23 in entrambi; vicinanza 421 su 421 e 420 su 420). Lo stack no: le sue 4 attribuzioni vanno tutte a `FS25_Vehicle_Years`, che interviene nel caricamento di ogni veicolo, e nell'unico caso confrontabile un metodo certo indica un'altra mod; resta l'ultimo metodo, «probabile», come vuole R-42 [D-75]. In entrambi i log 440 dei «Gioco / sconosciuta» sono `… is not available anymore` senza percorso, nome né stack: il log non dice di quale mod siano.
 
 ### 5.3 Regole (`core/log/rules.ts`) [R-41, D-74]
 
