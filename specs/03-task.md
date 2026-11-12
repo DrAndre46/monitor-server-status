@@ -245,7 +245,8 @@ Regole:
   - Test: un caso per metodo, più il caso "Gioco / sconosciuta"; sui due log, conteggi per metodo e nessun disaccordo fra i metodi 4–5 e quelli certi.
   - Dipende da: T-19, T-20
 
-- [ ] **T-22 · Analisi completa e API**
+- [x] **T-22 · Analisi completa e API**
+  - Esito (2026-11-12): verificato con `npm run check` verde (778 test Node, più 2 saltati che servono `samples/`, e 194 Angular). `POST /api/log/analyze` chiede prima la sessione (401), poi il cooldown e solo dopo contatta GIANTS; ogni analisi rifà il login (D-81). Un secondo clic entro 60 s dà `429 COOLDOWN` con `retryAfterSec` arrotondato per eccesso (mai oltre 60, più `Retry-After`) e senza contattare GIANTS; il cooldown si rinnova anche se l'analisi fallisce. Errori a testo fisso: login rifiutato o pagina di accesso `502 GIANTS_LOGIN_FAILED`, timeout `504 TIMEOUT`, rete, stato HTTP, reindirizzamento, risposta troppo grande o pagina inattesa `502 LOG_UNAVAILABLE`, imprevisto `500 INTERNAL`. `LogAnalysis` ha al massimo 3 esempi diversi per gruppo, orari in ISO con `SERVER_TIMEZONE`, i non classificati raggruppati per testo normalizzato e `version` in `ModReport` (mostrata nella tabella delle mod). Test con `fetch` finto su indirizzi `.invalid`: password, cookie e indirizzi GIANTS non compaiono né nei corpi né negli header né nei log di errore. Nessun contatto con feed, server di gioco o GIANTS.
   - Requisiti: R-14, R-40, R-43, D-18
   - File: `core/log/analyze.ts`, `api/log/analyze.ts`, `server/auth/cooldown.ts`
   - Completato quando: `POST /api/log/analyze` legge il log dall'interfaccia GIANTS e restituisce `LogAnalysis` (max 3 esempi per gruppo); login rifiutato → `502 GIANTS_LOGIN_FAILED`, interfaccia non raggiungibile → `502 LOG_UNAVAILABLE`; un secondo clic entro 60 s → 429 con `retryAfterSec`.
