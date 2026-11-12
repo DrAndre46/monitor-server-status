@@ -192,7 +192,7 @@ function errorText(
 
 // --- Sessione ---------------------------------------------------------------------------------
 
-/** Nome e attributi di un cookie ricevuto al login, senza il valore: servono a V-11 (durata). */
+/** Nome e attributi di un cookie ricevuto al login, senza il valore (P-04). */
 export interface CookieInfo {
   readonly name: string;
   /** Per esempio `Path=/`, `Max-Age=3600`, `HttpOnly`; di `Domain` resta solo il nome (è l'host). */
@@ -201,7 +201,7 @@ export interface CookieInfo {
 
 /** Sessione admin GIANTS ottenuta con `login`: vive solo nella memoria della funzione (§6.4). */
 class GiantsSession {
-  /** Cookie ricevuti, senza valori; vuoto se il server non ne manda (sessione legata all'IP? V-11). */
+  /** Cookie ricevuti, senza valori; vuoto se il server non ne manda. */
   readonly cookies: readonly CookieInfo[];
 
   constructor(cookies: readonly CookieInfo[], cookieHeader: string | null) {
@@ -265,8 +265,8 @@ export interface LogsPage extends ParsedLogPage {
 
 /**
  * Entra nell'interfaccia GIANTS con l'account admin (§6.4) e restituisce la sessione.
- * Non sa dire se le credenziali sono giuste, perché la risposta del login non è nota (V-11):
- * lo dice `logsPage`, che con la pagina di accesso al posto dei log dà `LOGIN_FAILED`.
+ * Non sa dire se le credenziali sono giuste: lo dice `logsPage`, che con la pagina di accesso
+ * al posto dei log dà `LOGIN_FAILED` (V-11, D-80).
  */
 export async function login(
   config: Pick<Config, 'giantsBaseUrl' | 'giantsWebUser' | 'giantsWebPassword'>,
