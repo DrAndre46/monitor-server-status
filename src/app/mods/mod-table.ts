@@ -53,12 +53,12 @@ function row(
   return { name, title: shownTitle, author, version, isDlc: name.startsWith('pdlc_'), searchText };
 }
 
-// ModReport non ha autore né versione (§3.1): «—» finché T-22 non decide se aggiungere la versione (D-77)
+// ModReport non ha l'autore (§3.1): «—». La versione viene da `Available mod` (D-81) e manca solo se il log non la dà
 function reportRows(analysis: LogAnalysis | null, status: ModReport['status']): ModRow[] | null {
   if (analysis === null) return null;
   return analysis.mods.reports
     .filter((report) => report.status === status)
-    .map((report) => row(report.name, report.title, null, null));
+    .map((report) => row(report.name, report.title, null, report.version));
 }
 
 /**

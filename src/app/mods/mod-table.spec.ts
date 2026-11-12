@@ -27,10 +27,16 @@ const MODS: ModsResponse = {
   active: ACTIVE,
 };
 
-function report(name: string, status: ModReport['status'], title: string | null = null): ModReport {
+function report(
+  name: string,
+  status: ModReport['status'],
+  title: string | null = null,
+  version: string | null = null,
+): ModReport {
   return {
     name,
     title,
+    version,
     status,
     discardReason: status === 'scartata' ? `Error: Missing title in mod ${name}` : null,
     inSavegame: null,
@@ -54,7 +60,7 @@ function analysis(reports: ModReport[]): LogAnalysis {
 
 const ANALYSIS = analysis([
   report('FS25_NonScelta', 'non-caricata'),
-  report('FS25_AltraNonScelta', 'non-caricata', 'Altra mod'),
+  report('FS25_AltraNonScelta', 'non-caricata', 'Altra mod', '2.1.0.0'),
   report('FS25_SenzaTitolo', 'scartata'),
   report('FS25_Trattore', 'attiva', 'Trattore Rosso'),
 ]);
@@ -240,7 +246,7 @@ describe('ModTable', () => {
       },
     );
 
-    it('con l’analisi mostra le non caricate, con «—» dove il log non dà titolo, autore o versione', async () => {
+    it('con l’analisi mostra le non caricate: la versione c’è se il log la dà, «—» per titolo e autore (D-81)', async () => {
       const fixture = await render({ analysis: ANALYSIS });
       expect(options(fixture)).toEqual(['Attive 3', 'Non caricate 2', 'Scartate 1']);
 
@@ -248,7 +254,7 @@ describe('ModTable', () => {
 
       expect(rows(fixture)).toEqual([
         ['—', 'FS25_NonScelta', 'Autore —', 'Versione —'],
-        ['Altra mod', 'FS25_AltraNonScelta', 'Autore —', 'Versione —'],
+        ['Altra mod', 'FS25_AltraNonScelta', 'Autore —', 'Versione 2.1.0.0'],
       ]);
       expect(root(fixture).querySelector('table')?.getAttribute('aria-label')).toBe(
         'Mod non caricate',
