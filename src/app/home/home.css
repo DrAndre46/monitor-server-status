@@ -34,12 +34,10 @@
   gap: var(--space-4);
 }
 
-/* Da 900 px: due colonne uguali, «Ultimo log» a sinistra e la Mappa a destra (D-67, D-69).
-   align-items: start: i due pannelli non si allungano alla stessa altezza, così la Mappa non si vuota
-   quando l'analisi allunga l'Ultimo log */
+/* Da 900 px: due colonne uguali, «Ultimo log» a sinistra e la Mappa a destra (D-67, D-69); i due
+   pannelli hanno la stessa altezza, come nelle bozze */
 @media (min-width: 900px) {
   .panels {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    align-items: start;
   }
 }
