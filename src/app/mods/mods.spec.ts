@@ -1,8 +1,11 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { signal } from '@angular/core';
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { ModsResponse } from '../../../shared/api-types';
+import type { LogAnalysis, ModsResponse } from '../../../shared/api-types';
+import { AnalysisStore } from '../core/analysis-store';
+import { report, sampleAnalysis } from '../core/analysis.testing';
 import { Mods, MODS_TIMEOUT_MS } from './mods';
 
 const MODS_URL = '/api/mods';
@@ -22,6 +25,9 @@ const MODS: ModsResponse = {
   ],
 };
 
+// AnalysisStore finto: la pagina legge solo `analysis`, che in produzione viene dalla Home (T-23)
+const analysis = signal<LogAnalysis | null>(null);
+
 // jsdom non cambia mai la visibilità della scheda: la si imposta a mano e si avvisa come il browser
 let visibility: DocumentVisibilityState = 'visible';
 
@@ -39,8 +45,13 @@ describe('Mods', () => {
       configurable: true,
       get: () => visibility,
     });
+    analysis.set(null);
     TestBed.configureTestingModule({
-      providers: [provideHttpClient(), provideHttpClientTesting()],
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        { provide: AnalysisStore, useValue: { analysis } },
+      ],
     });
     http = TestBed.inject(HttpTestingController);
   });
@@ -68,13 +79,36 @@ describe('Mods', () => {
     http.expectNone(MODS_URL);
   });
 
-  it('senza analisi i filtri non caricate e scartate non hanno numero (T-22, T-23)', async () => {
+  it('senza analisi i filtri non caricate e scartate non hanno numero (D-77)', async () => {
     const fixture = TestBed.createComponent(Mods);
     http.expectOne(MODS_URL).flush(MODS);
     await fixture.whenStable();
 
     const counts = Array.from(root(fixture).querySelectorAll('.option .count'));
     expect(counts.map((c) => c.textContent?.trim())).toEqual(['1', '—', '—']);
+  });
+
+  it('con un’analisi della Home i filtri non caricate e scartate hanno il loro numero (T-23)', async () => {
+    analysis.set(
+      sampleAnalysis({
+        mods: {
+          presentCount: 3,
+          addedCount: 1,
+          dlcCount: 0,
+          reports: [
+            { ...report('FS25_Scartata'), status: 'scartata' },
+            { ...report('FS25_NonCaricata'), status: 'non-caricata' },
+            { ...report('FS25_Altra'), status: 'non-caricata' },
+          ],
+        },
+      }),
+    );
+    const fixture = TestBed.createComponent(Mods);
+    http.expectOne(MODS_URL).flush(MODS);
+    await fixture.whenStable();
+
+    const counts = Array.from(root(fixture).querySelectorAll('.option .count'));
+    expect(counts.map((c) => c.textContent?.trim())).toEqual(['1', '2', '1']);
   });
 
   it('con la scheda nascosta aspetta che torni visibile prima di chiedere (R-04)', async () => {

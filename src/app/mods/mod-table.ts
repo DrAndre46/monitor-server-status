@@ -6,8 +6,8 @@ import { Panel } from '../shared/panel';
 /** Stati del filtro (R-30): le attive vengono dal feed, le altre due dall'analisi del log (R-32). */
 export type ModStatusFilter = 'attive' | 'non-caricate' | 'scartate';
 
-/** Testo dei filtri non caricate e scartate finché non c'è un'analisi (D-77, come D-58). */
-export const NO_ANALYSIS = 'Nessuna analisi del log';
+/** Testo dei filtri non caricate e scartate finché non c'è un'analisi: rimanda ad «Analizza log» (D-77, T-23). */
+export const NO_ANALYSIS = 'Nessuna analisi: usa «Analizza log» nella Home';
 
 /** Riga della tabella, uguale per mod attive e non attive; `null` si mostra «—» (D-77). */
 interface ModRow {

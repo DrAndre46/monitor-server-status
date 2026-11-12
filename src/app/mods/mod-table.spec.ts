@@ -236,12 +236,13 @@ describe('ModTable', () => {
     });
 
     it.each(['Non caricate', 'Scartate'])(
-      'senza analisi «%s» dice «Nessuna analisi del log» (D-77)',
+      'senza analisi «%s» rimanda ad «Analizza log» (D-77, T-23)',
       async (label) => {
         const fixture = await render();
         await choose(fixture, label);
 
         expect(summary(fixture)).toBe(NO_ANALYSIS);
+        expect(summary(fixture)).toContain('Analizza log');
         expect(root(fixture).querySelector('table')).toBeNull();
       },
     );

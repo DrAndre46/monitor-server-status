@@ -8,7 +8,8 @@ import {
   signal,
 } from '@angular/core';
 import { TimeoutError, timeout, type Subscription } from 'rxjs';
-import type { LogAnalysis, ModsResponse } from '../../../shared/api-types';
+import type { ModsResponse } from '../../../shared/api-types';
+import { AnalysisStore } from '../core/analysis-store';
 import { readApiMessage } from '../core/auth';
 import { ModTable } from './mod-table';
 
@@ -29,7 +30,7 @@ function errorMessage(error: unknown): string {
 }
 
 /**
- * Pagina Mod (R-30, 02-design.md §9.1): per ora solo la tabella; problemi, scartate e conflitti arrivano con T-27.
+ * Pagina Mod (R-30, 02-design.md §9.1): per ora solo la tabella (con l'analisi del log, se c'è); problemi, scartate e conflitti arrivano con T-27.
  * Chiede `/api/mods` una volta all'apertura, solo con la scheda visibile, senza polling: le mod cambiano
  * solo al riavvio del server (D-77, R-04).
  */
@@ -46,8 +47,8 @@ export class Mods {
   protected readonly mods = signal<ModsResponse | null>(null);
   protected readonly error = signal<string | null>(null);
   protected readonly loading = signal(false);
-  // L'analisi del log arriva con T-22 e T-23 (AnalysisStore): fino ad allora non c'è (D-77)
-  protected readonly analysis: LogAnalysis | null = null;
+  // Ultima analisi del log, fatta dalla Home (T-23): le mod non caricate e scartate vengono da lì (D-77)
+  protected readonly analysis = inject(AnalysisStore).analysis;
 
   private request: Subscription | undefined;
 
