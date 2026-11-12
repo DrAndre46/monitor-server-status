@@ -22,7 +22,10 @@
     @for (row of rows(); track row.label) {
     <li class="row">
       <span class="head">
-        <span class="name">{{ row.label }}</span> <strong class="value">{{ row.total }}</strong>
+        <!-- &ngsp;: Angular toglie gli spazi fra due elementi, e senza «FS25_Crai2118» si leggerebbe attaccato -->
+        <span class="name">{{ row.label }}</span>&ngsp;<strong class="value"
+          >{{ row.total }}</strong
+        >
       </span>
       <span class="parts">
         @for (part of row.parts; track part.label) {

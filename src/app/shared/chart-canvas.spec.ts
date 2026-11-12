@@ -211,13 +211,25 @@ describe('ChartCanvas a barre', () => {
     const { element } = await renderBars();
 
     const rows = Array.from(element.querySelectorAll('.row')).map((row) => ({
+      // Nome e totale restano separati da uno spazio anche per chi legge il testo (non «FS25_Crai2118»)
+      head: text(row.querySelector('.head')),
       name: text(row.querySelector('.name')),
       total: text(row.querySelector('.head .value')),
       parts: text(row.querySelector('.parts')),
     }));
     expect(rows).toEqual([
-      { name: 'FS25_Crai2', total: '118', parts: 'Alto 60 Medio 40 Basso 18' },
-      { name: 'FS25_EsempioMod', total: '64', parts: 'Alto 30 Medio 10 Basso 24' },
+      {
+        head: 'FS25_Crai2 118',
+        name: 'FS25_Crai2',
+        total: '118',
+        parts: 'Alto 60 Medio 40 Basso 18',
+      },
+      {
+        head: 'FS25_EsempioMod 64',
+        name: 'FS25_EsempioMod',
+        total: '64',
+        parts: 'Alto 30 Medio 10 Basso 24',
+      },
     ]);
     expect(element.querySelectorAll('.item')).toHaveLength(0);
   });
