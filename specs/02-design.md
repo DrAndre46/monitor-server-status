@@ -210,7 +210,8 @@ export interface MessageGroup {
 
 export interface ModReport {
   name: string;
-  title: string | null;
+  title: string | null;      // dal log solo per le mod aggiunte (`adding mod`); null per le non aggiunte
+  version: string | null;    // da `Available mod`; null se non nota (D-81)
   status: 'attiva' | 'scartata' | 'non-caricata';  // R-32: scartata = il log dice perché
   discardReason: string | null;
   inSavegame: boolean | null;  // null = salvataggio non letto
@@ -260,7 +261,7 @@ export interface LogAnalysis {
 Note:
 - Con la sessione valida `/api/status` risponde 200 anche quando il feed non risponde: "Irraggiungibile" è uno stato valido, non un errore [R-10]. Risponde con un errore solo se il feed risponde ma non si può leggere (§4.4, D-54).
 - `/api/mods` è separato da `/api/status` perché l'elenco delle mod (1001 voci, circa 150 KB) non serve a ogni refresh. Legge solo il feed: ogni errore del feed, anche timeout e rete, dà `502 FEED_UNAVAILABLE`; XML non valido o formato inatteso `500 INTERNAL`, come per `/api/status`; un feed senza partita dà `active: []` (D-77). La pagina Mod lo chiede una volta all'apertura, senza polling (D-77).
-- `/api/log/analyze` è un `POST`, perché non è idempotente (consuma il cooldown).
+- `/api/log/analyze` è un `POST`, perché non è idempotente (consuma il cooldown). Errori (D-81): login rifiutato o pagina di accesso al posto dei log → `502 GIANTS_LOGIN_FAILED`; timeout → `504 TIMEOUT`; rete, stato HTTP, reindirizzamento, risposta troppo grande o pagina inattesa → `502 LOG_UNAVAILABLE`. Finché manca T-26, `inSavegame` è `null` e `conflicts` è `[]`.
 
 ---
 
@@ -345,7 +346,7 @@ lettura (login GIANTS + pagina logs.html) → testo → righe → tokenize → r
    - Nei due log di Bisect nessuna riga senza livello supera 100 ripetizioni, quindi la soglia non scatta; resta per i log con rumore come `Current located pallets` (D-21).
 4. **Regole**: lista ordinata `{ id, pattern: RegExp, title, explanation, action, impact }`. Vince la prima che corrisponde; senza corrispondenza il messaggio va in "non classificato" [R-41].
 5. **Attribuzione**: vedi §5.2 [R-42].
-6. **Aggregazione**: raggruppa per `(mod, regola, livello)` e conserva al massimo 3 esempi per gruppo, così la risposta resta sotto qualche centinaio di KB [R-43].
+6. **Aggregazione**: raggruppa per `(mod, regola, livello)` e conserva al massimo 3 esempi per gruppo, così la risposta resta sotto qualche centinaio di KB [R-43]. I messaggi senza regola si raggruppano anche per testo normalizzato (numeri → `N`, come per il rumore), così «Non classificati» mostra ogni tipo di messaggio da spiegare [R-41, D-81].
 
 ### 5.2 Attribuzione alla mod [R-42]
 
@@ -441,7 +442,7 @@ Senza storage condiviso [D-08] un contatore lato server non è affidabile. Per q
 | Cosa | Meccanismo | Limite |
 |---|---|---|
 | Login | ritardo fisso di 1 s su ogni tentativo fallito, più un contatore in memoria per IP (best effort, 5 tentativi ogni 15 min). Opzionale: regola di rate limiting nel Firewall di Vercel, se inclusa nel piano Hobby (DA VERIFICARE) | [R-01] |
-| Analizza log | cookie firmato `fs25_cooldown` con l'ora dell'ultima analisi: il server rifiuta con `429` e `retryAfterSec` se sono passati meno di 60 s. Il client mostra il conto alla rovescia | [R-40, D-07] |
+| Analizza log | cookie firmato `fs25_cooldown` con l'ora dell'ultima analisi (`Path=/api/log/analyze`, `Max-Age=60`): il server rifiuta con `429` e `retryAfterSec` se sono passati meno di 60 s. Ogni richiesta che arriva a GIANTS lo rinnova, anche se poi fallisce. Il client mostra il conto alla rovescia | [R-40, D-07, D-81] |
 | Status | il client non chiama più spesso di 60 s: anche "Aggiorna ora" resta disattivato per 60 s dopo ogni richiesta e mostra i secondi mancanti; nessun blocco lato server | [R-04, D-55] |
 
 - Il cooldown vale per browser: chi cancella i cookie può aggirarlo. È accettabile per un sito con un solo utente (D-35), e lo registro come decisione (D-18).
@@ -477,7 +478,7 @@ Senza storage condiviso [D-08] un contatore lato server non è affidabile. Per q
 | Browser (HTTP) | `/api/map` | `private, max-age=300` | [R-12] |
 | Browser (memoria, signals) | ultimo `StatusResponse` | fino al refresh successivo | usato per "non aggiornato" [R-05] |
 | Browser (`sessionStorage`) | ultima `LogAnalysis` | finché la scheda resta aperta | evita di rifare l'analisi cambiando pagina [R-14] |
-| Funzione (memoria) | sessione GIANTS (se V-11 la rende riusabile); immagine della mappa | fino a un errore / 300 s | best effort: Vercel può riusare l'istanza oppure no |
+| Funzione (memoria) | immagine della mappa; la sessione GIANTS non si riusa: ogni analisi rifà il login (D-81) | 300 s | best effort: Vercel può riusare l'istanza oppure no |
 | Condivisa tra utenti | — | — | esclusa nella v1 [D-08] |
 
 ---
