@@ -199,7 +199,8 @@ Regole:
   - Test: unità su `logs-page.html` (fixture di T-03), su una pagina di accesso finta e su una pagina malformata.
   - Dipende da: T-03
 
-- [ ] **T-16 · Client dell'interfaccia GIANTS: login e pagina dei log** 🔒 👤
+- [x] **T-16 · Client dell'interfaccia GIANTS: login e pagina dei log** 🔒 👤
+  - Esito (2026-11-12): verificato con `npm run check` verde (641 test Node e 194 Angular) e con la prova reale da una Preview di `task/T-16` (D-80). Il login è `GET /index.html?login=true&username=…&password=…` (D-78): il `POST` iniziale non apriva la sessione. Da `fra1` il login dura circa 650 ms e la pagina dei log restituisce nome, dimensione e `logActive` del log più recente. La sessione `SessionID` si riusa a istanza calda ma non dopo qualche minuto, e gli accessi del sito non disturbano il pannello. Il rifiuto dell'11/11 sera resta non spiegato. La prova temporanea `api/giants-check.ts` è tolta.
   - Requisiti: R-40, P-11, P-12, D-36, V-2, V-6, V-11
   - File: `server/sources/giants-web.ts`, `tests/giants-readonly.test.ts`
   - Completato quando: il client espone solo `login` e `logsPage` (`02-design.md` §6.4) e rifiuta qualsiasi altra richiesta prima di aprire la connessione; il codice di produzione non contiene `delete_log`; con permesso esplicito di Andrea, da una Preview Vercel il login riesce e la pagina restituisce nome, dimensione e `logActive` del log più recente. Si annotano metodo e percorso del login, durata della sessione e se l'accesso disconnette Davide dal pannello (V-11). Se qualcosa fallisce, ci si ferma e si propone una modifica alle spec.
@@ -332,7 +333,7 @@ Chiusura     tutti → T-29 (rilascio v1)
 - [x] V-6: l'interfaccia GIANTS (feed) è raggiungibile da Vercel `fra1` (Preview, 5/11: stato «In attesa di giocatori»; regione `fra1` dai log; produzione, 10/11: la Home mostra lo stato reale, non «Irraggiungibile», e l'header `x-vercel-id` dice `fra1::fra1`)
 - [x] V-7: la porta di gioco accetta connessioni TCP (Preview, 5/11: il ping mostra «feed», quindi vale il fallback di R-13; `GAME_PORT` da controllare come porta pubblica su Bisect 👤; produzione, 10/11: ancora «feed»)
 - [x] V-8: peso dell'immagine della mappa (Preview, 5/11: 20,2 KB; produzione, 10/11: 20,2 KB)
-- [ ] V-11: login GIANTS (metodo, sessione, effetto sul pannello di Davide) 🔒 👤
+- [x] V-11: login GIANTS (metodo, sessione, effetto sul pannello di Davide) 🔒 👤 (Preview di `task/T-16`, 11–12/11: `GET` con `login=true`, cookie `SessionID` senza scadenza, riuso a istanza calda, nessun disturbo al pannello; esiti in D-80)
 - [x] Su Vercel `AUTH_PASSWORD` (almeno 8 caratteri) al posto di `AUTH_PASSWORD_HASH`, Production + Preview, Sensitive, poi Redeploy 👤 (T-36, D-66; fatto da Andrea il 5/11, login riuscito sul deploy `6c54a8d`)
 - [ ] Password admin e codice del feed solo nelle env di Vercel; nessun valore nel repository 👤
 - [x] Cambiare la password admin GIANTS e la password di accesso alla partita, incollate in chat il 28/10 👤 (fatto da Andrea il 29/10)
