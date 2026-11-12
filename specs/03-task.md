@@ -256,9 +256,9 @@ Regole:
 
 - [ ] **T-23 · Pulsante di analisi e pannello Ultimo log nella Home**
   - Requisiti: R-11, R-14, R-40, D-33, D-69
-  - File: `src/app/core/analysis.store.ts`, `src/app/shared/analyze-button.*`, `src/app/home/log-summary-panel.*` (colonna di sinistra, accanto alla Mappa), `src/app/home/home.html`, `src/app/shared/charts/*.ts` (configurazioni dei due grafici del log), indicatore «Errori nel log» della riga
+  - File: `src/app/core/analysis-store.ts` (nome: D-82), `src/app/shared/analyze-button.*`, `src/app/home/log-summary-panel.*` (colonna di sinistra, accanto alla Mappa), `src/app/home/home.html`, `src/app/shared/charts/*.ts` (configurazioni dei due grafici del log), `src/app/shared/chart-canvas.*` (variante a barre), indicatore «Errori nel log» della riga, `src/app/shared/status-kpi.ts` e `src/app/shell/app-shell.ts` (D-82), `src/app/mods/mods.*` e `mod-table.ts` (D-77, D-82)
   - Completato quando: il pulsante mostra avanzamento e conto alla rovescia; il pannello «Ultimo log» (D-69) mostra, in ordine, la riga «Analizzato alle HH:mm · file · dimensione» con l'ultimo salvataggio se noto, la ciambella dei messaggi per impatto, le barre delle 3 mod peggiori e i 3 «Problemi più frequenti» (impatto, poi numero di messaggi; titolo, ×conteggio, mod, spiegazione su al più due righe), con legenda HTML, e il link «Apri il Log»; prima dell'analisi dice «Nessuna analisi: usa «Analizza log»»; l'indicatore «Errori nel log» mostra i messaggi ad alto impatto con «Analizzato alle HH:mm» e al posto del testo di D-58 torna «Nessuna analisi: usa Analizza log»; l'analisi resta in `sessionStorage`.
-  - DA VERIFICARE con Andrea prima di iniziare: se «Acceso alle HH:mm» dell'indicatore Stato si prende anche da `session.startedAt` dell'analisi (in M1 `runningSince` è `null`, D-67 punto 4).
+  - Deciso da Andrea il 2026-11-12 (D-82): «Acceso alle HH:mm» dell'indicatore Stato si prende anche da `session.startedAt` dell'analisi (in M1 `runningSince` è `null`, D-67 punto 4), solo se l'API non lo dà e a server acceso, con la dicitura «· da analisi delle HH:mm»; la pagina Mod legge l'analisi dallo store; uscendo, l'analisi si cancella da `sessionStorage`.
   - Test: componente (cooldown, pannello con e senza analisi, ordine dei 3 problemi più frequenti), store e funzioni di configurazione dei due grafici.
   - Dipende da: T-22, T-37, T-33
 

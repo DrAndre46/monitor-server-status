@@ -544,7 +544,7 @@ Tutti i componenti sono `standalone` e scritti in HTML e CSS nostri [D-29, D-28]
 ### 9.3 Stato
 
 - `StatusStore` è un servizio con signals: `status`, `lastError`, `isStale`. Fa polling ogni 60 s (120 s nello stato FERMA, §4.1, da T-28) solo con `document.visibilityState === 'visible'`, e quando la scheda torna visibile richiama subito l'API se l'ultima richiesta ha più di 60 s [R-04, D-55]. È fornito dalla `AppShell`, quindi dopo il logout il polling si ferma [D-55]. Ogni richiesta si interrompe dopo 15 s e conta come un errore (Toast e «non aggiornato»), così un blocco della rete del browser non ferma il polling [D-56].
-- `AnalysisStore` gestisce `analysis`, `cooldownUntil` e `loading`, e salva l'analisi in `sessionStorage` [R-14, R-40].
+- `AnalysisStore` (`core/analysis-store.ts`) gestisce `analysis`, `error`, `loading` e il conto alla rovescia di 60 s (`cooldownSec`), e salva l'analisi in `sessionStorage` [R-14, R-40]. Come lo `StatusStore` è fornito dalla `AppShell`: Home e Mod leggono la stessa analisi e, quando la shell si chiude (logout o 401), l'analisi salvata si cancella; ricaricando la pagina resta. La richiesta si annulla dopo 30 s; un `429` fa ripartire il conto dai `retryAfterSec` del server e non è un errore [D-82].
 - Non serve una libreria di stato: signals e servizi bastano per 5 pagine. Il concetto è vicino a un service con `$scope` condiviso in AngularJS, ma reattivo [D-28].
 
 ### 9.4 Stato del server: primo indicatore della riga [D-31]
@@ -552,7 +552,7 @@ Tutti i componenti sono `standalone` e scritti in HTML e CSS nostri [D-29, D-28]
 `StatusKpi` è il primo indicatore della riga della Home (§9.6). Mostra:
 - icona ed etichetta dello stato: "In gioco", "In attesa di giocatori", "In avvio", "Partita ferma", "Irraggiungibile";
 - un punto e un bordo del colore dello stato (`--status-*`, §9.5);
-- una riga di supporto: in gioco solo "Acceso alle HH:mm", quando l'ora è nota (in M1 non lo è: §4.3, D-67); negli altri stati la nota dell'API o il testo dello stato, per esempio "Il server risponde, ma la partita non è avviata", seguiti da "Acceso alle HH:mm" se noto [R-11, D-57, D-67]. Il numero dei giocatori non si scrive qui: sta nell'indicatore "Giocatori";
+- una riga di supporto: in gioco solo "Acceso alle HH:mm", quando l'ora è nota (in M1 l'API non la dà: §4.3, D-67); dopo un'analisi, se l'API non la dà e il server è acceso (in gioco o in attesa), l'ora viene da `session.startedAt` e il testo dice da quale analisi: "Acceso alle 12:44 · da analisi delle 21:10" [R-11, D-82]; negli altri stati la nota dell'API o il testo dello stato, per esempio "Il server risponde, ma la partita non è avviata", seguiti da "Acceso alle HH:mm" se noto [R-11, D-57, D-67]. Il numero dei giocatori non si scrive qui: sta nell'indicatore "Giocatori";
 - "Salvato alle …" non sta più qui: compare nel pannello Ultimo log [D-69].
 
 Durante l'avvio compare sotto la riga lo `StartupPanel`, a tutta larghezza: barra di avanzamento determinata (un `<div role="progressbar">` con `aria-valuenow`), fase, percentuale, tempo trascorso e "avvio tipico 3 min" [R-10]. È l'unico resto del vecchio "ciclo di vita" (variante B).
@@ -669,7 +669,7 @@ Indicatori della Home:
 
 | Indicatore | Valore | Riga di supporto | Fonte |
 |---|---|---|---|
-| Stato | etichetta dello stato (§9.4) | in gioco "Acceso alle HH:mm" (se noto); negli altri stati la nota dello stato (D-67) | `status` |
+| Stato | etichetta dello stato (§9.4) | in gioco "Acceso alle HH:mm" (se noto, anche dall'analisi: D-82); negli altri stati la nota dello stato (D-67) | `status`, analisi |
 | Giocatori | `5 / 8` | "Nessun giocatore connesso" se zero | `status` |
 | Ping | `23 ms` | "dal server del sito" e metodo (`tcp` o `feed`) [R-13] | `status.ping` |
 | Mod attive | `1001` | "nel salvataggio"; il confronto con le mod aggiunte dal server è nella pagina Mod (R-30) | `status.activeModCount` |
