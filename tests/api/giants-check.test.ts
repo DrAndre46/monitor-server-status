@@ -5,6 +5,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { SESSION_COOKIE_NAME, createSessionToken } from '../../server/auth/session';
+import { GIANTS_TIMEOUT_MS } from '../../server/sources/giants-web';
 
 const USER = 'utente-finto';
 const SECRET = 'segreto-finto-della-sessione-0123456789';
@@ -112,6 +113,25 @@ describe('GET /api/giants-check (prova temporanea)', () => {
       logActive: true,
     });
     expect(report.logsPage.sizeBytes).toBeGreaterThan(700_000);
+    // Diagnostica (D-79): una voce per risposta GIANTS, nell'ordine delle richieste
+    expect(report.trace).toEqual([
+      {
+        request: 'login',
+        status: 302,
+        redirect: { sameHost: true, path: '/index.html' },
+        setCookies: 1,
+        bytes: 0,
+        page: 'altro',
+      },
+      {
+        request: 'logsPage',
+        status: 200,
+        redirect: null,
+        setCookies: 0,
+        bytes: LOGS_PAGE.byteLength,
+        page: 'log',
+      },
+    ]);
     await expectClean(response);
   });
 
@@ -148,6 +168,123 @@ describe('GET /api/giants-check (prova temporanea)', () => {
     const report = await response.clone().json();
     expect(report.login).toMatchObject({ ok: false, reason: 'LOGIN_FAILED', status: 401 });
     expect(report.logsPage).toBeNull();
+    expect(report.trace).toEqual([
+      { request: 'login', status: 401, redirect: null, setCookies: 0, bytes: 2, page: 'altro' },
+    ]);
     await expectClean(response);
+  });
+});
+
+describe('GET /api/giants-check: diagnostica del login (D-79)', () => {
+  /** Il login risponde con `loginAnswer`; la pagina dei log è sempre la pagina di accesso. */
+  function stubGiants(loginAnswer: () => Response) {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn<typeof globalThis.fetch>(async (input) =>
+        new URL(String(input)).pathname === '/index.html' ? loginAnswer() : loginPageAnswer(),
+      ),
+    );
+  }
+
+  it('un rimando senza cookie: del rimando mostra solo il percorso, mai i parametri', async () => {
+    stubGiants(
+      () =>
+        new Response(null, {
+          status: 302,
+          headers: {
+            Location: '/index.html?username=admin-finto&password=password-admin-finta',
+          },
+        }),
+    );
+    const response = await (await loadHandler())(checkRequest());
+    const report = await response.clone().json();
+
+    expect(report.login).toMatchObject({ ok: true, cookies: [] });
+    expect(report.logsPage).toMatchObject({ ok: false, reason: 'LOGIN_FAILED' });
+    expect(report.trace).toEqual([
+      {
+        request: 'login',
+        status: 302,
+        redirect: { sameHost: true, path: '/index.html' },
+        setCookies: 0,
+        bytes: 0,
+        page: 'altro',
+      },
+      {
+        request: 'logsPage',
+        status: 200,
+        redirect: null,
+        setCookies: 0,
+        bytes: LOGIN_PAGE.length,
+        page: 'accesso',
+      },
+    ]);
+    await expectClean(response);
+  });
+
+  it('una risposta al login che è di nuovo la pagina di accesso si riconosce', async () => {
+    stubGiants(loginPageAnswer);
+    const response = await (await loadHandler())(checkRequest());
+    const report = await response.clone().json();
+
+    expect(report.trace[0]).toEqual({
+      request: 'login',
+      status: 200,
+      redirect: null,
+      setCookies: 0,
+      bytes: LOGIN_PAGE.length,
+      page: 'accesso',
+    });
+    await expectClean(response);
+  });
+
+  it('un rimando verso un altro host dice solo che è un altro host', async () => {
+    stubGiants(
+      () =>
+        new Response(null, {
+          status: 302,
+          headers: { Location: 'http://altro.invalid/entra?password=password-admin-finta' },
+        }),
+    );
+    const response = await (await loadHandler())(checkRequest());
+    const report = await response.clone().json();
+
+    expect(report.login).toMatchObject({ ok: false, reason: 'REDIRECT', status: 302 });
+    expect(report.trace).toEqual([
+      {
+        request: 'login',
+        status: 302,
+        redirect: { sameHost: false, path: '/entra' },
+        setCookies: 0,
+        bytes: 0,
+        page: 'altro',
+      },
+    ]);
+    await expectClean(response);
+  });
+
+  it('una risposta al login che non finisce mai non blocca la prova', async () => {
+    vi.useFakeTimers();
+    try {
+      // Il client annulla il corpo del login; la copia della diagnostica si ferma col timeout
+      stubGiants(
+        () =>
+          new Response(
+            new ReadableStream<Uint8Array>({
+              start(controller) {
+                controller.enqueue(new TextEncoder().encode('<html>'));
+              },
+            }),
+          ),
+      );
+      const pending = (await loadHandler())(checkRequest());
+      await vi.advanceTimersByTimeAsync(GIANTS_TIMEOUT_MS);
+      const report = await (await pending).json();
+
+      expect(report.trace[0]).toMatchObject({ request: 'login', bytes: null, page: null });
+      expect(report.trace[1]).toMatchObject({ request: 'logsPage', page: 'accesso' });
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
