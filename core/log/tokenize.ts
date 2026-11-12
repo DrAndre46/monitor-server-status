@@ -16,8 +16,8 @@ export interface LogMessage {
   /** Ultima riga del messaggio, con continuazioni e call stack. */
   endLine: number;
   /**
-   * `AAAA-MM-GG HH:mm:ss.SSS` come scritto nel log: ora locale del server, senza fuso (01-requisiti.md §0).
-   * `null` per le righe dell'intestazione, che non hanno timestamp.
+   * `AAAA-MM-GG HH:mm:ss.SSS` come scritto nel log, senza fuso: l'ora è in UTC su Bisect (V-13, D-71);
+   * `analyze.ts` la converte in ISO con `SERVER_TIMEZONE`. `null` per le righe dell'intestazione, che non hanno timestamp.
    */
   timestamp: string | null;
   /** `null` per le righe senza livello (`Load mod: X`, `[TAG] testo`, …). */
