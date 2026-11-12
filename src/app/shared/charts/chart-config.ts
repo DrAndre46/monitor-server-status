@@ -1,4 +1,4 @@
-import type { ChartConfiguration, TooltipItem } from 'chart.js';
+import type { ChartConfiguration, Scale, TooltipItem } from 'chart.js';
 import type { BarSpec, ChartSpec, ColorToken, DoughnutSpec } from './chart-spec';
 
 // Solo tipi da chart.js: questo file non porta la libreria nel bundle iniziale (§9.7)
@@ -18,9 +18,19 @@ export type ChartConfig = ChartConfiguration<'doughnut' | 'bar'>;
 
 /** Nomi delle mod più lunghi di così si accorciano sull'asse: il nome intero resta nella legenda HTML. */
 export const MAX_AXIS_LABEL = 22;
+/** Anche su un grafico stretto restano almeno questi caratteri. */
+export const MIN_AXIS_LABEL = 8;
 
-function shorten(text: string): string {
-  return text.length > MAX_AXIS_LABEL ? `${text.slice(0, MAX_AXIS_LABEL - 1)}…` : text;
+// Chart.js lascia ai nomi circa il 40% della larghezza e, se non ci stanno, li taglia a sinistra: a 360 px
+// «FS25_Fendt_900_VarioS…» perdeva l'inizio. Si accorcia noi, in proporzione alla larghezza del grafico
+// (circa 6,5 px per carattere a 12 px di testo), così il taglio cade a destra con i puntini
+function axisLabelChars(chartWidth: number): number {
+  const fit = Math.floor((chartWidth * 0.35) / 6.5);
+  return Math.min(MAX_AXIS_LABEL, Math.max(MIN_AXIS_LABEL, fit));
+}
+
+function shorten(text: string, max: number): string {
+  return text.length > max ? `${text.slice(0, max - 1)}…` : text;
 }
 
 /** Configurazione di Chart.js per il grafico descritto da `spec`, con tutti i colori presi dal tema. */
@@ -115,7 +125,10 @@ function barScales(labels: readonly string[], theme: ChartTheme): BarScales {
       ticks: {
         color: theme.color('--text'),
         font: { family: theme.fontFamily },
-        callback: (_value, index) => shorten(labels[index] ?? ''),
+        // `this` è l'asse: da lì si legge la larghezza del grafico, che cambia con lo schermo
+        callback(this: Scale, _value, index) {
+          return shorten(labels[index] ?? '', axisLabelChars(this.chart.width));
+        },
       },
     },
   };

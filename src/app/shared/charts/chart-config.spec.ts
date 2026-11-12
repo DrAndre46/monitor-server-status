@@ -1,7 +1,9 @@
-import type { TooltipItem, TooltipModel } from 'chart.js';
+import type { Scale, TooltipItem, TooltipModel } from 'chart.js';
 import { describe, expect, it } from 'vitest';
 import {
   MAX_AXIS_LABEL,
+  MIN_AXIS_LABEL,
+  type BarConfig,
   buildBarConfig,
   buildChartConfig,
   buildDoughnutConfig,
@@ -112,15 +114,25 @@ describe('buildBarConfig', () => {
     });
   });
 
-  it('accorcia sull’asse i nomi lunghi; il tooltip mostra quello intero', () => {
+  // Chart.js chiama la callback sull'asse: qui basta un asse finto con la larghezza del grafico
+  const axisLabel = (cfg: BarConfig, width: number, index = 0): string =>
+    String(
+      cfg.options?.scales?.['y']?.ticks?.callback?.call(
+        { chart: { width } } as unknown as Scale,
+        index,
+        index,
+        [],
+      ),
+    );
+
+  it('accorcia sull’asse i nomi lunghi, con i puntini; il tooltip mostra quello intero', () => {
     const long = 'FS25_UnaModConUnNomeTecnicoLunghissimo';
     const longConfig = buildBarConfig(buildTopModsChart([report(long, { alto: 1 })]), THEME);
-    const ticks = longConfig.options?.scales?.['y']?.ticks;
-    const label = ticks?.callback?.call({} as never, 0, 0, []);
+    const label = axisLabel(longConfig, 600);
 
-    expect(String(label)).toHaveLength(MAX_AXIS_LABEL);
-    expect(String(label).endsWith('…')).toBe(true);
-    expect(long.startsWith(String(label).slice(0, -1))).toBe(true);
+    expect(label).toHaveLength(MAX_AXIS_LABEL);
+    expect(label.endsWith('…')).toBe(true);
+    expect(long.startsWith(label.slice(0, -1))).toBe(true);
     const tooltip = longConfig.options?.plugins?.tooltip?.callbacks;
     const model = {} as TooltipModel<'bar'>;
     const item = {
@@ -132,10 +144,17 @@ describe('buildBarConfig', () => {
     expect(tooltip?.label?.call(model, item)).toBe('Alto 1');
   });
 
-  it('non accorcia i nomi corti', () => {
-    const label = config.options?.scales?.['y']?.ticks?.callback?.call({} as never, 0, 0, []);
+  it('su un grafico stretto (telefono) accorcia di più, ma mai sotto il minimo', () => {
+    const long = 'FS25_Fendt_900_VarioS4_edit';
+    const longConfig = buildBarConfig(buildTopModsChart([report(long, { alto: 1 })]), THEME);
 
-    expect(label).toBe('FS25_Crai2');
+    expect(axisLabel(longConfig, 296).length).toBeLessThan(axisLabel(longConfig, 600).length);
+    expect(axisLabel(longConfig, 296)).toBe('FS25_Fendt_900…');
+    expect(axisLabel(longConfig, 40)).toHaveLength(MIN_AXIS_LABEL);
+  });
+
+  it('non accorcia i nomi corti', () => {
+    expect(axisLabel(config, 296)).toBe('FS25_Crai2');
   });
 
   it('buildChartConfig sceglie la configurazione in base al tipo di grafico', () => {
