@@ -1,3 +1,5 @@
+<!-- Titolo del grafico, a tutta larghezza sopra il resto -->
+<p class="title">{{ spec().title }}</p>
 <!-- Chart.js prende la misura dal riquadro: il canvas deve stare da solo in un contenitore posizionato -->
 <div class="frame">
   <canvas #canvas role="img" [attr.aria-label]="spec().ariaLabel"></canvas>
@@ -5,9 +7,9 @@
 </div>
 <!-- Legenda in HTML al posto di quella di Chart.js: si legge anche con uno screen reader (§9.7) -->
 <div class="legend">
-  <p class="title">{{ spec().title }}</p>
+  @if (segments(); as items) {
   <ul class="items">
-    @for (segment of spec().segments; track segment.label) {
+    @for (segment of items; track segment.label) {
     <li class="item">
       <span class="swatch" [style.background-color]="swatch(segment.color)"></span>
       <!-- Etichetta come testo semplice: lo spazio prima del numero resta anche per gli screen reader -->
@@ -15,4 +17,23 @@
     </li>
     }
   </ul>
+  } @else {
+  <ul class="rows">
+    @for (row of rows(); track row.label) {
+    <li class="row">
+      <span class="head">
+        <span class="name">{{ row.label }}</span> <strong class="value">{{ row.total }}</strong>
+      </span>
+      <span class="parts">
+        @for (part of row.parts; track part.label) {
+        <span class="part">
+          <span class="swatch" [style.background-color]="swatch(part.color)"></span>
+          {{ part.label }} <strong class="value">{{ part.value }}</strong>
+        </span>
+        }
+      </span>
+    </li>
+    }
+  </ul>
+  }
 </div>

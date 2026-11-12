@@ -1,7 +1,15 @@
 import type { TooltipItem, TooltipModel } from 'chart.js';
 import { describe, expect, it } from 'vitest';
-import { buildChartConfig, type ChartTheme } from './chart-config';
+import {
+  MAX_AXIS_LABEL,
+  buildBarConfig,
+  buildChartConfig,
+  buildDoughnutConfig,
+  type ChartTheme,
+} from './chart-config';
+import { report } from '../../core/analysis.testing';
 import { sampleDoughnut } from './chart-spec.testing';
+import { buildTopModsChart } from './top-mods-chart';
 
 // Tema finto: ogni colore dice da quale variabile arriva, così si vede che nessuno è scritto a mano
 const THEME: ChartTheme = {
@@ -18,8 +26,8 @@ function colorValues(value: unknown, key = ''): string[] {
   return Object.entries(value).flatMap(([name, item]) => colorValues(item, name));
 }
 
-describe('buildChartConfig', () => {
-  const config = buildChartConfig(sampleDoughnut(5, 8), THEME);
+describe('buildDoughnutConfig', () => {
+  const config = buildDoughnutConfig(sampleDoughnut(5, 8), THEME);
 
   it('mette etichette, valori e colori degli spicchi nella ciambella', () => {
     const [dataset] = config.data.datasets;
@@ -56,7 +64,87 @@ describe('buildChartConfig', () => {
   });
 
   it("lascia l'animazione predefinita e la spegne se il sistema chiede meno movimento", () => {
-    const still = buildChartConfig(sampleDoughnut(5, 8), { ...THEME, reducedMotion: true });
+    const still = buildDoughnutConfig(sampleDoughnut(5, 8), { ...THEME, reducedMotion: true });
+
+    expect(config.options).not.toHaveProperty('animation');
+    expect(still.options?.animation).toBe(false);
+  });
+});
+
+describe('buildBarConfig', () => {
+  const spec = buildTopModsChart([
+    report('FS25_Crai2', { alto: 60, medio: 40, basso: 18 }),
+    report('FS25_EsempioMod', { alto: 30, medio: 10, basso: 24 }),
+  ]);
+  const config = buildBarConfig(spec, THEME);
+
+  it('è un grafico a barre orizzontali impilate, una barra per mod', () => {
+    expect(config.type).toBe('bar');
+    expect(config.options?.indexAxis).toBe('y');
+    expect(config.data.labels).toEqual(['FS25_Crai2', 'FS25_EsempioMod']);
+    expect(config.options?.scales?.['x']).toMatchObject({ stacked: true, display: false });
+    expect(config.options?.scales?.['y']).toMatchObject({ stacked: true });
+  });
+
+  it('ha una serie per impatto, con i valori di ogni mod nell’ordine delle barre', () => {
+    const datasets = config.data.datasets;
+
+    expect(datasets.map((dataset) => dataset.label)).toEqual(['Alto', 'Medio', 'Basso']);
+    expect(datasets.map((dataset) => dataset.data)).toEqual([
+      [60, 30],
+      [40, 10],
+      [18, 24],
+    ]);
+    expect(datasets.map((dataset) => dataset.backgroundColor)).toEqual([
+      'colore(--impact-high)',
+      'colore(--impact-medium)',
+      'colore(--impact-low)',
+    ]);
+  });
+
+  it('prende ogni colore dal tema, assi e tooltip compresi: nessun colore scritto a mano (§9.7)', () => {
+    const colors = colorValues(config);
+
+    expect(colors.length).toBeGreaterThanOrEqual(10);
+    expect(colors.every((color) => /^colore\(--[a-z-]+\)$/.test(color))).toBe(true);
+    expect(config.options?.scales?.['y']).toMatchObject({
+      ticks: { color: 'colore(--text)', font: { family: 'font-di-prova' } },
+    });
+  });
+
+  it('accorcia sull’asse i nomi lunghi; il tooltip mostra quello intero', () => {
+    const long = 'FS25_UnaModConUnNomeTecnicoLunghissimo';
+    const longConfig = buildBarConfig(buildTopModsChart([report(long, { alto: 1 })]), THEME);
+    const ticks = longConfig.options?.scales?.['y']?.ticks;
+    const label = ticks?.callback?.call({} as never, 0, 0, []);
+
+    expect(String(label)).toHaveLength(MAX_AXIS_LABEL);
+    expect(String(label).endsWith('…')).toBe(true);
+    expect(long.startsWith(String(label).slice(0, -1))).toBe(true);
+    const tooltip = longConfig.options?.plugins?.tooltip?.callbacks;
+    const model = {} as TooltipModel<'bar'>;
+    const item = {
+      label: long,
+      dataset: { label: 'Alto' },
+      formattedValue: '1',
+    } as TooltipItem<'bar'>;
+    expect(tooltip?.title?.call(model, [item])).toBe(long);
+    expect(tooltip?.label?.call(model, item)).toBe('Alto 1');
+  });
+
+  it('non accorcia i nomi corti', () => {
+    const label = config.options?.scales?.['y']?.ticks?.callback?.call({} as never, 0, 0, []);
+
+    expect(label).toBe('FS25_Crai2');
+  });
+
+  it('buildChartConfig sceglie la configurazione in base al tipo di grafico', () => {
+    expect(buildChartConfig(spec, THEME).type).toBe('bar');
+    expect(buildChartConfig(sampleDoughnut(5, 8), THEME).type).toBe('doughnut');
+  });
+
+  it('spegne l’animazione se il sistema chiede meno movimento', () => {
+    const still = buildBarConfig(spec, { ...THEME, reducedMotion: true });
 
     expect(config.options).not.toHaveProperty('animation');
     expect(still.options?.animation).toBe(false);

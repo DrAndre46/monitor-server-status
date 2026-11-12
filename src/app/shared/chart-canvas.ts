@@ -6,6 +6,7 @@ import {
   ElementRef,
   InjectionToken,
   afterNextRender,
+  computed,
   effect,
   inject,
   input,
@@ -14,7 +15,14 @@ import {
 } from '@angular/core';
 import type { DrawnChart } from './chart-setup';
 import { buildChartConfig, type ChartConfig, type ChartTheme } from './charts/chart-config';
-import type { ChartSpec, ColorToken } from './charts/chart-spec';
+import type { ChartSegment, ChartSpec, ColorToken } from './charts/chart-spec';
+
+/** Riga della legenda delle barre: il nome, il totale e le parti per impatto con il loro colore. */
+interface LegendRow {
+  readonly label: string;
+  readonly total: number;
+  readonly parts: readonly ChartSegment[];
+}
 
 /** Disegna un grafico su un canvas: in produzione con Chart.js, nei test con un finto. */
 export type ChartDrawer = (canvas: HTMLCanvasElement, config: ChartConfig) => DrawnChart;
@@ -29,7 +37,7 @@ export const CHART_LOADER = new InjectionToken<() => Promise<ChartDrawer>>('CHAR
 });
 
 /**
- * Grafico Chart.js con la sua legenda HTML (02-design.md §9.7, D-63).
+ * Grafico Chart.js con la sua legenda HTML (02-design.md §9.7, D-63): una ciambella o barre orizzontali.
  * Il canvas ha `role="img"` e un `aria-label`; la legenda ripete etichette e numeri, quindi il colore
  * non è l'unico indicatore (P-08). Il contenuto (`<ng-content>`) va al centro della ciambella.
  * I colori si leggono dalle variabili CSS e si rileggono quando il sistema cambia tema.
@@ -39,9 +47,32 @@ export const CHART_LOADER = new InjectionToken<() => Promise<ChartDrawer>>('CHAR
   templateUrl: './chart-canvas.html',
   styleUrl: './chart-canvas.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  // Le barre occupano tutta la larghezza, con un'altezza di una riga per barra (chart-canvas.css)
+  host: { '[class.bar]': 'isBar()', '[style.--chart-rows]': 'rowCount()' },
 })
 export class ChartCanvas {
   readonly spec = input.required<ChartSpec>();
+
+  // Il template non può restringere il tipo di `spec`: due computed danno già la parte giusta, o null
+  protected readonly segments = computed(() => {
+    const spec = this.spec();
+    return spec.type === 'doughnut' ? spec.segments : null;
+  });
+  protected readonly rows = computed<readonly LegendRow[]>(() => {
+    const spec = this.spec();
+    if (spec.type !== 'bar') return [];
+    return spec.rows.map((row) => ({
+      label: row.label,
+      total: row.values.reduce((sum, value) => sum + value, 0),
+      parts: spec.series.map((series, index) => ({
+        label: series.label,
+        value: row.values[index] ?? 0,
+        color: series.color,
+      })),
+    }));
+  });
+  protected readonly isBar = computed(() => this.spec().type === 'bar');
+  protected readonly rowCount = computed(() => this.rows().length);
 
   private readonly canvas = viewChild.required<ElementRef<HTMLCanvasElement>>('canvas');
   private readonly document = inject(DOCUMENT);
