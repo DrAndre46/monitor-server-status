@@ -34,14 +34,12 @@
   gap: var(--space-4);
 }
 
-/* Da 900 px: due colonne uguali. In M1 la Mappa sta nella colonna di destra e quella di sinistra resta
-   vuota, in attesa del pannello «Ultimo log» (T-23, D-67 punto 5): per questo la colonna è fissata */
+/* Da 900 px: due colonne uguali, «Ultimo log» a sinistra e la Mappa a destra (D-67, D-69).
+   align-items: start: i due pannelli non si allungano alla stessa altezza, così la Mappa non si vuota
+   quando l'analisi allunga l'Ultimo log */
 @media (min-width: 900px) {
   .panels {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  app-server-summary {
-    grid-column: 2;
+    align-items: start;
   }
 }

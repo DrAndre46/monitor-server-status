@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { describe, expect, it } from 'vitest';
 import type { ServerState, StatusResponse } from '../../../shared/api-types';
-import { StatusKpi } from './status-kpi';
+import { StatusKpi, type StartFromAnalysis } from './status-kpi';
 
 const SERVER = { name: 'Partita', mapName: 'Illschwang', version: '1.0', slotsTotal: 8 };
 
@@ -21,10 +21,15 @@ function status(state: ServerState, overrides: Partial<StatusResponse> = {}): St
   };
 }
 
-async function render(value: StatusResponse | null, stale = false): Promise<HTMLElement> {
+async function render(
+  value: StatusResponse | null,
+  stale = false,
+  startFromAnalysis: StartFromAnalysis | null = null,
+): Promise<HTMLElement> {
   const fixture = TestBed.createComponent(StatusKpi);
   fixture.componentRef.setInput('status', value);
   fixture.componentRef.setInput('stale', stale);
+  fixture.componentRef.setInput('startFromAnalysis', startFromAnalysis);
   await fixture.whenStable();
   return fixture.nativeElement as HTMLElement;
 }
@@ -154,5 +159,52 @@ describe('StatusKpi', () => {
     const element = await render(null, true);
 
     expect(text(element.querySelector('.support'))).toBe('Nessun dato disponibile');
+  });
+});
+
+// «Acceso alle» dall'analisi del log (R-11, D-82): orari locali del computer di prova
+describe('StatusKpi, avvio dall’analisi del log', () => {
+  const fromAnalysis: StartFromAnalysis = {
+    startedAt: new Date(2026, 10, 12, 12, 44).toISOString(),
+    analyzedAt: new Date(2026, 10, 12, 21, 8).toISOString(),
+  };
+  const support = (element: HTMLElement): string => text(element.querySelector('.support'));
+
+  it.each<[ServerState, string]>([
+    ['IN_GIOCO', 'Acceso alle 12:44 · da analisi delle 21:08'],
+    [
+      'IN_ATTESA',
+      'Tempo di gioco in pausa: nessun giocatore · Acceso alle 12:44 · da analisi delle 21:08',
+    ],
+  ])('a server acceso (%s) mostra l’avvio con l’ora dell’analisi', async (state, expected) => {
+    const notes = state === 'IN_ATTESA' ? ['Tempo di gioco in pausa: nessun giocatore'] : [];
+    const element = await render(status(state, { notes }), false, fromAnalysis);
+
+    expect(support(element)).toBe(expected);
+  });
+
+  it.each<ServerState>(['IN_AVVIO', 'FERMA', 'IRRAGGIUNGIBILE'])(
+    'con lo stato %s non mostra l’avvio di un’analisi che può essere vecchia',
+    async (state) => {
+      const element = await render(status(state), false, fromAnalysis);
+
+      expect(support(element)).not.toContain('Acceso alle');
+    },
+  );
+
+  it('l’ora che dà l’API vale più di quella dell’analisi, senza dicitura', async () => {
+    const element = await render(
+      status('IN_GIOCO', { runningSince: new Date(2026, 10, 12, 8, 23).toISOString() }),
+      false,
+      fromAnalysis,
+    );
+
+    expect(support(element)).toBe('Acceso alle 08:23');
+  });
+
+  it('senza analisi la riga di supporto resta com’era', async () => {
+    const element = await render(status('IN_GIOCO'), false, null);
+
+    expect(support(element)).toBe('');
   });
 });
