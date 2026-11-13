@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatSize, formatTime } from './format';
+import { formatSize, formatTime, formatTimeOnDay, normalizeSearch } from './format';
 
 describe('formatTime', () => {
   it('mostra ore e minuti nel fuso del browser, a 24 ore', () => {
@@ -26,5 +26,31 @@ describe('formatSize', () => {
     expect(formatSize(807_000)).toBe('788 KB');
     expect(formatSize(1.2 * 1024 * 1024)).toBe('1,2 MB');
     expect(formatSize(8 * 1024 * 1024)).toBe('8 MB');
+  });
+});
+
+describe('formatTimeOnDay', () => {
+  const reference = new Date(2026, 10, 12, 21, 8).toISOString();
+
+  it('nello stesso giorno del riferimento mostra solo l’ora', () => {
+    expect(formatTimeOnDay(new Date(2026, 10, 12, 7, 5).toISOString(), reference)).toBe('07:05');
+  });
+
+  it('in un altro giorno mette giorno e mese davanti all’ora (P-09)', () => {
+    expect(formatTimeOnDay(new Date(2026, 10, 10, 19, 2).toISOString(), reference)).toBe(
+      '10/11 19:02',
+    );
+  });
+
+  it('senza orario o con un testo non valido dà null; con un riferimento non valido solo l’ora', () => {
+    expect(formatTimeOnDay(null, reference)).toBeNull();
+    expect(formatTimeOnDay('ieri sera', reference)).toBeNull();
+    expect(formatTimeOnDay(new Date(2026, 10, 10, 19, 2).toISOString(), 'oggi')).toBe('19:02');
+  });
+});
+
+describe('normalizeSearch', () => {
+  it('toglie maiuscole e accenti', () => {
+    expect(normalizeSearch('Città Grande')).toBe('citta grande');
   });
 });

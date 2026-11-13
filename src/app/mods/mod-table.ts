@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, input, output, signal } from '@angular/core';
 import type { LogAnalysis, ModReport, ModsResponse } from '../../../shared/api-types';
+import { normalizeSearch } from '../shared/format';
 import { Icon } from '../shared/icon';
 import { Panel } from '../shared/panel';
 
@@ -36,11 +37,6 @@ const NONE: Readonly<Record<ModStatusFilter, string>> = {
 // Ora locale del browser, 24 ore, come la topbar (D-71)
 const TIME = new Intl.DateTimeFormat('it-IT', { hour: '2-digit', minute: '2-digit' });
 
-// Senza maiuscole né accenti: «citta» trova anche «Città»
-function normalize(text: string): string {
-  return text.normalize('NFD').replace(/\p{M}/gu, '').toLocaleLowerCase('it-IT');
-}
-
 function row(
   name: string,
   title: string | null,
@@ -49,7 +45,7 @@ function row(
 ): ModRow {
   // Un titolo vuoto nel feed non è un titolo: «—», come un dato che manca (P-09)
   const shownTitle = title === null || title.trim() === '' ? null : title;
-  const searchText = normalize(`${shownTitle ?? ''}\n${name}`);
+  const searchText = normalizeSearch(`${shownTitle ?? ''}\n${name}`);
   return { name, title: shownTitle, author, version, isDlc: name.startsWith('pdlc_'), searchText };
 }
 
@@ -100,7 +96,7 @@ export class ModTable {
 
   protected readonly visibleRows = computed<ModRow[]>(() => {
     const rows = this.rows() ?? [];
-    const query = normalize(this.query().trim());
+    const query = normalizeSearch(this.query().trim());
     return query === '' ? rows : rows.filter((r) => r.searchText.includes(query));
   });
 
