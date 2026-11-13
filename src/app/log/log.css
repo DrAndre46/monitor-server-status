@@ -4,9 +4,10 @@
   min-width: 0;
 }
 
-/* Occupa lo spazio libero dell'intestazione con il testo a sinistra, come l'ora della lettura nella pagina Mod */
+/* Occupa lo spazio libero dell'intestazione con il testo a sinistra; a 360 px, con il nome del file, non c'è posto
+   accanto al titolo (base di 14rem) e va a capo sotto, invece di spezzarsi su tre righe */
 .read-at {
-  flex: 1 1 0;
+  flex: 1 1 14rem;
   min-width: 0;
   color: var(--text-muted);
   font-size: 0.875rem;
