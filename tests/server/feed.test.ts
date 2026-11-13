@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { inspect } from 'node:util';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { parseFeed } from '../../core/feed/parse-feed';
+import { parseSavegame } from '../../core/savegame/parse-savegame';
 import {
   FEED_MAX_BYTES,
   FEED_TIMEOUT_MS,
@@ -11,6 +12,7 @@ import {
   MAP_MAX_BYTES,
   fetchFeed,
   fetchMap,
+  fetchSavegame,
   type FeedErrorReason,
 } from '../../server/sources/feed';
 
@@ -24,6 +26,8 @@ const SECRETS = ['token-finto-0123', 'giants.example.test', '8080', 'code='];
 const fixtures = fileURLToPath(new URL('../fixtures', import.meta.url));
 // Byte esatti del fixture, BOM iniziale compreso, come li manderebbe il server
 const FEED_BYTES = readFileSync(join(fixtures, 'feed-acceso.xml'));
+// Come sopra: il salvataggio ha il BOM e fine riga CRLF
+const SAVEGAME_BYTES = readFileSync(join(fixtures, 'careerSavegame.xml'));
 
 type FetchImpl = (input: string | URL | Request, init?: RequestInit) => Promise<Response>;
 
@@ -508,5 +512,97 @@ describe('fetchMap: limite di 4 MB', () => {
     const fetch = fakeFetch(async () => new Response(null, { headers }));
     const error = await expectFeedError(fetchFeed(CONFIG, { fetch }), 'TOO_LARGE');
     expect(error.message).toBe('Risposta del feed oltre il limite di 8 MB');
+  });
+});
+
+describe('fetchSavegame: lettura riuscita (T-26)', () => {
+  it('chiede il salvataggio con il codice e restituisce il testo, che parseSavegame legge', async () => {
+    const fetch = fakeFetch(async () => new Response(SAVEGAME_BYTES, { status: 200 }));
+    const xml = await fetchSavegame(CONFIG, { fetch });
+
+    const url = new URL(String(fetch.mock.calls[0]?.[0]));
+    expect(url.origin).toBe('http://giants.example.test:8080');
+    // Richiesta DA VERIFICARE (V-10): il test fissa l'ipotesi, così un cambio è voluto e passa da qui
+    expect(url.pathname).toBe('/feed/dedicated-server-savegame.html');
+    expect(Object.fromEntries(url.searchParams)).toEqual({
+      code: 'token-finto-0123',
+      file: 'careerSavegame',
+    });
+
+    expect(xml.startsWith('\uFEFF')).toBe(true); // il BOM resta, come lo manda il server
+    expect(parseSavegame(xml).mods).toHaveLength(1001);
+  });
+
+  it('è una richiesta di sola lettura: GET, senza corpo, senza reindirizzamenti e con un segnale per il timeout', async () => {
+    const fetch = fakeFetch(async () => new Response('<careerSavegame/>'));
+    await fetchSavegame(CONFIG, { fetch });
+    const init = fetch.mock.calls[0]?.[1];
+    expect(init?.redirect).toBe('manual');
+    expect(init?.signal).toBeInstanceOf(AbortSignal);
+    expect(init?.method ?? 'GET').toBe('GET');
+    expect(init?.body).toBeUndefined();
+  });
+
+  it('rimette insieme un salvataggio arrivato in più pezzi, anche a metà di un carattere', async () => {
+    const bytes = encode('<careerSavegame title="Città"/>');
+    const split = bytes.indexOf(0xc3) + 1;
+    const body = streamingBody([bytes.slice(0, split), bytes.slice(split)], { close: true });
+    const fetch = fakeFetch(async () => new Response(body));
+    expect(await fetchSavegame(CONFIG, { fetch })).toBe('<careerSavegame title="Città"/>');
+  });
+
+  it('usa il fetch globale se non ne riceve uno', async () => {
+    const fetch = fakeFetch(async () => new Response('<careerSavegame/>'));
+    vi.stubGlobal('fetch', fetch);
+    await fetchSavegame(CONFIG);
+    expect(fetch).toHaveBeenCalledOnce();
+  });
+});
+
+describe('fetchSavegame: errori tipizzati senza segreti (T-26)', () => {
+  it('interrompe la richiesta senza risposta allo scadere dei 5 s', async () => {
+    vi.useFakeTimers();
+    const result = expectFeedError(fetchSavegame(CONFIG, { fetch: hangingFetch() }), 'TIMEOUT');
+    await vi.advanceTimersByTimeAsync(FEED_TIMEOUT_MS);
+    await result;
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it('trasforma un errore di rete in NETWORK, senza indirizzo né codice del feed', async () => {
+    const cause = Object.assign(
+      new Error(
+        'connect ECONNREFUSED http://giants.example.test:8080/feed/dedicated-server-savegame.html?code=token-finto-0123',
+      ),
+      { code: 'ECONNREFUSED' },
+    );
+    const fetch = fakeFetch(async () => {
+      throw new TypeError('fetch failed', { cause });
+    });
+    const error = await expectFeedError(fetchSavegame(CONFIG, { fetch }), 'NETWORK');
+    expect(error.code).toBe('ECONNREFUSED');
+  });
+
+  it('segnala lo stato HTTP e chiude il corpo', async () => {
+    const onCancel = vi.fn();
+    const body = streamingBody([encode('pagina di errore')], { onCancel });
+    const fetch = fakeFetch(async () => new Response(body, { status: 404 }));
+    const error = await expectFeedError(fetchSavegame(CONFIG, { fetch }), 'HTTP_STATUS');
+    expect(error.status).toBe(404);
+    expect(onCancel).toHaveBeenCalledOnce();
+  });
+
+  it('non segue un reindirizzamento', async () => {
+    const headers = { Location: 'http://altro.example.test/?code=token-finto-0123' };
+    const fetch = fakeFetch(async () => new Response(null, { status: 302, headers }));
+    await expectFeedError(fetchSavegame(CONFIG, { fetch }), 'REDIRECT');
+    expect(fetch).toHaveBeenCalledOnce();
+  });
+
+  it('rifiuta una risposta oltre 8 MB, anche senza Content-Length', async () => {
+    const onCancel = vi.fn();
+    const body = streamingBody([new Uint8Array(FEED_MAX_BYTES), new Uint8Array(1)], { onCancel });
+    const fetch = fakeFetch(async () => new Response(body));
+    await expectFeedError(fetchSavegame(CONFIG, { fetch }), 'TOO_LARGE');
+    expect(onCancel).toHaveBeenCalledOnce();
   });
 });

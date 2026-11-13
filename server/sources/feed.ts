@@ -1,6 +1,6 @@
 // Lettura del feed dell'interfaccia GIANTS (T-09; R-10, R-13, P-04; 02-design.md §4.1, §6.4; D-53)
-// e dell'immagine della mappa (T-14; R-12; D-62). Solo I/O: il testo del feed lo analizza
-// `parseFeed` di core/.
+// e dell'immagine della mappa (T-14; R-12; D-62), più il salvataggio `careerSavegame` (T-26; R-32, R-33; V-10).
+// Solo I/O: il testo del feed lo analizza `parseFeed` di core/, quello del salvataggio `parseSavegame`.
 // L'indirizzo contiene il codice del feed: gli errori si scrivono qui da zero e non riportano mai
 // messaggio o `cause` dell'errore di fetch, che possono contenere host, porta o l'URL intero.
 
@@ -15,6 +15,11 @@ export const MAP_MAX_BYTES = 4 * 1024 * 1024;
 
 const FEED_PATH = '/feed/dedicated-server-stats.xml';
 const MAP_PATH = '/feed/dedicated-server-stats-map.jpg';
+// Richiesta del salvataggio: DA VERIFICARE (V-10). È un'ipotesi, dalla forma dei link dei feed GIANTS (FS19/22),
+// scelta da Andrea il 2026-11-13 e mai provata su questo server né su FS25: indirizzo e parametri stanno solo qui,
+// così la prova reale (con il suo permesso) cambia due righe. Il codice del feed è lo stesso di feed e mappa.
+const SAVEGAME_PATH = '/feed/dedicated-server-savegame.html';
+const SAVEGAME_PARAMS = { file: 'careerSavegame' };
 // Dimensione e qualità di R-12: il peso dell'immagine si annota al primo deploy (V-8)
 const MAP_PARAMS = { quality: '60', size: '512' };
 // Ogni JPG inizia con questi byte (inizio immagine FF D8, poi un altro marcatore FF)
@@ -97,6 +102,19 @@ export async function fetchFeed(
   return { xml: new TextDecoder('utf-8', { ignoreBOM: true }).decode(bytes), responseMs };
 }
 
+/**
+ * Legge il salvataggio `careerSavegame` dal feed web (R-33, D-70; richiesta esatta DA VERIFICARE, V-10).
+ * Restituisce il testo così come arriva, BOM compreso: `parseSavegame` lo tollera. Stesse protezioni del feed:
+ * timeout, nessun reindirizzamento, risposta massima di 8 MB; in caso di problemi lancia sempre un `FeedError`.
+ */
+export async function fetchSavegame(
+  config: Pick<Config, 'giantsBaseUrl' | 'feedToken'>,
+  deps: FeedDeps = {},
+): Promise<string> {
+  const { bytes } = await fetchLimited(savegameUrl(config), FEED_MAX_BYTES, deps);
+  return new TextDecoder('utf-8', { ignoreBOM: true }).decode(bytes);
+}
+
 /** Legge l'immagine della mappa (R-12, D-62): restituisce solo un JPG, altrimenti un `FeedError`. */
 export async function fetchMap(
   config: Pick<Config, 'giantsBaseUrl' | 'feedToken'>,
@@ -141,6 +159,13 @@ async function fetchLimited(url: URL, maxBytes: number, deps: FeedDeps): Promise
 function feedUrl(config: Pick<Config, 'giantsBaseUrl' | 'feedToken'>): URL {
   const url = new URL(FEED_PATH, config.giantsBaseUrl);
   url.searchParams.set('code', config.feedToken);
+  return url;
+}
+
+function savegameUrl(config: Pick<Config, 'giantsBaseUrl' | 'feedToken'>): URL {
+  const url = new URL(SAVEGAME_PATH, config.giantsBaseUrl);
+  url.searchParams.set('code', config.feedToken);
+  for (const [name, value] of Object.entries(SAVEGAME_PARAMS)) url.searchParams.set(name, value);
   return url;
 }
 
