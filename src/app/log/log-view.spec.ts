@@ -72,7 +72,9 @@ describe('buildLogIndex', () => {
   });
 
   it('per un non classificato il titolo è la prima riga del primo esempio e l’impatto è null', () => {
-    const entry = buildLogIndex([unclassified('FS25_Crai2', 'Qualcosa di mai visto\nseconda riga')])[0];
+    const entry = buildLogIndex([
+      unclassified('FS25_Crai2', 'Qualcosa di mai visto\nseconda riga'),
+    ])[0];
 
     expect(entry?.title).toBe('Qualcosa di mai visto');
     expect(entry?.impact).toBeNull();

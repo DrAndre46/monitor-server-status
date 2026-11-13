@@ -130,10 +130,7 @@ function compareMods(a: LogModView, b: LogModView): number {
  * Le sezioni della pagina (R-43, D-83): i gruppi che passano i filtri, uniti per mod e ordinati come R-31.
  * Dentro ogni mod i gruppi restano nell'ordine dell'API (impatto, poi conteggio): non si riordinano.
  */
-export function buildLogView(
-  entries: readonly LogEntry[],
-  filters: LogFilterState,
-): LogModView[] {
+export function buildLogView(entries: readonly LogEntry[], filters: LogFilterState): LogModView[] {
   const byMod = new Map<string, LogEntry[]>();
   for (const entry of entries) {
     if (!matchesFilters(entry, filters)) continue;
@@ -168,9 +165,7 @@ export function modOptions(entries: readonly LogEntry[], selected: string | null
 
 /** I livelli presenti nei gruppi (`Error`, `Warning (percorso)`, …), in ordine alfabetico. */
 export function levelOptions(entries: readonly LogEntry[]): string[] {
-  return [...new Set(entries.map((entry) => entry.group.level))].sort((a, b) =>
-    a.localeCompare(b),
-  );
+  return [...new Set(entries.map((entry) => entry.group.level))].sort((a, b) => a.localeCompare(b));
 }
 
 /** Come si è arrivati alla mod di un gruppo, in parole (R-42, P-09). */

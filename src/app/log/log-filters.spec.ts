@@ -101,13 +101,7 @@ describe('LogFilters', () => {
     const { fixture } = await render();
     const options = Array.from(root(fixture).querySelectorAll('.option')).map((o) => text(o));
 
-    expect(options).toEqual([
-      'Tutti 175',
-      'Alto 125',
-      'Medio 40',
-      'Basso 3',
-      'Non classificati 7',
-    ]);
+    expect(options).toEqual(['Tutti 175', 'Alto 125', 'Medio 40', 'Basso 3', 'Non classificati 7']);
   });
 
   it('il pulsante dell’impatto scelto è selezionato', async () => {

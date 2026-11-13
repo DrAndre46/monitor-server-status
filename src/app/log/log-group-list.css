@@ -1,0 +1,189 @@
+/* min-width: 0 lascia stringere l'elenco nel pannello: niente scroll orizzontale a 360 px (R-06) */
+:host {
+  display: block;
+  min-width: 0;
+}
+
+ul,
+ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.mods {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.mod {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+/* Intestazione di una mod o di un gruppo: freccia e contenuto; la freccia è disegnata col CSS (D-29) */
+.head {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: start;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  cursor: pointer;
+  list-style: none;
+}
+
+.head::-webkit-details-marker {
+  display: none;
+}
+
+.head::before {
+  content: '';
+  width: 0.5rem;
+  height: 0.5rem;
+  margin-top: 0.4rem;
+  border-right: 2px solid var(--text-muted);
+  border-bottom: 2px solid var(--text-muted);
+  transform: rotate(-45deg);
+}
+
+details[open] > .head::before {
+  transform: rotate(45deg);
+}
+
+.head:hover {
+  background: var(--surface-raised);
+}
+
+.content {
+  display: grid;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.mod-name {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-2);
+}
+
+.badge {
+  flex: none;
+}
+
+/* Il punto prende il colore dell'impatto dalla variabile passata dal template; l'etichetta c'è sempre (P-08) */
+.dot {
+  flex: none;
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 50%;
+  background: var(--impact-color);
+}
+
+.groups {
+  border-top: 1px solid var(--border);
+}
+
+.groups > li + li {
+  border-top: 1px solid var(--border);
+}
+
+/* Badge d'impatto, titolo e conteggio sulla stessa riga; a 360 px il titolo può andare a capo */
+.line {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+}
+
+.title {
+  flex: 1;
+  min-width: 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.count {
+  flex: none;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.sub {
+  color: var(--text-muted);
+  font-size: 0.875rem;
+}
+
+.body {
+  display: grid;
+  gap: var(--space-3);
+  padding: 0 var(--space-3) var(--space-3) calc(var(--space-3) + 0.5rem + var(--space-2));
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.body p {
+  margin: 0;
+}
+
+/* Livello, mod e orari: etichetta piccola e valore, su due colonne che si stringono a 360 px */
+.meta {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--space-1) var(--space-3);
+  margin: 0;
+  font-size: 0.875rem;
+}
+
+.meta dt {
+  color: var(--text-muted);
+}
+
+.meta dd {
+  margin: 0;
+}
+
+.examples-title {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+
+.examples {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.examples > li {
+  display: grid;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+/* Il testo del log va a capo anche dove non ci sono spazi (percorsi lunghi): nessuno scroll orizzontale (R-06) */
+.text {
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.8125rem;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.stack > summary {
+  color: var(--text-muted);
+  font-size: 0.875rem;
+  cursor: pointer;
+}
+
+.stack .text {
+  margin-top: var(--space-2);
+}
