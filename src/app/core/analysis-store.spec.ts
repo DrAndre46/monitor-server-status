@@ -3,6 +3,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { EnvironmentInjector, createEnvironmentInjector } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { LogAnalysis } from '../../../shared/api-types';
 import {
   ANALYSIS_COOLDOWN_SEC,
   ANALYSIS_STORAGE_KEY,
@@ -288,7 +289,8 @@ describe('AnalysisStore', () => {
     });
 
     it('un’analisi salvata prima di T-26, senza savegameRead, si ignora e si cancella', () => {
-      const { savegameRead: _removed, ...old } = sampleAnalysis();
+      const old: Partial<LogAnalysis> = { ...sampleAnalysis() };
+      delete old.savegameRead;
       sessionStorage.setItem(ANALYSIS_STORAGE_KEY, JSON.stringify(old));
 
       expect(createStore().analysis()).toBeNull();
