@@ -54,7 +54,9 @@ function isLogAnalysis(value: unknown): value is LogAnalysis {
     isNumberRecord(value['totals'], ['alto', 'medio', 'basso', 'unclassified']) &&
     isRecord(mods) &&
     Array.isArray(mods['reports']) &&
-    Array.isArray(value['groups'])
+    Array.isArray(value['groups']) &&
+    // Un'analisi salvata prima di T-26 non ha questo campo: sparisce, come ogni dato di un'altra versione
+    typeof value['savegameRead'] === 'boolean'
   );
 }
 

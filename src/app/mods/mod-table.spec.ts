@@ -55,6 +55,7 @@ function analysis(reports: ModReport[]): LogAnalysis {
     mods: { presentCount: 0, addedCount: 0, dlcCount: 0, reports },
     groups: [],
     conflicts: [],
+    savegameRead: true,
   };
 }
 

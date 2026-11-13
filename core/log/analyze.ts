@@ -1,6 +1,6 @@
-// Analisi completa del log (T-22; R-14, R-40…R-43, D-81; 02-design.md §5.1).
-// Funzione pura, senza I/O: compone tokenizer, rumore, inventario, regole e attribuzione e restituisce `LogAnalysis`.
-// Non legge il salvataggio né cerca conflitti: `inSavegame` resta `null` e `conflicts` vuoto fino a T-26.
+// Analisi completa del log (T-22, T-26; R-14, R-32, R-33, R-40…R-43, D-81; 02-design.md §5.1).
+// Funzione pura, senza I/O: compone tokenizer, rumore, inventario, regole, attribuzione e indizi di conflitto e
+// restituisce `LogAnalysis`. Il salvataggio lo legge e lo analizza chi chiama (`api/log/analyze.ts`): qui arriva già letto.
 // Il log contiene i nomi dei giocatori (P-06): gli esempi sono solo messaggi, mai le righe di evento.
 
 import type {
@@ -12,6 +12,8 @@ import type {
   RuleRef,
 } from '../../shared/api-types';
 import { ATTRIBUTION_ORDER, attributeMessages, noiseSource } from './attribute';
+import type { ParsedSavegame } from '../savegame/parse-savegame';
+import { findConflicts } from './conflicts';
 import { buildInventory, type ModInventory } from './inventory';
 import { filterNoise, normalizeNoiseText } from './noise';
 import { classifyMessage, discardOf, type LogRule } from './rules';
@@ -32,6 +34,11 @@ export interface AnalyzeInput {
   timeZone: string;
   /** Ora dell'analisi. */
   analyzedAt: Date;
+  /**
+   * Il salvataggio letto dal feed web (R-33), o `null` se non si è potuto leggere: allora `inSavegame` resta `null`,
+   * mancano RICHIESTA_ASSENTE e NON_CARICATA_NEL_SALVATAGGIO e `savegameRead` è falso (P-09).
+   */
+  savegame: ParsedSavegame | null;
 }
 
 /** Messaggio da spiegare con la sua regola (o `null`: «Non classificati») e la sua attribuzione. */
@@ -53,7 +60,8 @@ export function analyzeLog(input: AnalyzeInput): LogAnalysis {
   const noise = filterNoise(messages);
   // Il rumore è escluso da tutto tranne che dalla ricerca della sua origine, che parte dal log intero (T-21)
   const inventory = buildInventory(noise.messages);
-  const entries = explainable(noise.messages, attributeMessages(noise.messages, inventory));
+  const attributions = attributeMessages(noise.messages, inventory);
+  const entries = explainable(noise.messages, attributions);
   return {
     analyzedAt: input.analyzedAt.toISOString(),
     file: { name: input.fileName, sizeBytes: input.sizeBytes },
@@ -68,10 +76,16 @@ export function analyzeLog(input: AnalyzeInput): LogAnalysis {
       presentCount: inventory.counts.present,
       addedCount: inventory.counts.added,
       dlcCount: inventory.counts.addedDlc,
-      reports: buildReports(inventory, entries, discardRules(noise.messages)),
+      reports: buildReports(inventory, entries, discardRules(noise.messages), input.savegame),
     },
     groups: buildGroups(entries, toIso),
-    conflicts: [],
+    conflicts: findConflicts({
+      messages: noise.messages,
+      attributions,
+      inventory,
+      savegame: input.savegame,
+    }),
+    savegameRead: input.savegame !== null,
   };
 }
 
@@ -254,8 +268,11 @@ function buildReports(
   inventory: ModInventory,
   entries: readonly Entry[],
   discards: ReadonlyMap<string, LogRule>,
+  savegame: ParsedSavegame | null,
 ): ModReport[] {
   const byMod = countByMod(entries);
+  // Con il salvataggio letto `inSavegame` è vero o falso per ogni mod, non solo per le non caricate; senza, `null` (§3.1)
+  const inSavegame = savegame === null ? null : new Set(savegame.mods.map((mod) => mod.name));
   const notAdded = new Map(inventory.notAdded.map((entry) => [entry.name, entry.status] as const));
   const titles = new Map(inventory.added.map((entry) => [entry.name, entry.title] as const));
   const reports: ModReport[] = [];
@@ -269,7 +286,7 @@ function buildReports(
       version: entry.version,
       status,
       discardReason: status === 'scartata' ? (discards.get(entry.name)?.title ?? null) : null,
-      inSavegame: null,
+      inSavegame: inSavegame === null ? null : inSavegame.has(entry.name),
       counts: counts ?? { alto: 0, medio: 0, basso: 0 },
     });
   }

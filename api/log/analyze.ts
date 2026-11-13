@@ -1,13 +1,21 @@
-// POST /api/log/analyze (T-22; 02-design.md §3.2, §5.1, §6.2, §6.4; R-14, R-40; D-18, D-36, D-81).
+// POST /api/log/analyze (T-22, T-26; 02-design.md §3.2, §5.1, §6.2, §6.4; R-14, R-33, R-40; D-18, D-36, D-81).
 // Prima la sessione, poi il cooldown (P-05): senza login e durante l'attesa non si contatta GIANTS.
 // Ogni richiesta che arriva a GIANTS rinnova il cooldown, anche se poi fallisce (D-81).
 // Ogni analisi rifà il login (D-81): la sessione GIANTS non si tiene in memoria.
+// Il salvataggio si legge dal feed web (solo il codice del feed, nessun login) in parallelo al login e alla pagina dei
+// log, così non aggiunge tempo. Se non si legge l'analisi esce lo stesso, con `savegameRead: false` (T-26, P-09).
 // Password e cookie GIANTS non escono mai: il client dà errori a testo fisso e redact() è una seconda protezione (P-04).
 import { analyzeLog } from '../../core/log/analyze';
+import {
+  SavegameParseError,
+  parseSavegame,
+  type ParsedSavegame,
+} from '../../core/savegame/parse-savegame';
 import { checkCooldown, cooldownCookie } from '../../server/auth/cooldown';
 import { requireSession } from '../../server/auth/require-session';
 import { loadConfig, type Config } from '../../server/config';
 import { errorResponse, internalErrorResponse, jsonResponse, redact } from '../../server/http';
+import { FeedError, fetchSavegame } from '../../server/sources/feed';
 import { GiantsWebError, login, logsPage } from '../../server/sources/giants-web';
 
 export async function POST(request: Request): Promise<Response> {
@@ -33,8 +41,8 @@ export async function POST(request: Request): Promise<Response> {
 /** Legge il log da GIANTS e lo analizza. Non rifiuta mai: ogni errore diventa una risposta (anche il 500). */
 async function analysisResponse(config: Config): Promise<Response> {
   try {
-    const session = await login(config);
-    const page = await logsPage(config, session);
+    // `readSavegame` non rifiuta mai: se il log fallisce, la risposta è l'errore del log
+    const [page, savegame] = await Promise.all([readLogPage(config), readSavegame(config)]);
     return jsonResponse(
       analyzeLog({
         text: page.text,
@@ -42,12 +50,34 @@ async function analysisResponse(config: Config): Promise<Response> {
         sizeBytes: page.sizeBytes,
         timeZone: config.serverTimezone,
         analyzedAt: new Date(),
+        savegame,
       }),
     );
   } catch (error) {
     return error instanceof GiantsWebError
       ? giantsErrorResponse(error, config)
       : internalErrorResponse(error, config);
+  }
+}
+
+/** Login e pagina dei log, in questo ordine (§6.4). */
+async function readLogPage(config: Config): ReturnType<typeof logsPage> {
+  const session = await login(config);
+  return logsPage(config, session);
+}
+
+/**
+ * Il salvataggio dal feed web, o `null` se non si può leggere (R-33). Un guasto del solo salvataggio non fa perdere
+ * il log: l'analisi esce senza `inSavegame` e senza due tipi di indizio, e lo dice con `savegameRead` (P-09).
+ */
+async function readSavegame(config: Config): Promise<ParsedSavegame | null> {
+  try {
+    return parseSavegame(await fetchSavegame(config));
+  } catch (error) {
+    // Solo i messaggi dei nostri errori tipizzati, senza indirizzo, codice né testo del salvataggio (P-04, P-06)
+    const known = error instanceof FeedError || error instanceof SavegameParseError;
+    console.error(redact(`Salvataggio: ${known ? error.message : 'errore imprevisto'}`, config));
+    return null;
   }
 }
 

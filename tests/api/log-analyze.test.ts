@@ -8,9 +8,11 @@ import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } fr
 import * as handlerModule from '../../api/log/analyze';
 import { POST as analyze } from '../../api/log/analyze';
 import { analyzeLog } from '../../core/log/analyze';
+import { parseSavegame } from '../../core/savegame/parse-savegame';
 import type { ApiError, LogAnalysis } from '../../shared/api-types';
 import { COOLDOWN_COOKIE_NAME } from '../../server/auth/cooldown';
 import { SESSION_COOKIE_NAME, createSessionToken } from '../../server/auth/session';
+import { FEED_TIMEOUT_MS } from '../../server/sources/feed';
 import { GIANTS_MAX_BYTES, GIANTS_TIMEOUT_MS } from '../../server/sources/giants-web';
 
 // Con `importOriginal` l'analisi resta quella vera; un solo test la fa fallire (errore imprevisto)
@@ -52,6 +54,9 @@ const SECRETS = [
 const fixtures = fileURLToPath(new URL('../fixtures', import.meta.url));
 // Pagina ricostruita in T-03 attorno al log delle 23:54, non copiata dal server
 const LOGS_PAGE = readFileSync(join(fixtures, 'logs-page.html'));
+// Salvataggio del 28/10, con BOM e CRLF, come lo manderebbe il feed web (T-26)
+const SAVEGAME_XML = readFileSync(join(fixtures, 'careerSavegame.xml'));
+const SAVEGAME_PATH = '/feed/dedicated-server-savegame.html';
 // Pagina di accesso finta: conta solo il campo password (V-11, D-80)
 const LOGIN_PAGE =
   '<html><body><form method="post" action="index.html"><input type="text" name="username">' +
@@ -90,6 +95,8 @@ interface Giants {
   login?: Reply;
   /** Risposta alla pagina dei log (`/logs.html`). */
   logs?: Reply;
+  /** Risposta del feed web al salvataggio (T-26). */
+  savegame?: Reply;
 }
 
 const loginOk: Reply = () =>
@@ -101,6 +108,7 @@ const loginOk: Reply = () =>
     ],
   });
 const logsOk: Reply = () => new Response(LOGS_PAGE);
+const savegameOk: Reply = () => new Response(SAVEGAME_XML);
 
 /** Come il vero fetch: se il segnale viene annullato prima della risposta, la richiesta fallisce. */
 function abortable(reply: Promise<Response>, signal: AbortSignal | null | undefined) {
@@ -127,6 +135,9 @@ function giantsThat(replies: Giants = {}) {
     }
     if (url.pathname === '/logs.html') {
       return abortable(Promise.resolve((replies.logs ?? logsOk)()), init?.signal);
+    }
+    if (url.pathname === SAVEGAME_PATH) {
+      return abortable(Promise.resolve((replies.savegame ?? savegameOk)()), init?.signal);
     }
     return new Response('non trovato', { status: 404 });
   });
@@ -239,7 +250,9 @@ describe('POST /api/log/analyze: analisi riuscita (R-40)', () => {
     expect(body.totals).toEqual({ alto: 13, medio: 639, basso: 386, unclassified: 71 });
     expect(body.mods).toMatchObject({ presentCount: 995, addedCount: 990, dlcCount: 9 });
     expect(body.groups.every((group) => group.examples.length <= 3)).toBe(true);
-    expect(body.conflicts).toEqual([]);
+    // Con il salvataggio del 28/10 letto dal feed: indizi dal log e dal salvataggio (T-26)
+    expect(body.savegameRead).toBe(true);
+    expect(body.conflicts.length).toBeGreaterThan(0);
     await expectNoSecrets(response);
   });
 
@@ -253,21 +266,34 @@ describe('POST /api/log/analyze: analisi riuscita (R-40)', () => {
       sizeBytes: body.file.sizeBytes,
       timeZone: 'UTC',
       analyzedAt: new Date(T0),
+      savegame: parseSavegame(SAVEGAME_XML.toString('utf8')),
     });
     expect(body.totals).toEqual(direct.totals);
+    expect(body.conflicts).toEqual(direct.conflicts);
+    expect(body.mods.reports).toEqual(direct.mods.reports);
     expect(body.groups.length).toBe(direct.groups.length);
     expect(body.mods.reports.length).toBe(direct.mods.reports.length);
   });
 
-  it('fa solo le due richieste della lista chiusa, nell’ordine: login e pagina dei log (P-12, §6.4)', async () => {
+  it('fa solo tre richieste di lettura: login e pagina dei log (lista chiusa, P-12, §6.4) e il salvataggio dal feed', async () => {
     const { requests } = giantsThat();
     await analyze(analyzeRequest());
 
-    expect(requests.map((request) => [request.method, request.url.pathname])).toEqual([
-      ['GET', '/index.html'],
-      ['GET', '/logs.html'],
-    ]);
-    const [login, logs] = requests;
+    const seen = requests.map((request) => [request.method, request.url.pathname]);
+    expect(seen).toHaveLength(3);
+    expect(seen).toEqual(
+      expect.arrayContaining([
+        ['GET', '/index.html'],
+        ['GET', '/logs.html'],
+        ['GET', SAVEGAME_PATH],
+      ]),
+    );
+    // La pagina dei log viene dopo il login, che le dà la sessione
+    const order = requests.map((request) => request.url.pathname);
+    expect(order.indexOf('/index.html')).toBeLessThan(order.indexOf('/logs.html'));
+    const login = requests.find((request) => request.url.pathname === '/index.html');
+    const logs = requests.find((request) => request.url.pathname === '/logs.html');
+    if (login === undefined || logs === undefined) throw new Error('richieste mancanti');
     expect(login.url.origin).toBe('http://giants.invalid:8080');
     expect(login.url.searchParams.get('login')).toBe('true');
     expect(login.url.searchParams.get('username')).toBe('admin-finto');
@@ -277,6 +303,7 @@ describe('POST /api/log/analyze: analisi riuscita (R-40)', () => {
     expect(logs.url.search).toBe('?lang=en');
     expect(logs.cookie).toBe(`SessionID=${GIANTS_COOKIE}`);
     expect(requests.some((request) => request.hasBody)).toBe(false);
+    expect(requests.every((request) => request.method === 'GET')).toBe(true);
     expect(requests.map((request) => request.url.href).join('\n')).not.toContain('delete_log');
   });
 
@@ -300,6 +327,132 @@ describe('POST /api/log/analyze: analisi riuscita (R-40)', () => {
     giantsThat();
     const body = await readAnalysis(await analyze(analyzeRequest()));
     expect(body.session.startedAt).toBe('2026-10-28T22:54:48.000Z');
+  });
+});
+
+describe('POST /api/log/analyze: salvataggio dal feed (T-26, R-33)', () => {
+  const savegameRequest = (requests: readonly Seen[]): Seen | undefined =>
+    requests.find((request) => request.url.pathname === SAVEGAME_PATH);
+
+  it('lo chiede al feed con il solo codice del feed, senza la sessione GIANTS e senza corpo', async () => {
+    const { requests } = giantsThat();
+    await analyze(analyzeRequest());
+
+    const request = savegameRequest(requests);
+    expect(request?.url.origin).toBe('http://giants.invalid:8080');
+    expect(Object.fromEntries(request?.url.searchParams ?? [])).toEqual({
+      code: 'codice-finto-del-feed',
+      file: 'careerSavegame',
+    });
+    // L'account admin non serve al feed: la sua sessione non parte mai verso il salvataggio
+    expect(request?.cookie).toBeNull();
+    expect(request?.hasBody).toBe(false);
+  });
+
+  it('parte insieme al login, senza aspettare la pagina dei log (nessun secondo in più)', async () => {
+    let release = (): void => undefined;
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    const { requests } = giantsThat({
+      login: async () => {
+        await gate;
+        return loginOk();
+      },
+    });
+    const pending = analyze(analyzeRequest());
+
+    await vi.waitFor(() => expect(savegameRequest(requests)).toBeDefined());
+    expect(requests.some((request) => request.url.pathname === '/logs.html')).toBe(false);
+    release();
+    expect((await pending).status).toBe(200);
+  });
+
+  it('valorizza inSavegame e dà gli indizi che lo richiedono: 12 non caricate nel salvataggio, il 28/10', async () => {
+    giantsThat();
+    const body = await readAnalysis(await analyze(analyzeRequest()));
+    expect(body.savegameRead).toBe(true);
+    expect(body.mods.reports.every((report) => report.inSavegame !== null)).toBe(true);
+    const notLoaded = body.conflicts.filter((hint) => hint.kind === 'NON_CARICATA_NEL_SALVATAGGIO');
+    expect(notLoaded).toHaveLength(12);
+    expect(notLoaded.every((hint) => hint.confidence === 'bassa')).toBe(true);
+  });
+
+  it.each<[string, Reply]>([
+    ['stato HTTP 404', () => new Response('non trovato', { status: 404 })],
+    [
+      'errore di rete',
+      () => {
+        throw new TypeError('fetch failed', { cause: { code: 'ECONNREFUSED' } });
+      },
+    ],
+    [
+      'reindirizzamento',
+      () => new Response(null, { status: 302, headers: { Location: 'http://altro.invalid/' } }),
+    ],
+    [
+      'una pagina HTML al posto del salvataggio',
+      () => new Response('<html><body>Accesso negato</body></html>'),
+    ],
+    ['un XML di un altro tipo', () => new Response('<Server name="x"/>')],
+    [
+      'un salvataggio con una mod senza required',
+      () =>
+        new Response(
+          '<careerSavegame><mod modName="a" title="a" version="1" fileHash="x"/></careerSavegame>',
+        ),
+    ],
+  ])(
+    'se il salvataggio non si legge (%s) l’analisi esce lo stesso, con savegameRead falso',
+    async (_case, savegame) => {
+      giantsThat({ savegame });
+      const response = await analyze(analyzeRequest());
+      const body = await readAnalysis(response);
+
+      expect(body.savegameRead).toBe(false);
+      expect(body.mods.reports.length).toBeGreaterThan(0);
+      expect(body.mods.reports.every((report) => report.inSavegame === null)).toBe(true);
+      const kinds = body.conflicts.map((hint) => hint.kind);
+      expect(kinds).not.toContain('NON_CARICATA_NEL_SALVATAGGIO');
+      expect(kinds).not.toContain('RICHIESTA_ASSENTE');
+      // Il log resta quello di sempre
+      expect(body.totals).toEqual({ alto: 13, medio: 639, basso: 386, unclassified: 71 });
+      // Il guasto si vede nei log di Vercel, senza segreti
+      expect(errorLog.mock.calls.map((call) => String(call[0])).join('\n')).toContain(
+        'Salvataggio:',
+      );
+      await expectNoSecrets(response);
+    },
+  );
+
+  it('se il feed non risponde entro 5 s l’analisi esce senza salvataggio', async () => {
+    vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] });
+    vi.setSystemTime(T0);
+    giantsThat({ savegame: hangs });
+    const pending = analyze(analyzeRequest());
+    await vi.advanceTimersByTimeAsync(FEED_TIMEOUT_MS);
+    const body = await readAnalysis(await pending);
+    expect(body.savegameRead).toBe(false);
+  });
+
+  it('un guasto del log resta l’errore del log, anche se il salvataggio si legge', async () => {
+    giantsThat({ logs: () => new Response(LOGIN_PAGE) });
+    const response = await analyze(analyzeRequest());
+    expect(response.status).toBe(502);
+    expect((await readError(response)).error).toBe('GIANTS_LOGIN_FAILED');
+  });
+
+  it('il feed non è raggiungibile ma il log sì: nessun errore dell’API, nessun segreto nei log', async () => {
+    giantsThat({
+      savegame: () => {
+        throw new TypeError('fetch failed', {
+          cause: new Error(
+            'connect ECONNREFUSED http://giants.invalid:8080/?code=codice-finto-del-feed',
+          ),
+        });
+      },
+    });
+    const response = await analyze(analyzeRequest());
+    expect(response.status).toBe(200);
+    await expectNoSecrets(response);
   });
 });
 
@@ -353,7 +506,7 @@ describe('POST /api/log/analyze: cooldown (R-40, D-07, D-18)', () => {
     vi.setSystemTime(T0 + 60_000);
     const response = await analyze(analyzeRequest({ cookies: [cookie] }));
     expect(response.status).toBe(200);
-    expect(fetch).toHaveBeenCalledTimes(4);
+    expect(fetch).toHaveBeenCalledTimes(6); // tre richieste per analisi
     expect(requests.filter((request) => request.url.pathname === '/index.html')).toHaveLength(2);
     // Il nuovo cooldown parte da ora
     vi.setSystemTime(T0 + 60_000 + 10_000);

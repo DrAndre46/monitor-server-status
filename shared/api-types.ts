@@ -157,4 +157,5 @@ export interface LogAnalysis {
   };
   groups: MessageGroup[];
   conflicts: ConflictHint[];
+  savegameRead: boolean; // false = salvataggio non letto: inSavegame è null e mancano due tipi di indizio (T-26)
 }

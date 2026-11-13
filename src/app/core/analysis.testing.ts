@@ -73,6 +73,7 @@ export function sampleAnalysis(overrides: Partial<LogAnalysis> = {}): LogAnalysi
     },
     groups: [group()],
     conflicts: [],
+    savegameRead: true,
     ...overrides,
   };
 }

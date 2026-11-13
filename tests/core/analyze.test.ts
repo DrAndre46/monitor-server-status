@@ -8,6 +8,7 @@ import { buildInventory } from '../../core/log/inventory';
 import { filterNoise, NOISE_THRESHOLD } from '../../core/log/noise';
 import { classifyMessage, classifyMessages } from '../../core/log/rules';
 import { tokenizeLog } from '../../core/log/tokenize';
+import { parseSavegame, type ParsedSavegame } from '../../core/savegame/parse-savegame';
 import type { Impact, LogAnalysis, MessageGroup } from '../../shared/api-types';
 
 // Le righe sintetiche ricalcano quelle vere dei log, con nomi di mod inventati.
@@ -48,6 +49,7 @@ function analyze(lines: readonly string[], overrides: Partial<AnalyzeInput> = {}
     sizeBytes: Buffer.byteLength(text),
     timeZone: 'UTC',
     analyzedAt: ANALYZED_AT,
+    savegame: null,
     ...overrides,
   });
 }
@@ -73,12 +75,20 @@ describe('analyzeLog: campi di base', () => {
     expect(analysis.file.sizeBytes).toBe(Buffer.byteLength(HEADER.join('\n')));
   });
 
-  it('non cerca conflitti e non legge il salvataggio (T-26): conflicts vuoto, inSavegame null', () => {
+  it('senza salvataggio (null): savegameRead falso e inSavegame null per ogni mod (T-26)', () => {
     const analysis = withHeader(
       `${at(11)}   Error: Can't load resource '${MOD_DIR}/FS25_Esempio/a.lua'.`,
     );
-    expect(analysis.conflicts).toEqual([]);
+    expect(analysis.savegameRead).toBe(false);
+    expect(analysis.mods.reports).not.toHaveLength(0);
     expect(analysis.mods.reports.every((report) => report.inSavegame === null)).toBe(true);
+  });
+
+  it('senza salvataggio mancano solo i due indizi che lo richiedono', () => {
+    const analysis = withHeader();
+    const kinds = analysis.conflicts.map((hint) => hint.kind);
+    expect(kinds).not.toContain('RICHIESTA_ASSENTE');
+    expect(kinds).not.toContain('NON_CARICATA_NEL_SALVATAGGIO');
   });
 
   it('un log senza messaggi dà totali a zero e nessun gruppo', () => {
@@ -497,6 +507,7 @@ describe.each(LOGS)(
       sizeBytes: Buffer.byteLength(text),
       timeZone: 'UTC',
       analyzedAt: ANALYZED_AT,
+      savegame: null,
     });
 
     it('i totali per impatto sono quelli di §5.3 e quelli delle sole regole', () => {
@@ -634,8 +645,15 @@ describe.each(LOGS)(
       }
     });
 
-    it('non ha conflitti né dati del salvataggio finché manca T-26', () => {
-      expect(analysis.conflicts).toEqual([]);
+    it('senza salvataggio ha solo gli indizi che vengono dal log, e savegameRead falso (T-26)', () => {
+      expect(analysis.savegameRead).toBe(false);
+      const kinds = new Set(analysis.conflicts.map((hint) => hint.kind));
+      expect([...kinds].sort()).toEqual([
+        'DUPLICATO',
+        'FS22',
+        'SPECIALIZZAZIONE_DOPPIA',
+        'STACK_ALTRA_MOD',
+      ]);
     });
 
     it('la risposta resta sotto qualche centinaio di KB e non contiene i nomi dei giocatori (P-06)', () => {
@@ -654,6 +672,7 @@ describe('analyzeLog sul log delle 23:54: conteggi di R-30', () => {
     sizeBytes: Buffer.byteLength(text),
     timeZone: 'UTC',
     analyzedAt: ANALYZED_AT,
+    savegame: null,
   });
 
   it('995 mod presenti, 990 aggiunte di cui 9 DLC', () => {
@@ -672,7 +691,13 @@ describe('analyzeLog con SERVER_TIMEZONE diverso da UTC', () => {
   it('sposta solo le ore, non i conteggi', () => {
     const name = 'log_2026-10-28_23-54-48.txt';
     const text = readLog(name);
-    const input = { text, fileName: name, sizeBytes: text.length, analyzedAt: ANALYZED_AT };
+    const input = {
+      text,
+      fileName: name,
+      sizeBytes: text.length,
+      analyzedAt: ANALYZED_AT,
+      savegame: null,
+    };
     const utc = analyzeLog({ ...input, timeZone: 'UTC' });
     const rome = analyzeLog({ ...input, timeZone: 'Europe/Rome' });
     expect(rome.totals).toEqual(utc.totals);
@@ -683,3 +708,140 @@ describe('analyzeLog con SERVER_TIMEZONE diverso da UTC', () => {
     expect(Date.parse(first(utc) ?? '') - Date.parse(first(rome) ?? '')).toBe(3_600_000);
   });
 });
+
+// --- Con il salvataggio (T-26; R-32, R-33) -----------------------------------------------------------
+
+const savegameOf = (...mods: { name: string; required?: boolean }[]): ParsedSavegame => ({
+  mods: mods.map(({ name, required = false }) => ({
+    name,
+    title: name,
+    version: '1.0.0.0',
+    required,
+    hash: HASH,
+    isDlc: name.startsWith('pdlc_'),
+  })),
+});
+
+describe('analyzeLog con il salvataggio: inSavegame e indizi (sintetico)', () => {
+  // HEADER: Esempio e Altra aggiunte, Terza non caricata, Rotta scartata (Missing title)
+  const withSavegame = (savegame: ParsedSavegame, ...lines: string[]): LogAnalysis =>
+    analyze([...HEADER, ...lines], { savegame });
+  const reportOf = (analysis: LogAnalysis, name: string) =>
+    analysis.mods.reports.find((report) => report.name === name);
+
+  it('segna savegameRead e valorizza inSavegame, vero o falso, per ogni mod del report', () => {
+    const analysis = withSavegame(
+      savegameOf({ name: 'FS25_Esempio' }, { name: 'FS25_Terza' }),
+      `${at(11)}   Error: Can't load resource '${MOD_DIR}/FS25_Esempio/a.lua'.`,
+    );
+    expect(analysis.savegameRead).toBe(true);
+    expect(reportOf(analysis, 'FS25_Esempio')?.inSavegame).toBe(true); // attiva, con messaggi
+    expect(reportOf(analysis, 'FS25_Terza')?.inSavegame).toBe(true); // non caricata, ma richiesta
+    expect(reportOf(analysis, 'FS25_Rotta')?.inSavegame).toBe(false); // scartata, non nel salvataggio
+  });
+
+  it('una non caricata che il salvataggio non elenca ha inSavegame falso e non è un indizio (R-32)', () => {
+    const analysis = withSavegame(savegameOf({ name: 'FS25_Esempio' }));
+    expect(reportOf(analysis, 'FS25_Terza')?.inSavegame).toBe(false);
+    expect(analysis.conflicts.map((hint) => hint.kind)).not.toContain(
+      'NON_CARICATA_NEL_SALVATAGGIO',
+    );
+  });
+
+  it('una non caricata che il salvataggio elenca dà l’indizio NON_CARICATA_NEL_SALVATAGGIO (bassa)', () => {
+    const analysis = withSavegame(savegameOf({ name: 'FS25_Terza' }));
+    expect(analysis.conflicts).toContainEqual(
+      expect.objectContaining({
+        kind: 'NON_CARICATA_NEL_SALVATAGGIO',
+        mods: ['FS25_Terza'],
+        confidence: 'bassa',
+      }),
+    );
+  });
+
+  it('una mod richiesta e assente dal server dà RICHIESTA_ASSENTE (alta)', () => {
+    const analysis = withSavegame(savegameOf({ name: 'FS25_Mappa', required: true }));
+    expect(analysis.conflicts).toContainEqual(
+      expect.objectContaining({
+        kind: 'RICHIESTA_ASSENTE',
+        mods: ['FS25_Mappa'],
+        confidence: 'alta',
+      }),
+    );
+  });
+
+  it('gli indizi escono ordinati per affidabilità', () => {
+    const analysis = withSavegame(
+      savegameOf({ name: 'FS25_Terza' }, { name: 'FS25_Mappa', required: true }),
+    );
+    // L'intestazione sintetica dà a tutte le mod lo stesso hash: anche un DUPLICATO alto, che qui non interessa
+    expect(analysis.conflicts.map((hint) => [hint.confidence, hint.kind])).toEqual([
+      ['alta', 'DUPLICATO'],
+      ['alta', 'RICHIESTA_ASSENTE'],
+      ['bassa', 'NON_CARICATA_NEL_SALVATAGGIO'],
+    ]);
+  });
+});
+
+describe.each(['log_2026-10-28_23-54-48.txt', 'log_2026-10-28_22-19-16.txt'])(
+  'analyzeLog con il salvataggio del 28/10 sul fixture %s',
+  (name) => {
+    const text = readLog(name);
+    const savegame = parseSavegame(readLog('careerSavegame.xml'));
+    const wanted = new Set(savegame.mods.map((mod) => mod.name));
+    const analysis = analyzeLog({
+      text,
+      fileName: name,
+      sizeBytes: Buffer.byteLength(text),
+      timeZone: 'UTC',
+      analyzedAt: ANALYZED_AT,
+      savegame,
+    });
+
+    it('inSavegame dice se il salvataggio richiede la mod, per ogni mod del report', () => {
+      expect(analysis.savegameRead).toBe(true);
+      for (const report of analysis.mods.reports) {
+        expect(report.inSavegame, report.name).toBe(wanted.has(report.name));
+      }
+    });
+
+    it('le non caricate nel salvataggio sono anomalie e restano 12 sul log delle 23:54, con campioni di momenti diversi', () => {
+      const flagged = analysis.mods.reports.filter(
+        (report) => report.status === 'non-caricata' && report.inSavegame === true,
+      );
+      const hints = analysis.conflicts.filter(
+        (hint) => hint.kind === 'NON_CARICATA_NEL_SALVATAGGIO',
+      );
+      expect(hints.map((hint) => hint.mods[0]).sort()).toEqual(
+        flagged.map((report) => report.name).sort(),
+      );
+      if (name.includes('23-54-48')) expect(hints).toHaveLength(12);
+    });
+
+    it('la mappa richiesta (FS25_Illschwang) è tra le mod presenti: nessuna RICHIESTA_ASSENTE', () => {
+      expect(analysis.conflicts.map((hint) => hint.kind)).not.toContain('RICHIESTA_ASSENTE');
+    });
+
+    it('gli indizi non cambiano messaggi, totali né mod rispetto all’analisi senza salvataggio', () => {
+      const without = analyzeLog({
+        text,
+        fileName: name,
+        sizeBytes: Buffer.byteLength(text),
+        timeZone: 'UTC',
+        analyzedAt: ANALYZED_AT,
+        savegame: null,
+      });
+      expect(analysis.totals).toEqual(without.totals);
+      expect(analysis.groups).toEqual(without.groups);
+      expect(analysis.mods.reports.map((report) => report.name)).toEqual(
+        without.mods.reports.map((report) => report.name),
+      );
+    });
+
+    it('la risposta resta sotto qualche centinaio di KB e senza nomi di giocatori (P-06)', () => {
+      const json = JSON.stringify(analysis);
+      expect(json.length).toBeLessThan(400_000);
+      expect(json).not.toMatch(/Giocatore\d/);
+    });
+  },
+);
