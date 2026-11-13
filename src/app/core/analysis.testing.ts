@@ -1,5 +1,6 @@
 import type {
   Attribution,
+  ConflictHint,
   LogAnalysis,
   MessageGroup,
   ModReport,
@@ -38,7 +39,12 @@ export function group(overrides: Partial<MessageGroup> = {}): MessageGroup {
   };
 }
 
-export function report(name: string, counts: Partial<ModReport['counts']> = {}): ModReport {
+/** `overrides` cambia gli altri campi (stato, motivo, `inSavegame`…); i conteggi si passano a parte. */
+export function report(
+  name: string,
+  counts: Partial<ModReport['counts']> = {},
+  overrides: Partial<Omit<ModReport, 'name' | 'counts'>> = {},
+): ModReport {
   return {
     name,
     title: null,
@@ -46,7 +52,18 @@ export function report(name: string, counts: Partial<ModReport['counts']> = {}):
     status: 'attiva',
     discardReason: null,
     inSavegame: null,
+    ...overrides,
     counts: { alto: 0, medio: 0, basso: 0, ...counts },
+  };
+}
+
+export function conflict(overrides: Partial<ConflictHint> = {}): ConflictHint {
+  return {
+    kind: 'DUPLICATO',
+    mods: ['FS25_Crai2', 'FS25_Crai2_copia'],
+    confidence: 'alta',
+    detail: 'Le due mod hanno lo stesso hash.',
+    ...overrides,
   };
 }
 
