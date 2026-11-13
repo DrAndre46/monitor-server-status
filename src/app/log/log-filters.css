@@ -1,0 +1,126 @@
+/* min-width: 0 lascia stringere i filtri nel pannello: niente scroll orizzontale a 360 px (R-06).
+   container-type: la disposizione segue la larghezza del pannello, non della finestra, che con la
+   sidebar è più larga dello spazio vero (come la tabella delle mod, D-77) */
+:host {
+  display: block;
+  min-width: 0;
+  container-type: inline-size;
+}
+
+/* Una colonna a 360 px; da 600 px di pannello i due menu stanno affiancati sotto la ricerca */
+.filters {
+  display: grid;
+  gap: var(--space-3);
+}
+
+@container (min-width: 600px) {
+  .filters {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .search,
+  .impact,
+  .reset {
+    grid-column: 1 / -1;
+  }
+}
+
+.field {
+  display: grid;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+label[for],
+legend {
+  font-weight: 500;
+}
+
+/* Bordo con --text-muted: il campo si distingue dalla card anche con poco contrasto, come nella pagina Mod */
+input[type='search'],
+select {
+  width: 100%;
+  min-width: 0;
+  min-height: 2.5rem;
+  padding: var(--space-2) var(--space-3);
+  background: var(--bg);
+  border: 1px solid var(--text-muted);
+  border-radius: var(--radius-sm);
+}
+
+.hint {
+  color: var(--text-muted);
+  font-size: 0.875rem;
+}
+
+/* min-width: 0 perché un fieldset, di suo, non si stringe sotto il contenuto (scroll orizzontale) */
+.impact {
+  min-width: 0;
+  padding: 0;
+  border: 0;
+}
+
+.impact legend {
+  margin-bottom: var(--space-1);
+  padding: 0;
+}
+
+/* I pulsanti vanno a capo se non c'è posto: a 360 px nessuno esce dal pannello (R-06) */
+.options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+/* Ogni voce è un pulsante; il radio vero sta sopra, invisibile ma cliccabile e raggiungibile da tastiera */
+.option {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 2.5rem;
+  padding: var(--space-2) var(--space-3);
+  background: var(--surface-raised);
+  border: 1px solid var(--text-muted);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+
+.option input {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.option:hover {
+  border-color: var(--text);
+}
+
+/* La voce scelta ha i colori del pulsante principale: si distingue anche senza guardare il colore del bordo */
+.option:has(input:checked) {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-on);
+  font-weight: 600;
+}
+
+/* Il focus da tastiera resta visibile anche con il radio trasparente (P-08) */
+.option:has(input:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.count {
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.option:has(input:checked) .count {
+  color: inherit;
+}
+
+.reset {
+  justify-self: start;
+}

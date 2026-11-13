@@ -1,0 +1,65 @@
+<div class="filters">
+  <div class="field search">
+    <label for="log-search">Cerca nei messaggi</label>
+    <input
+      id="log-search"
+      type="search"
+      autocomplete="off"
+      autocapitalize="none"
+      spellcheck="false"
+      aria-describedby="log-search-hint"
+      [value]="filters().query"
+      (input)="onSearch($event)"
+    />
+    <!-- L'API tiene al più 3 esempi per gruppo: la ricerca non vede gli altri messaggi (D-83, P-09) -->
+    <p id="log-search-hint" class="hint">
+      Cerca in titolo, spiegazione, mod ed esempi mostrati (al massimo 3 per gruppo).
+    </p>
+  </div>
+
+  <div class="field">
+    <label for="log-mod">Mod</label>
+    <select id="log-mod" (change)="onMod($event)">
+      <option value="" [selected]="filters().mod === null">Tutte le mod</option>
+      @for (option of mods(); track option.name) {
+      <option [value]="option.name" [selected]="filters().mod === option.name">
+        {{ option.name }} ({{ option.messages }})
+      </option>
+      }
+    </select>
+  </div>
+
+  <div class="field">
+    <label for="log-level">Livello</label>
+    <select id="log-level" (change)="onLevel($event)">
+      <option value="" [selected]="filters().level === null">Tutti i livelli</option>
+      @for (level of levels(); track level) {
+      <option [value]="level" [selected]="filters().level === level">{{ level }}</option>
+      }
+    </select>
+  </div>
+
+  <!-- Radio nativi: tastiera e screen reader funzionano senza codice in più, come nella pagina Mod -->
+  <fieldset class="impact">
+    <legend>Impatto</legend>
+    <div class="options">
+      @for (option of impactOptions; track option.id) {
+      <label class="option">
+        <input
+          type="radio"
+          name="log-impact"
+          [value]="option.id"
+          [checked]="filters().impact === option.id"
+          (change)="impactChange.emit(option.id)"
+        />
+        <span>{{ option.label }}</span>&ngsp;
+        <span class="count">{{ impactCounts()[option.id] }}</span>
+      </label>
+      }
+    </div>
+  </fieldset>
+
+  @if (active()) {
+  <button type="button" class="btn reset" (click)="reset.emit()">Azzera i filtri</button>
+  }
+</div>
