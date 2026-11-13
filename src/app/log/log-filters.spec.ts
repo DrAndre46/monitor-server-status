@@ -40,7 +40,7 @@ async function render(
   fixture.componentInstance.modChange.subscribe((value) => emitted.mod.push(value));
   fixture.componentInstance.impactChange.subscribe((value) => emitted.impact.push(value));
   fixture.componentInstance.levelChange.subscribe((value) => emitted.level.push(value));
-  fixture.componentInstance.reset.subscribe(() => (emitted.reset += 1));
+  fixture.componentInstance.cleared.subscribe(() => (emitted.reset += 1));
   await fixture.whenStable();
   return { fixture, emitted };
 }

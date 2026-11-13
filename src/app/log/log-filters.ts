@@ -50,8 +50,8 @@ export class LogFilters {
   readonly modChange = output<string | null>();
   readonly impactChange = output<ImpactFilter>();
   readonly levelChange = output<string | null>();
-  /** Emesso da «Azzera i filtri». */
-  readonly reset = output();
+  /** Emesso da «Azzera i filtri» («reset» sarebbe il nome di un evento nativo del DOM). */
+  readonly cleared = output();
 
   protected readonly impactOptions = IMPACT_OPTIONS;
   protected readonly active = computed(() => hasActiveFilters(this.filters()));
