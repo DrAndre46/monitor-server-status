@@ -245,6 +245,19 @@ function stackMod(stack: readonly string[], names: ReadonlySet<string>): string 
   return null;
 }
 
+/**
+ * Tutte le mod che compaiono nelle voci del call stack, senza ripetizioni e nell'ordine dello stack.
+ * Il metodo 6 usa solo la prima; l'indizio STACK_ALTRA_MOD le guarda tutte (§5.5).
+ */
+export function modsInStack(stack: readonly string[], names: ReadonlySet<string>): string[] {
+  const found = new Set<string>();
+  for (const entry of stack) {
+    const mod = pathMod(entry, names);
+    if (mod !== null) found.add(mod);
+  }
+  return [...found];
+}
+
 /** Candidata per l'origine del rumore: la mod di un `Load mod:` o di un messaggio con metodo certo. */
 function sourceCandidate(message: LogMessage, context: Context): string | null {
   const loaded = loadedMod(message, context.names);
