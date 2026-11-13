@@ -60,6 +60,7 @@ monitor-server-status/
 │  └─ http.ts                # risposte JSON, errori, header di sicurezza
 ├─ core/                     # logica pura, senza I/O: facile da testare
 │  ├─ feed/parse-feed.ts
+│  ├─ xml/read-xml.ts        # lettore XML minimo, condiviso da feed e salvataggio (D-84)
 │  ├─ savegame/parse-savegame.ts
 │  ├─ status/derive-status.ts
 │  └─ log/
@@ -214,7 +215,7 @@ export interface ModReport {
   version: string | null;    // da `Available mod`; null se non nota (D-81)
   status: 'attiva' | 'scartata' | 'non-caricata';  // R-32: scartata = il log dice perché
   discardReason: string | null;
-  inSavegame: boolean | null;  // null = salvataggio non letto
+  inSavegame: boolean | null;  // se il salvataggio è letto, vero o falso per ogni mod di `reports` (D-84); null = non letto
   counts: Record<Impact, number>;
 }
 
@@ -243,6 +244,7 @@ export interface LogAnalysis {
   };
   groups: MessageGroup[];
   conflicts: ConflictHint[];
+  savegameRead: boolean;     // false = salvataggio non letto: inSavegame è null e mancano RICHIESTA_ASSENTE e NON_CARICATA_NEL_SALVATAGGIO (D-84)
 }
 ```
 
@@ -261,7 +263,7 @@ export interface LogAnalysis {
 Note:
 - Con la sessione valida `/api/status` risponde 200 anche quando il feed non risponde: "Irraggiungibile" è uno stato valido, non un errore [R-10]. Risponde con un errore solo se il feed risponde ma non si può leggere (§4.4, D-54).
 - `/api/mods` è separato da `/api/status` perché l'elenco delle mod (1001 voci, circa 150 KB) non serve a ogni refresh. Legge solo il feed: ogni errore del feed, anche timeout e rete, dà `502 FEED_UNAVAILABLE`; XML non valido o formato inatteso `500 INTERNAL`, come per `/api/status`; un feed senza partita dà `active: []` (D-77). La pagina Mod lo chiede una volta all'apertura, senza polling (D-77).
-- `/api/log/analyze` è un `POST`, perché non è idempotente (consuma il cooldown). Errori (D-81): login rifiutato o pagina di accesso al posto dei log → `502 GIANTS_LOGIN_FAILED`; timeout → `504 TIMEOUT`; rete, stato HTTP, reindirizzamento, risposta troppo grande o pagina inattesa → `502 LOG_UNAVAILABLE`. Finché manca T-26, `inSavegame` è `null` e `conflicts` è `[]`.
+- `/api/log/analyze` è un `POST`, perché non è idempotente (consuma il cooldown). Errori (D-81): login rifiutato o pagina di accesso al posto dei log → `502 GIANTS_LOGIN_FAILED`; timeout → `504 TIMEOUT`; rete, stato HTTP, reindirizzamento, risposta troppo grande o pagina inattesa → `502 LOG_UNAVAILABLE`. Il salvataggio si legge dal feed web, in parallelo a login e pagina dei log; se non si legge (timeout, stato HTTP, XML non valido) l'analisi esce lo stesso, con `savegameRead: false` e l'errore nei log di Vercel, senza segreti (D-84).
 
 ---
 
@@ -331,7 +333,7 @@ Calcolato sui marcatori osservati nei due log di Bisect (tempi dal nome del file
 ### 5.1 Pipeline (`core/log/analyze.ts`)
 
 ```
-lettura (login GIANTS + pagina logs.html) → testo → righe → tokenize → rumore → regole → attribuzione → aggregazione
+lettura (login GIANTS + pagina logs.html; in parallelo il salvataggio dal feed web) → testo → righe → tokenize → rumore → regole → attribuzione → aggregazione
                                                               └→ inventario mod → conflitti
 ```
 
@@ -347,6 +349,7 @@ lettura (login GIANTS + pagina logs.html) → testo → righe → tokenize → r
 4. **Regole**: lista ordinata `{ id, pattern: RegExp, title, explanation, action, impact }`. Vince la prima che corrisponde; senza corrispondenza il messaggio va in "non classificato" [R-41].
 5. **Attribuzione**: vedi §5.2 [R-42].
 6. **Aggregazione**: raggruppa per `(mod, regola, livello)` e conserva al massimo 3 esempi per gruppo, così la risposta resta sotto qualche centinaio di KB [R-43]. I messaggi senza regola si raggruppano anche per testo normalizzato (numeri → `N`, come per il rumore), così «Non classificati» mostra ogni tipo di messaggio da spiegare [R-41, D-81].
+7. **Salvataggio e conflitti** (T-26, D-84): `server/sources/feed.ts` legge il `careerSavegame` con il codice del feed (richiesta DA VERIFICARE, V-10), `core/savegame/parse-savegame.ts` ne ricava le mod (nome, titolo, versione, `required`, hash; BOM e CRLF tollerati, un'altra pagina al posto del salvataggio è un errore) e `core/log/conflicts.ts` cerca i 6 indizi di §5.5 su inventario, messaggi attribuiti e salvataggio. Senza salvataggio `inSavegame` è `null`, mancano due indizi e `savegameRead` è falso [R-32, R-33].
 
 ### 5.2 Attribuzione alla mod [R-42]
 
@@ -410,19 +413,28 @@ Le regole sono ricavate dai due log di Bisect del 28/10 (T-20). Le prime 14 righ
 - **Presenti**: le righe `Available mod: (Hash: H) (Version: V) NOME`. La versione può contenere spazi, quindi il nome è l'ultimo token.
 - **Aggiunte**: le righe `adding mod Titolo;versione;autore;NOME HASH`, DLC `pdlc_*` compresi (9 il 28/10, 7 il 10/11, su 11 `Available dlc`). Nome tecnico e hash sono gli ultimi due token; l'autore può contenere virgole, mentre un `;` dell'autore compare come spazio (confronto col feed per nome e hash).
 - **Caricate**: le righe `Load mod: NOME`, ma contano solo i nomi dell'inventario: esistono righe `Load mod:` che non sono mod (nel campione `Load mod: Screenshot`).
-- **Non aggiunte**: `Available mod` senza `adding mod` (14 il 28/10, 29 il 10/11). Sono **scartate** se il log dice perché, cioè se un loro messaggio corrisponde a una regola di §5.3 con `discards: true` (oggi solo `missing-title`, `Error: Missing title in mod NOME`), altrimenti **non caricate**; per queste `inSavegame` dice se il salvataggio le richiede (F-SAVE letto durante l'analisi) [R-32].
+- **Non aggiunte**: `Available mod` senza `adding mod` (14 il 28/10, 29 il 10/11). Sono **scartate** se il log dice perché, cioè se un loro messaggio corrisponde a una regola di §5.3 con `discards: true` (oggi solo `missing-title`, `Error: Missing title in mod NOME`), altrimenti **non caricate**; `inSavegame` dice se il salvataggio richiede la mod, per ogni mod di `reports` e non solo per le non aggiunte, e vale `null` se il salvataggio non è stato letto (F-SAVE letto durante l'analisi) [R-32, D-84].
 - **Nessun doppio conteggio** [D-74]: il pattern dello scarto sta solo in `rules.ts`. Il messaggio conta una volta sola fra i messaggi (impatto alto) e lo stato «scartata» della mod viene dallo stesso messaggio, senza un secondo conteggio.
 
 ### 5.5 Conflitti [R-33, D-09]
 
 | Tipo | Regola | Affidabilità |
 |---|---|---|
-| DUPLICATO | stesso hash con nomi diversi → alta; stesso titolo e autore con nomi diversi → media | alta / media |
+| DUPLICATO | stesso hash con nomi diversi (`Available mod`) → alta; stesso titolo e autore con nomi diversi (`adding mod`) → media | alta / media |
 | FS22 | nome che inizia con `FS22_` | media |
-| STACK_ALTRA_MOD | errore attribuito a A con percorso nel call stack di B ≠ A | media |
-| RICHIESTA_ASSENTE | `careerSavegame` `required="true"` non presente in `Available mod` (F-SAVE si legge dal feed web durante l'analisi, V-10) | alta |
+| STACK_ALTRA_MOD | Error o Warning attribuito con certezza ad A (percorso, nome o tag) con il percorso di B ≠ A in una voce del call stack | media |
+| RICHIESTA_ASSENTE | `careerSavegame` `required="true"` non presente in `Available mod` né in `Available dlc` (F-SAVE si legge dal feed web durante l'analisi, V-10) | alta |
 | NON_CARICATA_NEL_SALVATAGGIO | mod nel salvataggio, presente nel server, ma senza `adding mod` e senza motivo nel log (12 il 28/10 con campioni di momenti diversi; 0 il 10/11) | bassa |
 | SPECIALIZZAZIONE_DOPPIA | `Specialization 'X' already exists for vehicle type 'A.tipo'` | bassa |
+
+Come sono costruiti (`core/log/conflicts.ts`, T-26, D-84):
+- **Granularità**: DUPLICATO uno per gruppo di mod; FS22, NON_CARICATA_NEL_SALVATAGGIO, RICHIESTA_ASSENTE e SPECIALIZZAZIONE_DOPPIA uno per mod; STACK_ALTRA_MOD uno per coppia (A, B), con `mods = [A, B]` e il numero di messaggi nel `detail`. Ordine: affidabilità (alta, media, bassa), poi tipo, poi nome della mod.
+- **DUPLICATO** si ricava dal solo log (il salvataggio non ha l'autore): non conta i titoli vuoti né i DLC e il gruppo «stesso titolo» non si ripete se tutte le sue mod hanno già lo stesso hash. Sui due fixture: 0 per hash e 8 gruppi per titolo e autore.
+- **STACK_ALTRA_MOD**: una mod che passa da molti caricamenti, come `FS25_Vehicle_Years` nei campioni (D-75), dà un indizio di passaggio. Il `detail` dice in quanti stack compare B, così l'indizio si legge con cautela (P-09). Sui fixture: 1 caso, `FS25_SLH_smallseries` con `FS25_Vehicle_Years`.
+- **RICHIESTA_ASSENTE** non si calcola se il log non ha nessuna riga `Available mod` (inventario assente). Sui fixture: 0 (la mappa `FS25_Illschwang` c'è).
+- **NON_CARICATA_NEL_SALVATAGGIO** riguarda solo le non caricate senza motivo, non le scartate. Sui fixture: 12 (salvataggio e log di momenti diversi, come in R-33).
+- **SPECIALIZZAZIONE_DOPPIA**: la mod è la parte del tipo di veicolo prima del punto, solo se sta nell'inventario. Sui fixture: 4 mod e 8 messaggi.
+- Senza salvataggio (`savegameRead` falso) mancano RICHIESTA_ASSENTE e NON_CARICATA_NEL_SALVATAGGIO; gli altri indizi restano.
 
 ---
 
@@ -461,6 +473,7 @@ Senza storage condiviso [D-08] un contatore lato server non è affidabile. Per q
 | `login` | `GET index.html?login=true&username=…&password=…`, come il link del pannello: solo questi tre parametri, in quest'ordine, e nessun corpo (D-78) | ottenere la sessione admin |
 | `logsPage` | `GET logs.html?lang=en` | pagina con il log Game più recente (e l'elenco dei file) |
 
+- Il salvataggio non passa da qui: lo legge `server/sources/feed.ts` con il solo codice del feed, in `GET` e senza la sessione admin (T-26, D-84).
 - Qualsiasi altro metodo o percorso fa lanciare un errore **prima** di aprire la connessione. Il testo `delete_log` non compare mai nel codice di produzione.
 - Il client non segue reindirizzamenti verso un altro host. Timeout di 8 s per richiesta, risposta limitata a 8 MB.
 - La password non finisce mai in log, errori o risposte (`redact()`). Il login la manda nell'indirizzo, come il link del pannello (D-78): quell'indirizzo non entra mai in un errore né in un log del sito. **Rischio accettato (D-78)**: resta nel log «Webserver» del server GIANTS.

@@ -200,7 +200,7 @@ Come giocatore voglio capire a colpo d'occhio se posso entrare a giocare.
 
 | Indizio | Fonte | Affidabilità iniziale |
 |---|---|---|
-| Stessa mod presente più volte (stesso titolo, autore o hash) | F-LOG `Available mod`, F-FEED | alta con hash uguale, media con titolo uguale |
+| Stessa mod presente più volte (stesso titolo, autore o hash) | F-LOG: hash da `Available mod`, titolo e autore da `adding mod` (D-84) | alta con hash uguale, media con titolo e autore uguali |
 | Mod con prefisso `FS22_` | nome della mod | media |
 | Errore di una mod avvenuto nel codice di un'altra | `LUA call stack` | media |
 | Mod richiesta dal salvataggio ma assente sul server | F-SAVE `required="true"` contro F-LOG `Available mod` | alta |
@@ -285,7 +285,7 @@ Non vanno proposti né implementati:
 | V-7 | La porta di gioco accetta connessioni TCP | primo deploy (T-15). **Preview, 2026-11-05: il ping mostra «feed»**, cioè vale il fallback di R-13; `GAME_PORT` va controllata come porta pubblica di gioco su Bisect; **produzione, 2026-11-10: «feed» anche qui** | R-13 |
 | V-8 | Peso dell'immagine della mappa | primo deploy. **Preview, 2026-11-05: 20,2 KB** con `size=512&quality=60`; **produzione, 2026-11-10: 20,2 KB** | R-12 |
 | V-9 | Chart.js funziona con la CSP `default-src 'self'` (D-33) | Preview con CSP attiva | R-14 |
-| V-10 | Richiesta esatta per il salvataggio (`dedicated-server-savegame.xml`): parametri, codice del feed o sessione admin | prova reale con permesso di Andrea, oppure dal pannello | R-33 |
+| V-10 | Richiesta esatta per il salvataggio (`dedicated-server-savegame.xml`): parametri, codice del feed o sessione admin | prova reale con permesso di Andrea, oppure dal pannello. **Nel codice (T-26, D-84) c'è un'ipotesi, mai provata: `GET /feed/dedicated-server-savegame.html?code=…&file=careerSavegame`, con il solo codice del feed.** Resta da verificare: indirizzo, parametro `file`, BOM, risposta | R-33 |
 | V-11 | Login dell'interfaccia GIANTS: metodo (GET con parametri nell'indirizzo, o POST), cookie o legame con l'IP, durata della sessione, se un accesso dal sito disconnette Davide | prova reale con permesso di Andrea (T-16) | R-40 |
 | V-12 | Campioni dello stesso momento: feed, salvataggio e log presi a distanza di pochi minuti, con giocatori connessi | Andrea li scarica insieme. **Chiusa, 2026-11-10** (T-35): feed verso le 18:55, salvataggi dopo gli autosave delle 18:40 e delle 19:01, log tra le 18:50 e le 19:05 (ora del log), 4 giocatori connessi | R-20, R-30, R-32 |
 | V-13 | Fuso orario dei timestamp del log (R-41 scriveva CET/CEST) | Andrea ha scaricato i campioni del 10/11 fra le 19:57 e le 20:03 ora italiana (18:57–19:03 UTC); il log arriva alle 19:01 (ultimo `Game saved successfully`). **Verificato, 2026-11-10: timestamp e ora nel nome del file sono in UTC** (scarto entro pochi minuti). `SERVER_TIMEZONE` va impostata a `UTC`; come mostrare gli orari: D-71 | R-11, R-41 |

@@ -287,6 +287,14 @@ describe('AnalysisStore', () => {
       }
     });
 
+    it('un’analisi salvata prima di T-26, senza savegameRead, si ignora e si cancella', () => {
+      const { savegameRead: _removed, ...old } = sampleAnalysis();
+      sessionStorage.setItem(ANALYSIS_STORAGE_KEY, JSON.stringify(old));
+
+      expect(createStore().analysis()).toBeNull();
+      expect(sessionStorage.getItem(ANALYSIS_STORAGE_KEY)).toBeNull();
+    });
+
     it('quando la shell si chiude (logout o 401) l’analisi salvata si cancella (D-82)', () => {
       createStore();
       sessionStorage.setItem(ANALYSIS_STORAGE_KEY, JSON.stringify(sampleAnalysis()));
