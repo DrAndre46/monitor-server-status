@@ -1,0 +1,30 @@
+/* min-width: 0 lascia stringere la pagina nell'area dei contenuti: niente scroll orizzontale a 360 px (R-06) */
+:host {
+  display: block;
+  min-width: 0;
+}
+
+/* Occupa lo spazio libero dell'intestazione con il testo a sinistra, come l'ora della lettura nella pagina Mod */
+.read-at {
+  flex: 1 1 0;
+  min-width: 0;
+  color: var(--text-muted);
+  font-size: 0.875rem;
+  font-weight: 400;
+  overflow-wrap: anywhere;
+}
+
+.summary {
+  color: var(--text-muted);
+  font-size: 0.875rem;
+}
+
+/* Il testo che sostituisce l'elenco si legge come quelli vuoti degli altri pannelli */
+.summary.empty,
+.empty {
+  font-size: 1rem;
+}
+
+.btn {
+  align-self: start;
+}

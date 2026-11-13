@@ -8,6 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { routes } from './app.routes';
 import { authInterceptor } from './core/auth-interceptor';
 import { Home } from './home/home';
+import { Log } from './log/log';
 import { Login } from './login/login';
 import { Mods } from './mods/mods';
 import { Players } from './players/players';
@@ -76,7 +77,7 @@ describe('rotte', () => {
     http.expectOne('/api/status');
   });
 
-  // È la rotta jolly a riportare alla Home /log finché non esiste (D-50)
+  // È la rotta jolly a riportare alla Home gli indirizzi che non esistono (D-50)
   it('con una sessione valida un indirizzo sconosciuto riporta alla Home', async () => {
     const navigation = harness.navigateByUrl('/pagina-che-non-esiste');
     const session = await vi.waitFor(() => http.expectOne('/api/session'));
@@ -111,6 +112,20 @@ describe('rotte', () => {
     expect(harness.routeNativeElement?.querySelector('h1')?.textContent).toContain('Mod');
     http.expectOne('/api/status');
     http.expectOne('/api/mods');
+  });
+
+  it('con una sessione valida /log?mod=… apre la pagina Log dentro la shell, senza chiedere nulla all’API', async () => {
+    const navigation = harness.navigateByUrl('/log?mod=FS25_Prova');
+    const session = await vi.waitFor(() => http.expectOne('/api/session'));
+    session.flush(validSession());
+    await navigation;
+
+    // Il filtro per mod sta nell'indirizzo e il guard non lo toglie (D-83)
+    expect(TestBed.inject(Router).url).toBe('/log?mod=FS25_Prova');
+    expect(harness.fixture.debugElement.query(By.directive(Log))).not.toBeNull();
+    expect(harness.routeNativeElement?.querySelector('h1')?.textContent).toContain('Log');
+    // Solo la shell chiede lo stato: l'analisi viene dalla Home, la pagina Log non fa richieste
+    http.expectOne('/api/status');
   });
 
   it('il login si apre senza chiedere la sessione', async () => {

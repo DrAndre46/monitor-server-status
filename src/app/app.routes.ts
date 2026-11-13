@@ -11,7 +11,7 @@ export const routes: Routes = [
   },
   {
     // La shell (sidebar e topbar) avvolge tutte le pagine protette, quindi il guard sta qui una volta
-    // sola. /log si aggiunge come figlia con T-24 (D-50).
+    // sola (D-50).
     path: '',
     canActivate: [authGuard],
     loadComponent: () => import('./shell/app-shell').then((m) => m.AppShell),
@@ -31,6 +31,12 @@ export const routes: Routes = [
         path: 'mod',
         title: 'Mod · FS25 Monitor',
         loadComponent: () => import('./mods/mods').then((m) => m.Mods),
+      },
+      {
+        // Il filtro per mod sta nell'indirizzo: /log?mod=NOME (D-83)
+        path: 'log',
+        title: 'Log · FS25 Monitor',
+        loadComponent: () => import('./log/log').then((m) => m.Log),
       },
     ],
   },

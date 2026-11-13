@@ -9,7 +9,7 @@ export interface NavItem {
 }
 
 // Le pagine del sito (R-06, 02-design.md §9.1): una sola lista per sidebar, menu mobile e titolo
-// della topbar. /utenti esiste da T-13 e /mod da T-25; /log arriva con T-24 e fino ad allora riporta alla Home (D-50).
+// della topbar.
 export const NAV_ITEMS: readonly NavItem[] = [
   { path: '/', label: 'Home', icon: 'home' },
   { path: '/utenti', label: 'Utenti online', icon: 'users' },
