@@ -1,0 +1,43 @@
+<app-panel heading="Possibili conflitti">
+  <span panel-actions class="count">{{ summary() }}</span>
+
+  <p class="hint">
+    Sono indizi, non certezze: dicono dove guardare, non cosa si è rotto. Prima i più affidabili.
+  </p>
+
+  @if (!analysis().savegameRead) {
+  <p class="note">
+    <app-icon name="alert" />
+    <span>{{ savegameNote }}</span>
+  </p>
+  } @if (rows().length > 0) {
+  <ul>
+    @for (row of rows(); track $index) {
+    <li class="item">
+      <div class="main">
+        <span class="name">{{ row.kind }}</span>&ngsp;
+        <span class="badge">Affidabilità {{ row.confidence }}</span>
+      </div>
+      <p class="detail">{{ row.detail }}</p>
+      <ul class="mods">
+        @for (mod of row.mods; track mod.name) {
+        <li class="mod">
+          <span class="mod-name">{{ mod.name }}</span>&ngsp; @if (mod.hasLog) {
+          <a
+            class="link"
+            routerLink="/log"
+            [queryParams]="{ mod: mod.name }"
+            [attr.aria-label]="'Messaggi nel Log di ' + mod.name"
+            >Messaggi nel Log</a
+          >
+          }
+        </li>
+        }
+      </ul>
+    </li>
+    }
+  </ul>
+  } @else {
+  <p class="empty">{{ emptyText() }}</p>
+  }
+</app-panel>

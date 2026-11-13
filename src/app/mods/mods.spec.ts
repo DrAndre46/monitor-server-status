@@ -2,6 +2,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { signal } from '@angular/core';
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { LogAnalysis, ModsResponse } from '../../../shared/api-types';
 import { AnalysisStore } from '../core/analysis-store';
@@ -50,6 +51,8 @@ describe('Mods', () => {
       providers: [
         provideHttpClient(),
         provideHttpClientTesting(),
+        // I link al Log e alla Home (RouterLink) hanno bisogno del router
+        provideRouter([]),
         { provide: AnalysisStore, useValue: { analysis } },
       ],
     });
@@ -109,6 +112,67 @@ describe('Mods', () => {
 
     const counts = Array.from(root(fixture).querySelectorAll('.option .count'));
     expect(counts.map((c) => c.textContent?.trim())).toEqual(['1', '2', '1']);
+  });
+
+  describe('liste dell’analisi (T-27)', () => {
+    const panelTitles = (fixture: ComponentFixture<Mods>): string[] =>
+      Array.from(root(fixture).querySelectorAll('h2')).map((h) => h.textContent?.trim() ?? '');
+
+    it('senza analisi mostra un solo avviso con il link alla Home, e la tabella resta', async () => {
+      const fixture = TestBed.createComponent(Mods);
+      http.expectOne(MODS_URL).flush(MODS);
+      await fixture.whenStable();
+
+      expect(root(fixture).querySelector('.empty')?.textContent).toContain(
+        'Nessuna analisi: usa «Analizza log» nella Home',
+      );
+      expect(root(fixture).querySelector('a.btn')?.getAttribute('href')).toBe('/');
+      expect(panelTitles(fixture)).toEqual([
+        'Problemi, conflitti e mod non aggiunte',
+        'Elenco delle mod',
+      ]);
+      expect(root(fixture).querySelector('app-mod-issues')).toBeNull();
+    });
+
+    it('con un’analisi mostra problemi, conflitti e non aggiunte sopra la tabella', async () => {
+      analysis.set(sampleAnalysis());
+      const fixture = TestBed.createComponent(Mods);
+      http.expectOne(MODS_URL).flush(MODS);
+      await fixture.whenStable();
+
+      expect(panelTitles(fixture)).toEqual([
+        'Mod con problemi',
+        'Possibili conflitti',
+        'Mod non aggiunte alla partita',
+        'Elenco delle mod',
+      ]);
+      expect(root(fixture).querySelector('.empty a.btn')).toBeNull();
+    });
+
+    it('mostra da quale analisi vengono le liste: ora e file (R-05)', async () => {
+      analysis.set(sampleAnalysis({ analyzedAt: new Date(2026, 10, 12, 21, 8).toISOString() }));
+      const fixture = TestBed.createComponent(Mods);
+      http.expectOne(MODS_URL).flush(MODS);
+      await fixture.whenStable();
+
+      expect(root(fixture).querySelector('.analysis-info')?.textContent?.trim()).toBe(
+        'Analisi del log delle 21:08 · log_2026-11-12_18-58-59.txt',
+      );
+    });
+
+    it('le liste seguono l’analisi: dopo una nuova analisi si aggiornano senza altre richieste', async () => {
+      analysis.set(sampleAnalysis({ savegameRead: false }));
+      const fixture = TestBed.createComponent(Mods);
+      http.expectOne(MODS_URL).flush(MODS);
+      await fixture.whenStable();
+      expect(root(fixture).textContent).toContain('Il salvataggio non è stato letto');
+
+      analysis.set(sampleAnalysis({ savegameRead: true }));
+      await fixture.whenStable();
+
+      expect(root(fixture).textContent).not.toContain('Il salvataggio non è stato letto');
+      http.expectNone(MODS_URL);
+    });
   });
 
   it('con la scheda nascosta aspetta che torni visibile prima di chiedere (R-04)', async () => {

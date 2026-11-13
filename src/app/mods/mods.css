@@ -1,0 +1,23 @@
+/* Pannelli in colonna, uno sotto l'altro. minmax(0, 1fr) e min-width: 0 lasciano stringere la colonna: un nome
+   tecnico lungo senza spazi non allarga la pagina e non c'è scroll orizzontale a 360 px (R-06) */
+:host {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+/* Ora e file dell'analisi sopra le liste, come nell'intestazione del pannello della pagina Log */
+.analysis-info {
+  color: var(--text-muted);
+  font-size: 0.875rem;
+  overflow-wrap: anywhere;
+}
+
+.empty {
+  color: var(--text-muted);
+}
+
+.btn {
+  align-self: start;
+}

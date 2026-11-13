@@ -4,14 +4,21 @@ import {
   Component,
   DOCUMENT,
   DestroyRef,
+  computed,
   inject,
   signal,
 } from '@angular/core';
+import { RouterLink } from '@angular/router';
 import { TimeoutError, timeout, type Subscription } from 'rxjs';
 import type { ModsResponse } from '../../../shared/api-types';
 import { AnalysisStore } from '../core/analysis-store';
 import { readApiMessage } from '../core/auth';
-import { ModTable } from './mod-table';
+import { formatTime } from '../shared/format';
+import { Panel } from '../shared/panel';
+import { ModConflicts } from './mod-conflicts';
+import { ModDiscarded } from './mod-discarded';
+import { ModIssues } from './mod-issues';
+import { ModTable, NO_ANALYSIS } from './mod-table';
 
 const MODS_URL = '/api/mods';
 
@@ -30,14 +37,16 @@ function errorMessage(error: unknown): string {
 }
 
 /**
- * Pagina Mod (R-30, 02-design.md §9.1): per ora solo la tabella (con l'analisi del log, se c'è); problemi, scartate e conflitti arrivano con T-27.
+ * Pagina Mod (R-30…R-33, 02-design.md §9.1): sopra, le liste dell'ultima analisi del log (mod con problemi, possibili
+ * conflitti, mod non aggiunte), sotto la tabella delle mod. Senza analisi un solo avviso rimanda alla Home.
  * Chiede `/api/mods` una volta all'apertura, solo con la scheda visibile, senza polling: le mod cambiano
- * solo al riavvio del server (D-77, R-04).
+ * solo al riavvio del server (D-77, R-04). Le liste leggono l'analisi dallo store e non fanno richieste (D-82).
  */
 @Component({
   selector: 'app-mods',
-  imports: [ModTable],
+  imports: [ModConflicts, ModDiscarded, ModIssues, ModTable, Panel, RouterLink],
   templateUrl: './mods.html',
+  styleUrl: './mods.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class Mods {
@@ -47,8 +56,17 @@ export class Mods {
   protected readonly mods = signal<ModsResponse | null>(null);
   protected readonly error = signal<string | null>(null);
   protected readonly loading = signal(false);
-  // Ultima analisi del log, fatta dalla Home (T-23): le mod non caricate e scartate vengono da lì (D-77)
+  // Ultima analisi del log, fatta dalla Home (T-23): problemi, conflitti, non caricate e scartate vengono da lì (D-77)
   protected readonly analysis = inject(AnalysisStore).analysis;
+  protected readonly noAnalysis = NO_ANALYSIS;
+
+  /** «Analisi del log delle 21:08 · log_….txt»: l'ora dell'ultimo dato è sempre in vista (R-05, P-09). */
+  protected readonly analyzedLabel = computed(() => {
+    const analysis = this.analysis();
+    if (analysis === null) return null;
+    const time = formatTime(analysis.analyzedAt);
+    return `Analisi del log${time === null ? '' : ` delle ${time}`} · ${analysis.file.name}`;
+  });
 
   private request: Subscription | undefined;
 

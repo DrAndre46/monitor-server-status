@@ -1,0 +1,97 @@
+<app-panel heading="Mod non aggiunte alla partita">
+  <span panel-actions class="count">{{ summary() }}</span>
+
+  <p class="hint">
+    Il server le ha trovate nella cartella delle mod ma non le ha aggiunte alla partita.
+  </p>
+
+  @if (!analysis().savegameRead) {
+  <p class="note">
+    <app-icon name="alert" />
+    <span>{{ savegameNote }}</span>
+  </p>
+  } @else if (inSavegameCount() > 0) {
+  <p class="note">
+    <app-icon name="alert" />
+    <span>{{ anomalyText() }}</span>
+  </p>
+  }
+
+  <section aria-labelledby="discarded-heading">
+    <h3 id="discarded-heading" class="group-heading">
+      Scartate, con motivo <span class="count">{{ discarded().length }}</span>
+    </h3>
+    @if (discarded().length > 0) {
+    <ul>
+      @for (row of discarded(); track row.name) {
+      <li class="item">
+        <div class="main">
+          <span class="name">{{ row.name }}</span>&ngsp; @if (row.inSavegame) {
+          <span class="badge"><app-icon name="alert" />Nel salvataggio</span>
+          }
+        </div>
+        @if (row.version; as version) {
+        <span class="sub">Versione {{ version }}</span>
+        }
+        <p class="reason">
+          <strong>Motivo:</strong>
+          {{ row.reason ?? 'il log segnala lo scarto ma non dice il motivo' }}
+        </p>
+        @if (row.hasLog) {
+        <a
+          class="link"
+          routerLink="/log"
+          [queryParams]="{ mod: row.name }"
+          [attr.aria-label]="'Messaggi nel Log di ' + row.name"
+          >Messaggi nel Log</a
+        >
+        }
+      </li>
+      }
+    </ul>
+    } @else {
+    <p class="empty">Nessuna mod scartata.</p>
+    }
+  </section>
+
+  <section aria-labelledby="not-loaded-heading">
+    <h3 id="not-loaded-heading" class="group-heading">Non caricate, senza motivo nel log</h3>
+    @if (notLoaded().length > 0) {
+    <!-- Chiuso: di solito sono mod nella cartella ma non scelte per la partita, una condizione normale (R-32).
+         Si apre da solo se il salvataggio ne ha qualcuna -->
+    <details class="group" [open]="openNotLoaded()">
+      <summary class="group-summary">
+        Elenco delle mod non caricate <span class="count">{{ notLoaded().length }}</span>
+      </summary>
+      <p class="hint">
+        Di solito sono mod che stanno nella cartella ma non sono state scelte per la partita: è
+        normale, non è un problema.
+      </p>
+      <ul>
+        @for (row of notLoaded(); track row.name) {
+        <li class="item">
+          <div class="main">
+            <span class="name">{{ row.name }}</span>&ngsp; @if (row.inSavegame) {
+            <span class="badge"><app-icon name="alert" />Nel salvataggio</span>
+            }
+          </div>
+          @if (row.version; as version) {
+          <span class="sub">Versione {{ version }}</span>
+          } @if (row.hasLog) {
+          <a
+            class="link"
+            routerLink="/log"
+            [queryParams]="{ mod: row.name }"
+            [attr.aria-label]="'Messaggi nel Log di ' + row.name"
+            >Messaggi nel Log</a
+          >
+          }
+        </li>
+        }
+      </ul>
+    </details>
+    } @else {
+    <p class="empty">Nessuna mod non caricata.</p>
+    }
+  </section>
+</app-panel>

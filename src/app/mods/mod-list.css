@@ -1,0 +1,111 @@
+/* Stile comune dei tre elenchi della pagina Mod (problemi, conflitti, non aggiunte): ogni componente lo carica
+   insieme al proprio file. min-width: 0 lascia stringere l'elenco nel pannello: niente scroll orizzontale a 360 px (R-06) */
+:host {
+  display: block;
+  min-width: 0;
+}
+
+ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Il conteggio nell'intestazione del pannello, a destra del titolo */
+.count {
+  color: var(--text-muted);
+  font-size: 0.875rem;
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+
+.hint {
+  color: var(--text-muted);
+  font-size: 0.875rem;
+}
+
+.empty {
+  color: var(--text-muted);
+}
+
+/* Avviso con icona e testo: il colore non è l'unico indicatore (P-08). Il testo resta del colore normale, per il contrasto */
+.note {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  background: var(--surface-raised);
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--status-starting);
+  border-radius: var(--radius-sm);
+}
+
+.note app-icon {
+  flex: none;
+  margin-top: 0.125rem;
+  color: var(--status-starting);
+}
+
+.item {
+  display: grid;
+  gap: var(--space-1);
+  padding: var(--space-3) 0;
+  border-top: 1px solid var(--border);
+}
+
+.item:first-child {
+  padding-top: 0;
+  border-top: 0;
+}
+
+.item:last-child {
+  padding-bottom: 0;
+}
+
+/* Nome tecnico, titolo e stato sulla stessa riga; a 360 px vanno a capo e un nome lungo senza spazi si spezza */
+.main {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-1) var(--space-2);
+}
+
+.name {
+  min-width: 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.sub {
+  color: var(--text-muted);
+  font-size: 0.875rem;
+  overflow-wrap: anywhere;
+}
+
+/* Il punto prende il colore dell'impatto dalla variabile passata dal template; l'etichetta c'è sempre (P-08) */
+.dot {
+  flex: none;
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 50%;
+  background: var(--impact-color);
+}
+
+.badge {
+  flex: none;
+}
+
+.badge app-icon {
+  color: var(--status-starting);
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+}
+
+.link {
+  font-size: 0.875rem;
+}
