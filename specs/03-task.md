@@ -290,7 +290,7 @@ Regole:
   - Test: unità per tipo, sui fixture.
   - Dipende da: T-22
 
-- [ ] **T-27 · Pagina Mod: problemi, scartate e conflitti**
+- [x] **T-27 · Pagina Mod: problemi, scartate e conflitti**
   - Requisiti: R-31, R-32, R-33, D-10
   - File: `src/app/mods/*`
   - Completato quando: le liste sono ordinate per impatto o affidabilità, includono anche le mod con soli avvisi bassi e portano al Log filtrato; le mod non aggiunte sono divise in scartate (con motivo) e non caricate, con l'avviso se il salvataggio le richiede (R-32).
