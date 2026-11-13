@@ -522,7 +522,7 @@ describe('fetchSavegame: lettura riuscita (T-26)', () => {
 
     const url = new URL(String(fetch.mock.calls[0]?.[0]));
     expect(url.origin).toBe('http://giants.example.test:8080');
-    // Richiesta verificata nel browser (V-10): il test la fissa, così un cambio è voluto e passa da qui
+    // Richiesta verificata da Andrea (V-10): il test la fissa, così un cambio è voluto e passa da qui
     expect(url.pathname).toBe('/feed/dedicated-server-savegame.html');
     expect(Object.fromEntries(url.searchParams)).toEqual({
       code: 'token-finto-0123',

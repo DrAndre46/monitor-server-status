@@ -15,8 +15,8 @@ export const MAP_MAX_BYTES = 4 * 1024 * 1024;
 
 const FEED_PATH = '/feed/dedicated-server-stats.xml';
 const MAP_PATH = '/feed/dedicated-server-stats-map.jpg';
-// Richiesta del salvataggio (V-10): la forma dei link dei feed GIANTS (FS19/22), che Andrea ha provato nel browser il
-// 2026-11-13 e risponde con il salvataggio; dalle funzioni di Vercel si vedrà alla prima analisi dalla Preview.
+// Richiesta del salvataggio (V-10): la forma dei link dei feed GIANTS (FS19/22), che Andrea ha provato il 2026-11-13,
+// dal browser e da una analisi sulla Preview di Vercel (`savegameRead: true`).
 // Indirizzo e parametri stanno solo qui, così un cambio tocca due righe. Il codice del feed è lo stesso di feed e mappa.
 const SAVEGAME_PATH = '/feed/dedicated-server-savegame.html';
 const SAVEGAME_PARAMS = { file: 'careerSavegame' };
@@ -103,7 +103,7 @@ export async function fetchFeed(
 }
 
 /**
- * Legge il salvataggio `careerSavegame` dal feed web (R-33, D-70; richiesta verificata nel browser, V-10).
+ * Legge il salvataggio `careerSavegame` dal feed web (R-33, D-70; richiesta verificata, V-10).
  * Restituisce il testo così come arriva, BOM compreso: `parseSavegame` lo tollera. Stesse protezioni del feed:
  * timeout, nessun reindirizzamento, risposta massima di 8 MB; in caso di problemi lancia sempre un `FeedError`.
  */
