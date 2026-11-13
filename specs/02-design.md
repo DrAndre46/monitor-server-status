@@ -510,7 +510,7 @@ Niente variabili per FTP o SFTP (D-37). Nessun valore di questa tabella, indiriz
 | `/` | Home (dashboard, §9.6) | `status`, `map`, analisi in `sessionStorage` |
 | `/utenti` | Utenti online | `status` |
 | `/mod` | Mod | `mods` + analisi |
-| `/log` | Log | analisi (con filtro da query string, es. `/log?mod=FS25_Crai2`) |
+| `/log` | Log | analisi (con filtro per mod da query string, es. `/log?mod=FS25_Crai2`, allineato al menu dei filtri; D-83) |
 
 - Le rotte tranne `/login` sono protette da un `authGuard` [R-02].
 - Un interceptor HTTP gestisce i `401`, rimandando a `/login` [R-02].
@@ -537,7 +537,8 @@ Tutti i componenti sono `standalone` e scritti in HTML e CSS nostri [D-29, D-28]
 | `PlayerList` | nella pagina Utenti online, per ogni giocatore: nome, badge Admin, "connesso da X min", veicolo, livelli, AI; intestazione "N su M slot" e slot liberi [D-68] | R-20 |
 | `ModTable` | tabella HTML con ricerca e filtri attive / non caricate / scartate; le ultime due vengono dall'analisi [D-77] | R-30 |
 | `ModIssues`, `ModDiscarded`, `ModConflicts` | liste ordinate per impatto o affidabilità; `ModDiscarded` separa le scartate con motivo dalle non caricate e avvisa se il salvataggio le richiede | R-31…R-33 |
-| `LogFilters`, `LogGroupList` | filtri; gruppi espandibili con `<details>`, esempi e call stack | R-41…R-43 |
+| `Log` | pagina Log: legge l'analisi dallo store e il parametro `?mod=`; senza analisi dice di usare «Analizza log» nella Home [D-83] | R-41…R-43 |
+| `LogFilters`, `LogGroupList` | filtri (mod, impatto con «Non classificati», livello, ricerca); gruppi per mod e poi per regola, espandibili con `<details>`, con spiegazione, «Cosa fare», esempi e call stack [D-83] | R-41…R-43 |
 | `Toast` | avvisi temporanei (es. errore di rete), con `role="status"`: compare a ogni aggiornamento fallito e si chiude dopo 8 s o con ✕ [D-55] | R-05 |
 | `Icon` | icona SVG inline scelta per nome | — |
 

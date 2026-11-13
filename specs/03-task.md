@@ -265,9 +265,10 @@ Regole:
 
 - [ ] **T-24 · Pagina Log**
   - Requisiti: R-41, R-42, R-43
-  - File: `src/app/log/*`
-  - Completato quando: filtri per mod, impatto e livello, ricerca testuale, gruppi espandibili con esempi e call stack, e filtro da query string (`?mod=`).
-  - Test: componente dei filtri e del raggruppamento.
+  - File: `src/app/log/*`, `src/app/app.routes.ts` (rotta `/log` dentro la shell, D-50) e i commenti di `src/app/shell/sidebar.ts` e `app.routes.spec.ts` che dicono «/log arriva con T-24»
+  - Completato quando: filtri per mod, impatto e livello, ricerca testuale, gruppi espandibili con esempi e call stack, e filtro da query string (`?mod=`); 360 px senza scroll orizzontale, tema chiaro e scuro, colori solo da variabili CSS; stato vuoto chiaro se non c'è ancora un'analisi.
+  - Deciso da Andrea il 2026-11-13 (D-83): messaggi non classificati sotto la loro mod, con la voce «Non classificati» nel filtro Impatto; `?mod=` allineato al menu della mod; stato vuoto con il link alla Home, come la pagina Mod.
+  - Test: componente dei filtri e del raggruppamento, logica di `log-view.ts` e pagina (`?mod=`, stato vuoto).
   - Dipende da: T-23
 
 ## M3 · Mod e conflitti
