@@ -309,7 +309,7 @@ Regole:
 
 - [ ] **T-29 · Sicurezza e accessibilità finali, rilascio v1** 👤
   - Requisiti: P-04, P-05, P-08, R-06, V-9
-  - File: `vercel.json` (header CSP), `tests/no-secrets.test.ts`
+  - File: `vercel.json` (header CSP e gli altri tre di §6.3, D-87), `angular.json` (senza CSS critico inline, D-87), `tests/vercel-headers.test.ts` (D-87), `tests/no-secrets.test.ts`
   - Completato quando: la CSP è attiva e i grafici Chart.js funzionano (V-9); un test serializza ogni risposta delle API e verifica che il token finto non compaia mai; c'è stato un controllo manuale di contrasto e tastiera, compresi menu mobile e grafici; PR di rilascio verso `main` (D-64).
   - Test: test anti-segreti; smoke test in produzione.
   - Dipende da: tutti i task precedenti

@@ -461,7 +461,8 @@ Senza storage condiviso [D-08] un contatore lato server non è affidabile. Per q
 
 ### 6.3 Altro
 
-- Header: `Content-Security-Policy` (`default-src 'self'`, immagini `self` e `data:`), `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`, `X-Frame-Options: DENY`.
+- Header: `Content-Security-Policy`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`, `X-Frame-Options: DENY`. Sulle API li mette `server/http.ts` (CSP `default-src 'self'; img-src 'self' data:`); sulle pagine statiche li mette `vercel.json`, per tutto tranne `/api/`, con la CSP `default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'` (D-87).
+- **CSP**: niente `unsafe-eval`; `'unsafe-inline'` solo per gli stili, che Angular inietta nei componenti. Per questo la build di produzione non inserisce il CSS critico in `index.html` (`optimization.styles.inlineCritical: false` in `angular.json`): lo script e lo stile inline non passerebbero. Il test `tests/vercel-headers.test.ts` controlla `vercel.json` e `angular.json`.
 - I messaggi di errore e i log di Vercel non includono mai indirizzo del server, URL del feed, token o credenziali (nemmeno nella forma `password=…` di un indirizzo): un helper `redact()` li rimuove [P-04].
 
 ### 6.4 Accesso all'interfaccia GIANTS, solo lettura [P-12, D-36, R-40]
@@ -705,7 +706,7 @@ Indicatori della Home:
 - **Tema**: i colori si leggono dalle variabili CSS con `getComputedStyle` alla creazione e si rileggono quando cambia `prefers-color-scheme` (listener `matchMedia`); nel grafico non c'è nessun colore scritto a mano.
 - **Accessibilità**: un `<canvas>` non è leggibile da uno screen reader, quindi accanto a ogni grafico c'è una legenda HTML con etichette e numeri (es. "Alto 212 · Medio 148 · Basso 390") e il canvas ha `role="img"` con un `aria-label` riassuntivo. Il colore non è l'unico indicatore [P-08, P-09].
 - **Test**: la configurazione di ogni grafico esce da una funzione pura (es. `buildImpactChart(totals)`), che si prova con Vitest senza canvas [P-07]; il disegno si controlla a mano.
-- **CSP**: Chart.js disegna su canvas e non dovrebbe richiedere script o stili esterni. DA VERIFICARE con la CSP attiva (V-9).
+- **CSP**: Chart.js disegna su canvas e non richiede script, stili esterni né `eval`: con la CSP di §6.3 i due grafici si disegnano, il tooltip funziona e non ci sono violazioni (provato in locale il 2026-11-16, D-87). V-9 si chiude con la prova sulla Preview di Vercel.
 
 ---
 
