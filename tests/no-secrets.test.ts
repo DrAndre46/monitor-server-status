@@ -287,7 +287,7 @@ interface Scenario {
   repeat?: number;
   /** Timer di timeout e ritardo del login finti: si fanno avanzare finché l'handler risponde. */
   fakeTime?: boolean;
-  /** Segreti che quella risposta può contenere per contratto. */
+  /** Segreti che quella risposta può contenere per contratto (solo `AUTH_USER` in /api/session, D-88). */
   allow?: string[];
   ping?: PingBehavior;
   /** Un errore imprevisto nel codice del sito: la funzione indicata lancia un'eccezione piena di segreti. */

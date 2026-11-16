@@ -20,7 +20,7 @@ Vincoli non negoziabili di FS25 Monitor. Un requisito, un design o un task che n
 
 ## P-04 · Segreti solo lato server
 - `FEED_TOKEN`, `GIANTS_WEB_USER`, `GIANTS_WEB_PASSWORD`, `AUTH_USER`, `AUTH_PASSWORD`, il segreto di firma della sessione e la configurazione del server (indirizzo e porte comprese) stanno solo in variabili d'ambiente: `.env` in locale (escluso da git) ed Environment Variables su Vercel.
-- Mai nel codice, nelle spec, nei log, nelle risposte delle API o nei messaggi di errore.
+- Mai nel codice, nelle spec, nei log, nelle risposte delle API o nei messaggi di errore. Unica eccezione: `AUTH_USER` nel campo `user` di `GET /api/session`, dato solo a chi ha una sessione valida (D-88). `tests/no-secrets.test.ts` controlla tutte le risposte e i log.
 - Il browser non chiama mai il feed né l'interfaccia GIANTS, nemmeno per l'immagine della mappa: tutto passa dalle funzioni in `/api`.
 - Un file `.env.example` elenca i nomi delle variabili senza valori.
 
