@@ -23,7 +23,13 @@ export class AnalyzeButton {
 
   readonly pressed = output();
 
+  // `aria-disabled` e non `disabled`: un pulsante disabilitato perde il focus, e chi lo preme da tastiera
+  // si ritrova all'inizio della pagina. Così resta a fuoco e il clic si ignora qui sotto (D-89)
   protected readonly disabled = computed(() => this.loading() || this.cooldownSec() > 0);
+
+  protected press(): void {
+    if (!this.disabled()) this.pressed.emit();
+  }
 
   // Durante la richiesta vale quella: l'attesa dei 60 s parte dal clic (R-40), ma non è ancora da mostrare
   protected readonly label = computed(() => {

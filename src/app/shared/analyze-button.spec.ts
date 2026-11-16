@@ -37,12 +37,18 @@ async function render(): Promise<{
 
 const text = (button: HTMLElement): string => button.textContent?.replace(/\s+/g, ' ').trim() ?? '';
 
+// Spento per tutti: `aria-disabled` e non `disabled`, così il pulsante resta a fuoco (D-89)
+const isOff = (button: HTMLButtonElement): boolean =>
+  button.getAttribute('aria-disabled') === 'true' && !button.disabled;
+const isOn = (button: HTMLButtonElement): boolean =>
+  !button.hasAttribute('aria-disabled') && !button.disabled;
+
 describe('AnalyzeButton', () => {
   it('a riposo dice «Analizza log», è attivo e un clic lo comunica', async () => {
     const { fixture, button } = await render();
 
     expect(text(button())).toBe('Analizza log');
-    expect(button().disabled).toBe(false);
+    expect(isOn(button())).toBe(true);
     expect(button().getAttribute('aria-label')).toBeNull();
     button().click();
     expect(fixture.componentInstance.presses).toBe(1);
@@ -54,7 +60,7 @@ describe('AnalyzeButton', () => {
     await stable();
 
     expect(text(button())).toBe('Analisi in corso…');
-    expect(button().disabled).toBe(true);
+    expect(isOff(button())).toBe(true);
     expect(button().getAttribute('aria-busy')).toBe('true');
     expect(button().getAttribute('aria-label')).toBe('Analisi del log in corso');
     expect(button().querySelector('.spinner')).not.toBeNull();
@@ -68,7 +74,7 @@ describe('AnalyzeButton', () => {
     await stable();
 
     expect(text(button())).toBe('Riprova tra 42 s');
-    expect(button().disabled).toBe(true);
+    expect(isOff(button())).toBe(true);
     expect(button().getAttribute('aria-label')).toBe('Analizza log: disponibile tra 42 s');
     expect(button().querySelector('.spinner')).toBeNull();
     button().click();
@@ -87,9 +93,29 @@ describe('AnalyzeButton', () => {
     await stable();
 
     expect(text(button())).toBe('Analizza log');
-    expect(button().disabled).toBe(false);
+    expect(isOn(button())).toBe(true);
     button().click();
     expect(fixture.componentInstance.presses).toBe(1);
+  });
+
+  it('premuto da tastiera resta a fuoco anche quando si spegne (il focus non cade su <body>)', async () => {
+    const { fixture, button, stable } = await render();
+    // Il focus funziona solo su un elemento nel documento
+    document.body.appendChild(fixture.nativeElement as HTMLElement);
+    button().focus();
+    expect(document.activeElement).toBe(button());
+
+    button().click();
+    fixture.componentInstance.loading.set(true);
+    await stable();
+    expect(isOff(button())).toBe(true);
+    expect(document.activeElement).toBe(button());
+
+    fixture.componentInstance.loading.set(false);
+    fixture.componentInstance.cooldownSec.set(60);
+    await stable();
+    expect(document.activeElement).toBe(button());
+    (fixture.nativeElement as HTMLElement).remove();
   });
 
   it('durante la richiesta l’avanzamento vale più dell’attesa che parte dal clic', async () => {

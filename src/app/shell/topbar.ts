@@ -36,7 +36,8 @@ export class Topbar {
   protected readonly logoutFailed = signal(false);
 
   protected readonly checkedAt = computed(() => this.store.status()?.checkedAt ?? null);
-  // Spento durante la richiesta e per i 60 s successivi (D-55, §6.2)
+  // Spento durante la richiesta e per i 60 s successivi (D-55, §6.2). Con `aria-disabled` e non `disabled`, così il
+  // focus resta sul pulsante (D-89); un clic mentre è spento lo ignora lo store (`refresh`)
   protected readonly refreshDisabled = computed(
     () => this.store.loading() || this.store.cooldownSec() > 0,
   );

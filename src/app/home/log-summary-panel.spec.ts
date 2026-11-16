@@ -281,7 +281,7 @@ describe('LogSummaryPanel', () => {
 
       const button = element.querySelector<HTMLButtonElement>('app-analyze-button button');
       expect(text(button)).toBe('Analisi in corso…');
-      expect(button?.disabled).toBe(true);
+      expect(button?.getAttribute('aria-disabled')).toBe('true');
     });
 
     it('durante l’attesa mostra i secondi mancanti e un clic non fa nulla', async () => {
