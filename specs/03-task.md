@@ -307,12 +307,20 @@ Regole:
   - Dipende da: campione `feed-fermo.xml`, T-16, T-12
   - Bloccato finché manca V-1.
 
-- [ ] **T-29 · Sicurezza e accessibilità finali, rilascio v1** 👤
-  - Requisiti: P-04, P-05, P-08, R-06, V-9
+- [ ] **T-29 · Sicurezza e accessibilità finali** 👤
+  - Requisiti: P-04, P-05, P-08, R-06, V-9 (prova in locale; la Preview passa a T-40, D-90)
   - File: `vercel.json` (header CSP e gli altri tre di §6.3, D-87), `angular.json` (senza CSS critico inline, D-87), `tests/vercel-headers.test.ts` (D-87), `tests/no-secrets.test.ts`
-  - Completato quando: la CSP è attiva e i grafici Chart.js funzionano (V-9); un test serializza ogni risposta delle API e verifica che il token finto non compaia mai; c'è stato un controllo manuale di contrasto e tastiera, compresi menu mobile e grafici; PR di rilascio verso `main` (D-64).
-  - Test: test anti-segreti; smoke test in produzione.
-  - Dipende da: tutti i task precedenti
+  - Completato quando: la CSP è attiva e i grafici Chart.js funzionano con la build di produzione, senza violazioni (V-9 in locale); un test serializza ogni risposta delle API e verifica che il token finto non compaia mai; c'è stato un controllo manuale di contrasto e tastiera, compresi menu mobile e grafici. La PR di rilascio verso `main` (D-64), lo smoke test in produzione e la chiusura di V-9 sulla Preview passano a T-40 (D-90).
+  - Test: test anti-segreti e test degli header.
+  - Dipende da: tutti i task precedenti tranne T-28 (D-87 punto 9, D-90)
+
+- [ ] **T-40 · Rilascio v1: V-9 sulla Preview, PR verso `main` e smoke test** 🔒 👤
+  - Requisiti: P-11, V-9, D-64, D-73, D-87, D-90
+  - File: branch `release/…` con la PR verso `main` (D-64, D-73: senza `specs/`, `tests/`, `scripts/` e `.github/`), checklist in questo file, esito di V-9 in `01-requisiti.md`
+  - Completato quando: la Preview di Vercel di `dev` manda gli header di D-87 sulle pagine statiche e non sulle API, e ciambella e barre si disegnano senza violazioni (V-9 chiusa); la PR `release/…` → `main` è aperta quando Andrea lo chiede e la unisce Andrea da GitHub con un merge commit; in produzione lo smoke test passa (accesso, Home con «Analizza log», Utenti online, Mod, Log, uscita, header e grafici con la CSP); dopo il rilascio `dev` registra `main` con `git merge -s ours origin/main` (D-45, D-64).
+  - Test: smoke test manuale su Preview e produzione.
+  - Dipende da: T-28, T-29
+  - 🔒 Provare V-9 sulla Preview e «Analizza log» in produzione contatta il feed e l'interfaccia GIANTS: serve il permesso di Andrea (P-03). 👤 Il push su `dev` e il merge della PR li decide e li fa Andrea.
 
 ---
 
@@ -330,7 +338,7 @@ Log (API)    T-15 + T-34 → T-16;  T-16 + T-18 + T-21 → T-22
 Log (UI)     T-22 + T-37 + T-33 → T-23 → T-24
 Mod          T-10 + T-19 → T-25;  T-22 → T-26;  T-25 + T-26 + T-24 → T-27
 Avvio        T-16 + T-12 + campione V-1 → T-28
-Chiusura     tutti → T-29 (rilascio v1)
+Chiusura     tutti tranne T-28 → T-29 (sicurezza e accessibilità);  T-28 + T-29 → T-40 (rilascio v1, D-90)
 ```
 
 ## Checklist del primo deploy (T-15, T-16)
