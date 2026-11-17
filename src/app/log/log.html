@@ -1,0 +1,30 @@
+<!-- Titolo e <main> stanno nella shell (topbar e area dei contenuti) -->
+<app-panel heading="Messaggi del log">
+  <!-- Ora e file dell'analisi nell'intestazione, come l'ora della lettura nella pagina Mod (R-05) -->
+  @if (analyzedLabel(); as label) {
+  <span panel-actions class="read-at">{{ label }}</span>
+  } @if (analysis(); as current) {
+  <app-log-filters
+    [filters]="filters()"
+    [mods]="mods()"
+    [levels]="levels()"
+    [counts]="counts()"
+    (queryChange)="setQuery($event)"
+    (modChange)="setMod($event)"
+    (impactChange)="setImpact($event)"
+    (levelChange)="setLevel($event)"
+    (cleared)="reset()"
+  />
+
+  <!-- Una sola regione «status»: chi usa uno screen reader sente quanti messaggi restano dopo un filtro -->
+  <p class="summary" [class.empty]="emptyMessage() !== null" role="status">
+    {{ emptyMessage() ?? summary() }}
+  </p>
+
+  @if (view().length > 0) {
+  <app-log-group-list [mods]="view()" [analyzedAt]="current.analyzedAt" />
+  } } @else {
+  <p class="empty">{{ noAnalysis }}</p>
+  <a class="btn" routerLink="/">Vai alla Home</a>
+  }
+</app-panel>

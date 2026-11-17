@@ -1,0 +1,44 @@
+<app-panel heading="Mod con problemi">
+  <span panel-actions class="count">{{ summary() }}</span>
+
+  <p class="hint">
+    Prima chi ha più messaggi ad alto impatto, poi medio e basso. Ci sono anche le mod con soli
+    avvisi a basso impatto.
+  </p>
+
+  @if (rows().length > 0) {
+  <ul>
+    @for (row of rows(); track row.name) {
+    <li class="item">
+      <div class="main">
+        <span class="name">{{ row.name }}</span>&ngsp; @if (row.statusLabel; as label) {
+        <span class="badge">{{ label }}</span>
+        }
+      </div>
+      @if (row.title; as title) {
+      <span class="sub">{{ title }}</span>
+      }
+      <div class="foot">
+        <span class="chips">
+          @for (chip of row.chips; track chip.label) {
+          <span class="badge" [style.--impact-color]="chip.color">
+            <span class="dot"></span>{{ chip.label }} {{ chip.count }}
+          </span>
+          &ngsp; }
+        </span>
+        <!-- Il nome della mod sta nell'etichetta: con una ventina di link uguali, chi usa uno screen reader li distingue -->
+        <a
+          class="link"
+          routerLink="/log"
+          [queryParams]="{ mod: row.name }"
+          [attr.aria-label]="'Messaggi nel Log di ' + row.name"
+          >Messaggi nel Log</a
+        >
+      </div>
+    </li>
+    }
+  </ul>
+  } @else {
+  <p class="empty">Nessuna mod con errori o avvisi nell’ultimo log.</p>
+  }
+</app-panel>

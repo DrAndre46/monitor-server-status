@@ -308,13 +308,17 @@ describe('AppShell', () => {
 
       expect(badge()).toBe('aggiornato alle 21:22');
       const refresh = buttonByLabel(element, 'Aggiorna ora: disponibile tra 60 s');
-      expect(refresh.disabled).toBe(true);
+      // `aria-disabled` e non `disabled`: il pulsante resta raggiungibile con Tab e il focus non si perde (D-89)
+      expect(refresh.getAttribute('aria-disabled')).toBe('true');
+      expect(refresh.disabled).toBe(false);
       expect(text(refresh)).toBe('60 s');
     });
 
     it('prima della risposta dice «in aggiornamento…» e «Aggiorna ora» è spento', () => {
       expect(badge()).toBe('in aggiornamento…');
-      expect(buttonByLabel(element, 'Aggiorna ora: disponibile tra 60 s').disabled).toBe(true);
+      expect(
+        buttonByLabel(element, 'Aggiorna ora: disponibile tra 60 s').getAttribute('aria-disabled'),
+      ).toBe('true');
     });
 
     it('se l’aggiornamento fallisce segna «non aggiornato» e mostra l’avviso in italiano', async () => {

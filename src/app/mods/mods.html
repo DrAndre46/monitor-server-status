@@ -1,0 +1,21 @@
+<!-- Titolo e <main> stanno nella shell (topbar e area dei contenuti) -->
+@if (analysis(); as current) {
+<p class="analysis-info">{{ analyzedLabel() }}</p>
+<app-mod-issues [analysis]="current" />
+<app-mod-conflicts [analysis]="current" />
+<app-mod-discarded [analysis]="current" />
+} @else {
+<!-- Senza analisi non c'è nulla da elencare: come la pagina Log, rimanda alla Home dove sta il pulsante (D-82, D-83) -->
+<app-panel heading="Problemi, conflitti e mod non aggiunte">
+  <p class="empty">{{ noAnalysis }}</p>
+  <a class="btn" routerLink="/">Vai alla Home</a>
+</app-panel>
+}
+
+<app-mod-table
+  [mods]="mods()"
+  [analysis]="analysis()"
+  [error]="error()"
+  [loading]="loading()"
+  (retry)="load()"
+/>

@@ -37,7 +37,7 @@ const LOG_DIV_OPEN = /<div\b[^>]*\bid\s*=\s*["']log_textarea["'][^>]*>/i;
 const DIV_CLOSE = /<\/div\s*>/i;
 const LOG_FILE = /\blogFile\s*=\s*(?:"([^"]*)"|'([^']*)')/;
 const LOG_ACTIVE = /\blogActive\s*=\s*(\d+)/;
-// DA VERIFICARE (V-11): la pagina di accesso reale non è mai stata vista; si riconosce dal campo password
+// Verificato in V-11 (D-80): la pagina di accesso reale si riconosce dal campo password
 const LOGIN_FORM = /<input\b[^>]*\b(?:type\s*=\s*["']?password\b|name\s*=\s*["']?password\b)/i;
 
 /** Legge la pagina dei log e ne ricava nome del file, stato di scrittura e testo. */

@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 import type { ServerState, StatusResponse } from '../../../shared/api-types';
 import type { IconName } from './icon';
+import { formatTime } from './format';
 import { KpiCard } from './kpi-card';
 
 interface StateView {
@@ -38,6 +39,12 @@ function defaultSupport(status: StatusResponse): string | null {
   }
 }
 
+/** Ora di avvio ricavata dall'analisi del log, con l'ora dell'analisi che la dà (R-11, D-82). */
+export interface StartFromAnalysis {
+  readonly startedAt: string;
+  readonly analyzedAt: string;
+}
+
 /**
  * Primo indicatore della riga: stato del server con icona, etichetta, punto e bordo del colore dello stato
  * (R-10, R-11, D-31, 02-design.md §9.4).
@@ -56,6 +63,8 @@ export class StatusKpi {
   readonly status = input.required<StatusResponse | null>();
   /** Vero se l'ultima richiesta è fallita (R-05). */
   readonly stale = input.required<boolean>();
+  /** Avvio letto dall'ultima analisi del log; null se non c'è un'analisi (D-82). */
+  readonly startFromAnalysis = input<StartFromAnalysis | null>(null);
 
   protected readonly view = computed(() => {
     const status = this.status();
@@ -75,9 +84,23 @@ export class StatusKpi {
     const main = status.notes[0] ?? defaultSupport(status);
     const since =
       status.runningSince === null
-        ? null
+        ? this.sinceFromAnalysis(status)
         : `Acceso alle ${TIME.format(new Date(status.runningSince))}`;
     const parts = [main, since].filter((part) => part !== null);
     return parts.length > 0 ? parts.join(' · ') : null;
   });
+
+  // Il log dice quando è partita l'ultima sessione, ma l'analisi può essere più vecchia di un riavvio:
+  // per questo il testo dichiara da quale analisi viene (R-11, P-09). Solo a server acceso: con la partita
+  // ferma o irraggiungibile l'avvio di una vecchia analisi non è più quello di adesso
+  private sinceFromAnalysis(status: StatusResponse): string | null {
+    const found = this.startFromAnalysis();
+    if (found === null || (status.state !== 'IN_GIOCO' && status.state !== 'IN_ATTESA'))
+      return null;
+    const started = formatTime(found.startedAt);
+    const analyzed = formatTime(found.analyzedAt);
+    return started === null || analyzed === null
+      ? null
+      : `Acceso alle ${started} · da analisi delle ${analyzed}`;
+  }
 }

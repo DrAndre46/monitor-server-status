@@ -1,0 +1,89 @@
+<ul class="mods">
+  @for (row of rows(); track row.mod) {
+  <li>
+    <details class="mod" [open]="single()">
+      <summary class="head">
+        <span class="content">
+          <span class="mod-name">{{ row.mod }}</span>&ngsp;
+          <span class="chips">
+            @for (chip of row.chips; track chip.label) {
+            <span class="badge" [style.--impact-color]="chip.color">
+              @if (chip.color !== null) {
+              <span class="dot"></span>
+              } {{ chip.label }} {{ chip.count }}
+            </span>
+            &ngsp; }
+          </span>
+        </span>
+      </summary>
+
+      <ul class="groups">
+        @for (group of row.groups; track group.key) {
+        <li>
+          <details class="group">
+            <summary class="head">
+              <span class="content">
+                <span class="line">
+                  @if (group.impact; as impact) {
+                  <span class="badge" [style.--impact-color]="impact.color">
+                    <span class="dot"></span>{{ impact.label }}
+                  </span>
+                  &ngsp; } @else {
+                  <span class="badge">Non classificato</span>
+                  &ngsp; }
+                  <span class="title">{{ group.title }}</span>&ngsp;
+                  <span class="count">×{{ group.count }}</span>
+                </span>
+                &ngsp;
+                <span class="sub">
+                  {{ group.level }}@if (group.probable) {
+                  <span> · mod probabile</span>
+                  }
+                </span>
+              </span>
+            </summary>
+
+            <div class="body">
+              @if (group.rule; as rule) {
+              <p>{{ rule.explanation }}</p>
+              <p><strong>Cosa fare:</strong> {{ rule.action }}</p>
+              } @else {
+              <p>Nessuna regola riconosce ancora questo messaggio.</p>
+              }
+
+              <dl class="meta">
+                <dt>Livello</dt>
+                <dd>{{ group.level }}</dd>
+                <dt>Mod</dt>
+                <dd>{{ group.attribution }}</dd>
+                @if (group.period; as period) {
+                <dt>Quando</dt>
+                <dd>{{ period }}</dd>
+                }
+              </dl>
+
+              @if (group.examples.length > 0) {
+              <h3 class="examples-title">Esempi ({{ group.examples.length }})</h3>
+              <ol class="examples">
+                @for (example of group.examples; track $index) {
+                <li>
+                  <pre class="text">{{ example.text }}</pre>
+                  @if (example.stackLines > 0) {
+                  <details class="stack">
+                    <summary>Call stack ({{ example.stackLines }} righe)</summary>
+                    <pre class="text">{{ example.stack }}</pre>
+                  </details>
+                  }
+                </li>
+                }
+              </ol>
+              }
+            </div>
+          </details>
+        </li>
+        }
+      </ul>
+    </details>
+  </li>
+  }
+</ul>

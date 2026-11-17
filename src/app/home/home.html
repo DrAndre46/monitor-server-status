@@ -1,6 +1,11 @@
 <!-- Titolo e <main> stanno nella shell (topbar e area dei contenuti) -->
 <section class="kpis" aria-label="Indicatori">
-  <app-status-kpi class="status" [status]="status()" [stale]="stale()" />
+  <app-status-kpi
+    class="status"
+    [status]="status()"
+    [stale]="stale()"
+    [startFromAnalysis]="startFromAnalysis()"
+  />
   <app-kpi-card label="Giocatori" icon="users" [support]="players().support">
     {{ players().value }}
   </app-kpi-card>
@@ -10,9 +15,9 @@
   <app-kpi-card label="Mod attive" icon="mods" support="nel salvataggio">
     {{ modCount() }}
   </app-kpi-card>
-  <!-- L'analisi e il pulsante «Analizza log» arrivano con T-23: fino ad allora non si rimanda a un pulsante che non c'è (D-58) -->
-  <app-kpi-card label="Errori nel log" icon="alert" support="Nessuna analisi del log">
-    —
+  <!-- Messaggi ad alto impatto dell'ultima analisi (D-69); il pulsante «Analizza log» è nel pannello Ultimo log -->
+  <app-kpi-card label="Errori nel log" icon="alert" [support]="errors().support">
+    {{ errors().value }}
   </app-kpi-card>
 </section>
 
@@ -20,7 +25,8 @@
 <app-startup-panel [startup]="progress" />
 }
 
-<!-- In M1 c'è solo la Mappa, nella colonna di destra; a sinistra arriva «Ultimo log» con T-23 (D-67, D-69) -->
+<!-- «Ultimo log» a sinistra, la Mappa a destra; sotto i 900 px una colonna, con l'Ultimo log per primo (D-67, D-69) -->
 <div class="panels">
+  <app-log-summary-panel />
   <app-server-summary [server]="server()" [loaded]="status() !== null" />
 </div>

@@ -1,0 +1,15 @@
+<button
+  class="btn"
+  [class.btn-primary]="emphasized()"
+  type="button"
+  [attr.aria-disabled]="disabled() ? 'true' : null"
+  [attr.aria-busy]="loading()"
+  [attr.aria-label]="accessibleName()"
+  (click)="press()"
+>
+  <!-- L'icona gira solo durante la richiesta: è l'indicatore di avanzamento -->
+  @if (loading()) {
+  <app-icon class="spinner" name="sync" />
+  }
+  <span class="label">{{ label() }}</span>
+</button>

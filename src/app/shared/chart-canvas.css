@@ -1,10 +1,17 @@
-/* Grafico a sinistra e legenda a destra; se lo spazio non basta la legenda va sotto (R-06) */
+/* Titolo sopra; sotto, grafico a sinistra e legenda a destra; se lo spazio non basta la legenda va sotto (R-06) */
 :host {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-4);
+  gap: var(--space-2) var(--space-4);
   min-width: 0;
+}
+
+.title {
+  flex: 0 0 100%;
+  color: var(--text-muted);
+  font-size: 0.875rem;
+  font-weight: 500;
 }
 
 /* Misura fissa: con maintainAspectRatio: false Chart.js riempie esattamente questo riquadro */
@@ -31,13 +38,8 @@
   min-width: 0;
 }
 
-.title {
-  color: var(--text-muted);
-  font-size: 0.875rem;
-  font-weight: 500;
-}
-
-.items {
+.items,
+.rows {
   display: grid;
   gap: var(--space-1);
   padding: 0;
@@ -60,4 +62,50 @@
 
 .value {
   font-variant-numeric: tabular-nums;
+}
+
+/* Barre: tutta la larghezza, una riga alta 2,25 rem per barra; la legenda va sempre sotto */
+:host(.bar) .frame {
+  flex: 1 1 100%;
+  width: 100%;
+  height: calc(var(--chart-rows, 0) * 2.25rem);
+}
+
+:host(.bar) .legend {
+  flex: 1 1 100%;
+}
+
+:host(.bar) .rows {
+  gap: var(--space-2);
+}
+
+.row {
+  display: grid;
+  gap: 0.125rem;
+}
+
+/* I nomi delle mod sono senza spazi e a 360 px non devono allargare la pagina (R-06) */
+.head {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.parts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--space-3);
+  color: var(--text-muted);
+  font-size: 0.8125rem;
+}
+
+.part {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
 }

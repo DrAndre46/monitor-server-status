@@ -1,0 +1,72 @@
+<app-panel heading="Ultimo log">
+  <app-analyze-button
+    panel-actions
+    [loading]="store.loading()"
+    [cooldownSec]="store.cooldownSec()"
+    [emphasized]="view() === null"
+    (pressed)="store.analyze()"
+  />
+
+  <!-- Errore dell'ultimo tentativo: il sito funziona, il problema è nell'analisi (R-40); sotto resta l'analisi precedente -->
+  @if (store.error(); as message) {
+  <p class="error" role="alert">
+    <app-icon class="error-icon" name="alert" />
+    <span>{{ message }}</span>
+  </p>
+  } @if (view(); as v) {
+  <p class="meta">
+    @if (v.analyzedAt; as time) { Analizzato alle {{ time }} · } {{ v.file }} · {{ v.size }}
+  </p>
+  @if (v.lastSave; as save) {
+  <p class="meta">Ultimo salvataggio alle {{ save }}</p>
+  }
+
+  <app-chart-canvas class="impact" [spec]="v.impactChart">
+    <span class="total">{{ v.total }}</span>
+  </app-chart-canvas>
+
+  @if (v.modsChart.rows.length > 0) {
+  <app-chart-canvas [spec]="v.modsChart" />
+  } @else {
+  <section>
+    <h3 class="subtitle">Mod con più problemi</h3>
+    <p class="note">Nessuna mod con messaggi nel log.</p>
+  </section>
+  }
+
+  <section>
+    <h3 class="subtitle">Problemi più frequenti</h3>
+    @if (v.problems.length > 0) {
+    <ol class="problems">
+      @for (problem of v.problems; track $index) {
+      <li class="problem">
+        <div class="line">
+          <span class="badge" [style.--impact-color]="problem.impactColor">
+            <span class="dot"></span>{{ problem.impactLabel }}
+          </span>
+          <span class="title">{{ problem.title }}</span>
+          <span class="count">×{{ problem.count }}</span>
+        </div>
+        <p class="detail" [attr.title]="problem.explanation">
+          <strong class="mod">{{ problem.mod }}</strong>@if (problem.probable) {
+          <span class="probable"> (probabile)</span> } · {{ problem.explanation }}
+        </p>
+      </li>
+      }
+    </ol>
+    } @else {
+    <p class="note">Nessun messaggio spiegato dalle regole.</p>
+    }
+  </section>
+
+  <p class="more">
+    <a routerLink="/log">Apri il Log</a> per tutti i messaggi, cosa fare e le mod coinvolte.
+  </p>
+  } @else {
+  <p class="empty">Nessuna analisi: usa «Analizza log».</p>
+  <p class="hint">
+    L’analisi legge l’ultimo log del server e mostra errori e avvisi per impatto, con le mod
+    coinvolte.
+  </p>
+  }
+</app-panel>

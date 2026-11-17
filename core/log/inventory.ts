@@ -1,7 +1,9 @@
 // Inventario delle mod dal log (T-19; R-30, R-32, D-70; 02-design.md §5.4).
 // Funzione pura, senza I/O: dai messaggi del tokenizer ricava mod presenti, aggiunte, caricate e non aggiunte.
 // Non legge il salvataggio: `inSavegame` e il confronto col feed spettano all'analisi (T-22).
+// Gli scarti si riconoscono con le regole `discards` di `rules.ts`, in un solo posto (T-20, D-74).
 
+import { discardOf } from './rules';
 import type { LogMessage } from './tokenize';
 
 /** `Available mod: (Hash: H) (Version: V) NOME`: la versione può avere spazi (`1.0.0.0 [RC]`), il nome è l'ultimo token. */
@@ -13,11 +15,6 @@ const AVAILABLE_DLC =
 const ADDING_MOD = /^adding mod (.+) ([0-9a-fA-F]{32})$/;
 /** `Load mod: NOME`: esistono anche righe `Load mod: Screenshot Mode (v1.0.0.1) by …` che non sono mod. */
 const LOAD_MOD = /^Load mod: (.+)$/;
-/**
- * Messaggi con cui il server dice perché scarta una mod. Nei campioni c'è solo `Missing title` (V-5).
- * Il design prevede altri motivi con le regole `discards: true` di `rules.ts` (T-20): qui non si indovinano.
- */
-const DISCARD_PATTERNS: readonly RegExp[] = [/^Error: Missing title in mod (\S+)/];
 
 const DLC_PREFIX = 'pdlc_';
 
@@ -150,7 +147,7 @@ function collect(messages: readonly LogMessage[]): Collected {
       const entry = parseAdding(adding[1], adding[2], message.line);
       if (entry) found.added.push(entry);
     } else if (load) found.loadNames.push(load[1].trim());
-    else noteDiscard(found.discards, text, message.line);
+    else noteDiscard(found.discards, message, text);
   }
   return found;
 }
@@ -205,14 +202,17 @@ function parseAdding(before: string, hash: string, line: number): AddedEntry | n
   };
 }
 
-/** Registra il primo messaggio di scarto di ogni mod; gli altri messaggi si ignorano. */
+/**
+ * Registra il primo messaggio di scarto di ogni mod; gli altri messaggi si ignorano.
+ * Il messaggio resta anche fra quelli da spiegare, con la stessa regola: qui non si conta, si segna solo la mod (D-74).
+ */
 function noteDiscard(
   discards: Map<string, { reason: string; line: number }>,
-  text: string,
-  line: number,
+  message: LogMessage,
+  firstLineText: string,
 ): void {
-  for (const pattern of DISCARD_PATTERNS) {
-    const name: string | undefined = pattern.exec(text)?.[1];
-    if (name !== undefined && !discards.has(name)) discards.set(name, { reason: text, line });
+  const discard = discardOf(message);
+  if (discard !== null && !discards.has(discard.mod)) {
+    discards.set(discard.mod, { reason: firstLineText, line: message.line });
   }
 }

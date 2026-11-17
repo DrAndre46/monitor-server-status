@@ -1,0 +1,137 @@
+/* min-width: 0 lascia stringere il pannello nella sua colonna: niente scroll orizzontale a 360 px (R-06) */
+:host {
+  display: block;
+  min-width: 0;
+  height: 100%;
+}
+
+.meta {
+  color: var(--text-muted);
+  font-size: 0.875rem;
+  overflow-wrap: anywhere;
+}
+
+/* Il secondo .meta (ultimo salvataggio) sta attaccato al primo: sono la stessa informazione */
+.meta + .meta {
+  margin-top: calc(var(--space-2) * -1);
+}
+
+.empty {
+  font-size: 1rem;
+}
+
+.hint,
+.note {
+  color: var(--text-muted);
+  font-size: 0.875rem;
+}
+
+/* Errore dell'ultimo tentativo: bordo del colore di «irraggiungibile» più l'icona e il testo, mai il solo colore (P-08) */
+.error {
+  display: flex;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border: 1px solid var(--status-unreachable);
+  border-radius: var(--radius-sm);
+  font-size: 0.9375rem;
+}
+
+.error-icon {
+  margin-top: 0.125rem;
+  color: var(--status-unreachable);
+}
+
+.error span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.impact {
+  --chart-size: 8rem;
+}
+
+.total {
+  font-size: 1.75rem;
+}
+
+.subtitle {
+  margin-bottom: var(--space-2);
+  color: var(--text-muted);
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+
+.problems {
+  display: grid;
+  padding: 0;
+  list-style: none;
+}
+
+.problem {
+  display: grid;
+  gap: var(--space-1);
+  padding-block: var(--space-3);
+  border-top: 1px solid var(--border);
+}
+
+.problem:first-child {
+  padding-top: 0;
+  border-top: 0;
+}
+
+/* Badge d'impatto, titolo e conteggio sulla stessa riga; a 360 px il titolo può andare a capo */
+.line {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+}
+
+.badge {
+  flex: none;
+}
+
+/* Il punto prende il colore dell'impatto dalla variabile passata dal template */
+.dot {
+  flex: none;
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 50%;
+  background: var(--impact-color);
+}
+
+.title {
+  flex: 1;
+  min-width: 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.count {
+  flex: none;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+/* La spiegazione occupa al massimo due righe; il testo intero sta nel title del paragrafo */
+.detail {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+  color: var(--text-muted);
+  font-size: 0.875rem;
+  overflow-wrap: anywhere;
+}
+
+.mod {
+  color: var(--text);
+  font-weight: 500;
+}
+
+.more {
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--border);
+  color: var(--text-muted);
+  font-size: 0.875rem;
+}

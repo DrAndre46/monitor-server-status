@@ -1,0 +1,22 @@
+:host {
+  display: inline-block;
+}
+
+/* Cifre della stessa larghezza e misura minima: il pulsante non cambia larghezza mentre i secondi scendono */
+.btn {
+  min-width: 9.5rem;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Con «riduci movimento» l'icona resta ferma: il testo «Analisi in corso…» dice già lo stesso */
+@media (prefers-reduced-motion: no-preference) {
+  .spinner {
+    animation: spin 1s linear infinite;
+  }
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}

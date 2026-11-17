@@ -97,25 +97,29 @@ export interface RuleRef {
   impact: Impact;
 }
 
-export interface Attribution {
-  mod: string | null; // null = "Gioco / sconosciuta"
-  certainty: 'certa' | 'probabile';
-  method: 'percorso' | 'citazione' | 'tag' | 'load-mod' | 'vicinanza' | 'stack';
-}
+export type AttributionMethod =
+  'percorso' | 'citazione' | 'tag' | 'load-mod' | 'vicinanza' | 'stack';
+
+// Due forme: una mod trovata con il suo metodo, oppure "Gioco / sconosciuta" senza metodo né certezza,
+// così il compilatore impedisce di inventarli (D-75, P-09)
+export type Attribution =
+  | { mod: string; certainty: 'certa' | 'probabile'; method: AttributionMethod }
+  | { mod: null; certainty: null; method: null };
 
 export interface MessageGroup {
   rule: RuleRef | null; // null = non classificato
   level: string; // Error, Warning, Warning (percorso)…
   attribution: Attribution;
   count: number;
-  firstAt: string | null; // ora locale del server, "AAAA-MM-GG HH:mm:ss"
+  firstAt: string | null; // ISO, dal timestamp del log (UTC, V-13; D-71)
   lastAt: string | null;
   examples: { text: string; stack: string[] }[]; // max 3
 }
 
 export interface ModReport {
   name: string;
-  title: string | null;
+  title: string | null; // dal log solo per le mod aggiunte (`adding mod`); null per le non aggiunte
+  version: string | null; // da `Available mod`; null se non nota (D-81)
   status: 'attiva' | 'scartata' | 'non-caricata'; // R-32: scartata = il log dice perché
   discardReason: string | null;
   inSavegame: boolean | null; // null = salvataggio non letto
@@ -153,4 +157,5 @@ export interface LogAnalysis {
   };
   groups: MessageGroup[];
   conflicts: ConflictHint[];
+  savegameRead: boolean; // false = salvataggio non letto: inSavegame è null e mancano due tipi di indizio (T-26)
 }

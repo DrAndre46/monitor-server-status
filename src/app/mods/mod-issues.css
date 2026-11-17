@@ -1,0 +1,8 @@
+/* Conteggi per impatto a sinistra e link al Log a destra; a 360 px il link va a capo sotto i conteggi */
+.foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-1) var(--space-3);
+}

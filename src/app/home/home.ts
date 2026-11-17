@@ -1,10 +1,13 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
-import type { StatusResponse } from '../../../shared/api-types';
+import type { LogAnalysis, StatusResponse } from '../../../shared/api-types';
+import { AnalysisStore } from '../core/analysis-store';
 import { StatusStore } from '../core/status-store';
+import { formatTime } from '../shared/format';
 import { KpiCard } from '../shared/kpi-card';
 import { PingBadge } from '../shared/ping-badge';
 import { ServerSummary } from '../shared/server-summary';
 import { StatusKpi } from '../shared/status-kpi';
+import { LogSummaryPanel } from './log-summary-panel';
 import { StartupPanel } from './startup-panel';
 
 interface KpiText {
@@ -23,21 +26,32 @@ function playersKpi(status: StatusResponse | null): KpiText {
   };
 }
 
+// Indicatore «Errori nel log»: i messaggi ad alto impatto dell'ultima analisi (§9.6, D-69)
+function errorsKpi(analysis: LogAnalysis | null): KpiText {
+  if (analysis === null) return { value: '—', support: 'Nessuna analisi: usa Analizza log' };
+  const time = formatTime(analysis.analyzedAt);
+  return {
+    value: String(analysis.totals.alto),
+    support: time === null ? 'Analizzato' : `Analizzato alle ${time}`,
+  };
+}
+
 /**
- * Home: riga di indicatori, avanzamento dell'avvio e pannello Mappa (D-30, D-67, 02-design.md §9.6).
- * L'elenco dei giocatori non è qui: sta solo nella pagina Utenti online (D-67).
- * I dati arrivano dallo StatusStore della shell, lo stesso della topbar: una sola richiesta ogni 60 s.
- * Il pannello Ultimo log arriva con T-23.
+ * Home: riga di indicatori, avanzamento dell'avvio e pannelli Ultimo log e Mappa (D-30, D-67, D-69,
+ * 02-design.md §9.6). L'elenco dei giocatori non è qui: sta solo nella pagina Utenti online (D-67).
+ * Lo stato arriva dallo StatusStore della shell, lo stesso della topbar: una sola richiesta ogni 60 s.
+ * L'analisi del log arriva dall'AnalysisStore, che la tiene anche in sessionStorage (R-14).
  */
 @Component({
   selector: 'app-home',
-  imports: [StatusKpi, KpiCard, PingBadge, StartupPanel, ServerSummary],
+  imports: [StatusKpi, KpiCard, PingBadge, StartupPanel, LogSummaryPanel, ServerSummary],
   templateUrl: './home.html',
   styleUrl: './home.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class Home {
   private readonly store = inject(StatusStore);
+  private readonly analysisStore = inject(AnalysisStore);
 
   protected readonly status = this.store.status;
   protected readonly stale = this.store.isStale;
@@ -47,6 +61,15 @@ export class Home {
   protected readonly modCount = computed(() => {
     const count = this.status()?.activeModCount ?? null;
     return count === null ? '—' : String(count);
+  });
+  protected readonly errors = computed(() => errorsKpi(this.analysisStore.analysis()));
+  // Ora di avvio e ora dell'analisi da cui viene, per «Acceso alle…» dello Stato quando l'API non la dà (D-82)
+  protected readonly startFromAnalysis = computed(() => {
+    const analysis = this.analysisStore.analysis();
+    const startedAt = analysis?.session.startedAt ?? null;
+    return analysis === null || startedAt === null
+      ? null
+      : { startedAt, analyzedAt: analysis.analyzedAt };
   });
   // Il pannello dell'avvio compare solo in IN_AVVIO (§9.4); l'API lo valorizza da T-28
   protected readonly startup = computed(() => {

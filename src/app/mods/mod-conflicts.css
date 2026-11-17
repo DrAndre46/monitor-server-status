@@ -1,0 +1,23 @@
+.detail {
+  overflow-wrap: anywhere;
+}
+
+/* Le mod dell'indizio, una per riga con il suo link: un nome lungo senza spazi va a capo (R-06) */
+.mods {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.mod {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-1) var(--space-3);
+}
+
+.mod-name {
+  min-width: 0;
+  color: var(--text-muted);
+  font-size: 0.875rem;
+  overflow-wrap: anywhere;
+}
