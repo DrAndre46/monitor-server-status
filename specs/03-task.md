@@ -350,5 +350,5 @@ Chiusura     tutti tranne T-28 → T-29 (sicurezza e accessibilità);  T-29 → 
 - [x] V-8: peso dell'immagine della mappa (Preview, 5/11: 20,2 KB; produzione, 10/11: 20,2 KB)
 - [x] V-11: login GIANTS (metodo, sessione, effetto sul pannello di Davide) 🔒 👤 (Preview di `task/T-16`, 11–12/11: `GET` con `login=true`, cookie `SessionID` senza scadenza, riuso a istanza calda, nessun disturbo al pannello; esiti in D-80)
 - [x] Su Vercel `AUTH_PASSWORD` (almeno 8 caratteri) al posto di `AUTH_PASSWORD_HASH`, Production + Preview, Sensitive, poi Redeploy 👤 (T-36, D-66; fatto da Andrea il 5/11, login riuscito sul deploy `6c54a8d`)
-- [ ] Password admin e codice del feed solo nelle env di Vercel; nessun valore nel repository 👤
+- [x] Password admin e codice del feed solo nelle env di Vercel; nessun valore nel repository 👤 (17/11: confermato da Andrea; controllo di Claude sul repository: in tutta la storia l'unico file `.env` tracciato è `.env.example`, con i valori vuoti; nei sorgenti, nelle specs e nei test nessun parametro con un valore reale e nessun nome host del server, solo valori finti con `.invalid`; lo smoke test in produzione ha usato le env di Vercel)
 - [x] Cambiare la password admin GIANTS e la password di accesso alla partita, incollate in chat il 28/10 👤 (fatto da Andrea il 29/10)
