@@ -1,47 +1,36 @@
-# FS25 Monitor — istruzioni per Claude
+# FS25 Monitor — istruzioni per chi apre `main`
 
-Sito (Vercel Hobby, Angular + TypeScript) che mostra stato, giocatori, mod e analisi del log del server dedicato Farming Simulator 25. Sviluppo con Spec-Driven Development: spec → design → task → codice.
+Sito (Vercel Hobby, Angular + TypeScript) che mostra stato, giocatori, mappa, mod e analisi del log del server dedicato Farming Simulator 25 di Davide. Un solo utente, tutto dietro login.
 
-## Prima di fare qualsiasi cosa
-Leggi sempre, in quest'ordine, contesto e flusso:
-1. `specs/00-principi.md` — vincoli non negoziabili
-2. `specs/01-requisiti.md` — cosa deve fare il sito e da quale fonte
-3. `specs/02-design.md` — architettura, contratti API, convenzioni (§13)
-4. `specs/03-task.md` — i task, le dipendenze e le regole di chiusura
-5. `specs/decisioni.md` — decisioni già prese (non rimetterle in discussione)
+## Cosa è questo branch
+- `main` è la **produzione**: Vercel pubblica ogni suo aggiornamento.
+- Ci si arriva **solo** con la PR di rilascio `release/…` → `main`, che apre Andrea quando vuole e unisce lui da GitHub con «Create a merge commit» (mai squash né rebase).
+- **Mai un commit o un push diretto su `main`**: dopo il rilascio `dev` registra `main` con `git merge -s ours origin/main`, e quel merge scarterebbe le modifiche fatte a mano su `main`.
+- Qui c'è solo ciò che serve alla produzione. Specifiche, decisioni, task, regole di lavoro, test (`tests/`), script (`scripts/`) e CI (`.github/`) stanno solo su `dev` e **qui non ci sono**. Per lavorare parti da `origin/dev` e leggi il suo `CLAUDE.md`.
 
-## Dove sta cosa
-- `specs/` — specifiche e registro delle decisioni (in git).
-- `samples/` — campioni reali del server (log, feed, savegame): contengono nomi di giocatori, quindi **fuori da git** (P-06, D-15, `.gitignore`). `samples/bisecthosting/LEGGIMI.md` descrive ogni file; nelle specs alcuni percorsi omettono la sottocartella `bisecthosting/`. In git entrano solo i fixture anonimizzati in `tests/fixtures/` (T-03).
-- Se `samples/` manca nella tua sessione, non inventare dati: chiedi ad Andrea.
+## Avvio in locale
+Servono Node 24.x (`engines` in `package.json`) e npm. Comandi provati:
+- `npm ci` — installa le dipendenze.
+- `.env` creato da `.env.example`, con valori tuoi: il file resta fuori da git.
+- `npm run typecheck`, `npm run lint`, `npm run format:check` — controlli statici.
+- `npm start` — solo il frontend Angular: le API di `/api` non partono.
+- `npm run build` — build di produzione in `dist/`.
 
-## Regole di lavoro
-1. **Un solo task**: quello che Andrea indica, preso da `specs/03-task.md`. Non anticipare altri task. Si lavora su `dev` (vedi «Flusso dei branch»).
-2. **Fermati e chiedi** se trovi un problema, un conflitto con principi, requisiti o design, una scelta non coperta dalle specifiche, oppure qualcosa segnato `DA VERIFICARE`. Non decidere da solo.
-3. **Come chiedere**: al massimo 4 domande per volta, a scelta multipla, con 2–4 opzioni; la prima è quella che consigli, con il motivo in una riga.
-4. **Non modificare le specifiche di tua iniziativa.** Se una spec è sbagliata, proponi la modifica e aspetta l'ok di Andrea; solo dopo si corregge la spec e poi il codice (P-10).
-5. **Registra ogni decisione approvata** in `specs/decisioni.md`: ID successivo, data, decisione, alternative scartate, motivo. Una decisione sostituita si barra e rimanda alla nuova; non si cancella.
-6. **Chiusura del task**: `npm run typecheck` e `npm test` verdi (dopo T-30, `npm run check`); riassumi in 3 righe cosa hai fatto e fermati. Spunta `[x]` in `03-task.md`, in un commit a parte, solo quando Andrea conferma; chiedi conferma prima del task successivo.
+Su `main` **non funzionano** `npm test`, `npm run check` e `npm run make-fixtures`: le cartelle dei test e degli script stanno su `dev`. Il controllo completo si fa lì.
 
-## Flusso dei branch (D-42, D-44, D-64)
-- **Regola ferma: nessuna chat e nessun Claude fa push su `dev` o `main` senza che Andrea lo decida esplicitamente in quel momento.** Un'approvazione data prima, la conferma di un task o l'ok a una decisione non sono un via al push; il via vale per quel solo push. Andrea è sempre l'ultimo a decidere. Vale anche per le modifiche alle sole specs e a questo file.
-- `main` = produzione, `dev` = branch di lavoro. Si lavora direttamente su `dev`, senza un branch né una PR per ogni task. Solo per i task grandi o rischiosi di cui Andrea vuole rivedere il diff, e solo se lo chiede lui: `task/T-xx` creato da `dev` e PR verso `dev`.
-- Parti sempre da `origin/dev`, mai da `main` (è indietro o senza `specs/`, D-45, D-64). Prima di iniziare un task controlla che `dev` contenga `main` (`git fetch origin && git merge-base --is-ancestor origin/main origin/dev`); se non è così, fermati e chiedi ad Andrea.
-- Fai commit piccoli, lancia `npm run check` e **fermati prima del push**: mostra ad Andrea il riepilogo e il diff e aspetta il suo via. Non pushare nemmeno il branch della sessione (`claude/…`) se Andrea non lo chiede in quel momento. Il contenitore della chat è temporaneo: i commit non pushati si perdono se la chat si chiude, quindi non lasciare lavoro importante senza averlo mostrato.
-- Dopo il via di Andrea: `git fetch origin dev`; se `dev` è avanzato, riporta i tuoi commit sopra `origin/dev` con un rebase e rilancia `npm run check`; poi `git push origin HEAD:dev` (spinge il commit corrente sul branch remoto `dev`, qualunque nome abbia il tuo branch locale). Mai `--force`, mai su `main`.
-- Si prova in locale; sulla Preview di Vercel solo le verifiche che la richiedono (V-6, V-11), con il permesso di Andrea (🔒).
-- A `main` si arriva solo con la PR di rilascio (T-15, T-40; D-64, D-90): da `dev` si crea `release/…` (il primo è `release/m1`) con un solo commit in più, che toglie `specs/`, `tests/`, `scripts/` e `.github/` (D-73) e mette il CLAUDE.md di pubblicazione. La PR `release/…` → `main` si apre quando Andrea lo chiede e la unisce Andrea da GitHub con un merge commit (mai squash né rebase). Dopo il rilascio `dev` registra `main` con `git merge -s ours origin/main`: così contiene `main` ma tiene `specs/` e questo file. Su `main` non si fa mai un commit diretto: il merge `-s ours` ne scarterebbe le modifiche (D-45).
+DA PROVARE: `vercel dev` fa girare anche le API, ma richiede `vercel login` e `vercel link`, e con le env vere contatta il server di gioco e l'interfaccia GIANTS (serve il permesso di Andrea).
 
-## Sicurezza (P-03, P-04, P-12)
-- Mai segreti nel codice, nelle spec, nei log, nei commit, nelle PR o in chat: solo variabili d'ambiente (`.env` fuori da git; `.env.example` con i soli nomi). In particolare mai la password admin GIANTS.
-- Nessun contatto con il server di gioco, il feed o l'interfaccia GIANTS senza permesso esplicito di Andrea (task con 🔒).
-- Sola lettura sul server di gioco: mai `delete_log`, avvio, arresto o modifica della configurazione.
-- Task con 👤: richiedono un'azione di Andrea; non aggirarli.
+## Variabili d'ambiente
+Solo i nomi; i valori stanno nelle Environment Variables di Vercel e nel `.env` locale.
+`GIANTS_BASE_URL`, `FEED_TOKEN`, `GIANTS_WEB_USER`, `GIANTS_WEB_PASSWORD`, `GAME_HOST`, `GAME_PORT`, `AUTH_USER`, `AUTH_PASSWORD`, `SESSION_SECRET`, `SERVER_TIMEZONE`.
 
-## Convenzioni (dettagli in `specs/02-design.md` §13)
-- Codice, file e nomi in inglese; commenti, commit, testi dell'interfaccia ed errori in italiano.
-- Commit piccoli, di una riga, senza prefissi tipo `feat:`.
-- TypeScript strict, niente `any`; `core/` non fa I/O.
+## Regole che non si toccano
+- **Segreti (P-04)**: mai nel codice, nei log, nei commit, nelle PR o in chat. Il browser non chiama mai il feed né l'interfaccia GIANTS: tutto passa da `/api`. Indirizzo e porte del server non vanno scritti da nessuna parte. Unica eccezione: `AUTH_USER` nel campo `user` di `GET /api/session`, dato solo a chi ha una sessione valida.
+- **Fonti (P-03)**: solo il feed e l'interfaccia web GIANTS (con il login admin per la pagina dei log) e la porta di gioco per il ping. Nessun contatto con il server senza il permesso di Andrea.
+- **Sola lettura (P-12)**: il sito non cancella i log, non avvia, non ferma e non configura il server.
+- **Header e CSP**: `vercel.json` manda la CSP e gli header di sicurezza sulle pagine statiche (le API hanno i propri, in `server/http.ts`). Gli script sono ammessi solo dal sito, senza `unsafe-eval`, e `angular.json` tiene spento il CSS critico inline della build di produzione: con quello acceso la pagina resta senza stile. Non allentare né l'una né l'altro senza provarli prima in un browser.
 
-## Con Andrea
-Italiano corretto e conciso, parole semplici. Andrea è sviluppatore frontend junior (soprattutto AngularJS): spiega ogni scelta tecnica in una riga.
+## Rilascio
+- Rilascio 1 (milestone M1): 2026-11-10. Contiene stato del server, giocatori online con i loro dati, immagine della mappa e login (T-01…T-14, T-30…T-33, T-36…T-39).
+- Rilascio 2 (v1): 2026-11-17. Aggiunge l'analisi del log dall'interfaccia GIANTS (pulsante «Analizza log», pannello «Ultimo log», pagina Log), la pagina Mod con problemi, mod non aggiunte e possibili conflitti, e la CSP con gli header di sicurezza (T-16…T-27, T-29, T-34).
+- Non c'è ancora T-28: gli stati «In avvio» e «Partita ferma» sono provvisori. Un feed senza partita dà «Partita ferma» e non c'è la fase dell'avvio, perché manca un campione del feed a partita ferma.
