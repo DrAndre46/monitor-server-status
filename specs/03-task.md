@@ -320,7 +320,7 @@ Regole:
   - File: branch `release/…` con la PR verso `main` (D-64, D-73: senza `specs/`, `tests/`, `scripts/` e `.github/`), checklist in questo file, esito di V-9 in `01-requisiti.md`
   - Completato quando: la Preview di Vercel di `dev` manda gli header di D-87 sulle pagine statiche e non sulle API, e ciambella e barre si disegnano senza violazioni (V-9 chiusa); la PR `release/…` → `main` è aperta quando Andrea lo chiede e la unisce Andrea da GitHub con un merge commit; in produzione lo smoke test passa (accesso, Home con «Analizza log», Utenti online, Mod, Log, uscita, header e grafici con la CSP); dopo il rilascio `dev` registra `main` con `git merge -s ours origin/main` (D-45, D-64).
   - Test: smoke test manuale su Preview e produzione.
-  - Dipende da: T-28, T-29
+  - Dipende da: T-29 (T-28 non serve: il rilascio non lo aspetta, D-91)
   - 🔒 Provare V-9 sulla Preview e «Analizza log» in produzione contatta il feed e l'interfaccia GIANTS: serve il permesso di Andrea (P-03). 👤 Il push su `dev` e il merge della PR li decide e li fa Andrea.
 
 ---
@@ -339,7 +339,7 @@ Log (API)    T-15 + T-34 → T-16;  T-16 + T-18 + T-21 → T-22
 Log (UI)     T-22 + T-37 + T-33 → T-23 → T-24
 Mod          T-10 + T-19 → T-25;  T-22 → T-26;  T-25 + T-26 + T-24 → T-27
 Avvio        T-16 + T-12 + campione V-1 → T-28
-Chiusura     tutti tranne T-28 → T-29 (sicurezza e accessibilità);  T-28 + T-29 → T-40 (rilascio v1, D-90)
+Chiusura     tutti tranne T-28 → T-29 (sicurezza e accessibilità);  T-29 → T-40 (rilascio v1, D-90, D-91);  T-28 resta bloccato da V-1 e si fa dopo il rilascio (D-91)
 ```
 
 ## Checklist del primo deploy (T-15, T-16)
