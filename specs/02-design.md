@@ -706,7 +706,7 @@ Indicatori della Home:
 - **Tema**: i colori si leggono dalle variabili CSS con `getComputedStyle` alla creazione e si rileggono quando cambia `prefers-color-scheme` (listener `matchMedia`); nel grafico non c'è nessun colore scritto a mano.
 - **Accessibilità**: un `<canvas>` non è leggibile da uno screen reader, quindi accanto a ogni grafico c'è una legenda HTML con etichette e numeri (es. "Alto 212 · Medio 148 · Basso 390") e il canvas ha `role="img"` con un `aria-label` riassuntivo. Il colore non è l'unico indicatore [P-08, P-09].
 - **Test**: la configurazione di ogni grafico esce da una funzione pura (es. `buildImpactChart(totals)`), che si prova con Vitest senza canvas [P-07]; il disegno si controlla a mano.
-- **CSP**: Chart.js disegna su canvas e non richiede script, stili esterni né `eval`: con la CSP di §6.3 i due grafici si disegnano, il tooltip funziona e non ci sono violazioni (provato in locale il 2026-11-16, D-87). V-9 si chiude con la prova sulla Preview di Vercel.
+- **CSP**: Chart.js disegna su canvas e non richiede script, stili esterni né `eval`: con la CSP di §6.3 i due grafici si disegnano, il tooltip funziona e non ci sono violazioni (provato in locale il 2026-11-16, D-87). V-9 è chiusa: Andrea l'ha provata anche sulla Preview di Vercel il 2026-11-17 (la CSP blocca solo la barra di feedback di Vercel, che esiste solo sulle Preview).
 
 ---
 
