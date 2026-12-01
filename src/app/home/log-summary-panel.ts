@@ -52,8 +52,6 @@ export class LogSummaryPanel {
           impactLabel: impact?.label ?? problem.rule.impact,
           impactColor: `var(${impact?.color ?? '--text-muted'})`,
           mod: problem.attribution.mod ?? UNKNOWN_MOD,
-          // Un'attribuzione dedotta si dichiara «probabile» (P-09, R-42)
-          probable: problem.attribution.certainty === 'probabile',
         };
       }),
     };

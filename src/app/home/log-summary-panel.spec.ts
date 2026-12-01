@@ -211,7 +211,7 @@ describe('LogSummaryPanel', () => {
       expect(colors).toEqual(['var(--impact-high)', 'var(--impact-medium)', 'var(--impact-low)']);
     });
 
-    it('una mod sconosciuta si chiama «Gioco / sconosciuta» e una dedotta si dichiara «probabile»', async () => {
+    it('una mod sconosciuta si chiama «Gioco / sconosciuta» e una dedotta mostra il solo nome (D-92)', async () => {
       const element = await render(
         sampleAnalysis({
           groups: [
@@ -229,7 +229,7 @@ describe('LogSummaryPanel', () => {
       const mods = Array.from(element.querySelectorAll('.problem .detail')).map(
         (detail) => text(detail).split(' · ')[0],
       );
-      expect(mods).toEqual(['Gioco / sconosciuta', 'FS25_Vehicle_Years (probabile)', 'FS25_Crai2']);
+      expect(mods).toEqual(['Gioco / sconosciuta', 'FS25_Vehicle_Years', 'FS25_Crai2']);
     });
 
     it('senza gruppi spiegati dalle regole lo dice', async () => {
