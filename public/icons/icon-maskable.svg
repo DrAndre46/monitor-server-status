@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+  <!-- Variante a tutto campo, senza angoli arrotondati: il sistema la ritaglia a suo modo (icona "maskable" e icona di iOS).
+       Il battito sta nella zona sicura, cioè nel cerchio centrale pari all'80% del lato. -->
+  <rect width="512" height="512" fill="#0d1210" />
+  <path
+    transform="translate(256 256) scale(0.8) translate(-256 -256)"
+    d="M72 276H176L224 152L296 372L344 236L368 276H440"
+    fill="none"
+    stroke="#4ade80"
+    stroke-width="40"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+  />
+</svg>

@@ -84,13 +84,18 @@ function listFiles(dir: string): string[] {
   });
 }
 
+// `<meta name="theme-color">` di index.html vuole un colore scritto, non `var(--bg)`: è l'unica eccezione
+// (D-93). I due valori li confronta con `--bg` tests/pwa-manifest.test.ts.
+const withoutThemeColor = (text: string): string =>
+  text.replace(/<meta name="theme-color"[^>]*>/g, '');
+
 describe('colori scritti a mano', () => {
   it('compaiono solo in tokens.css', () => {
     const hardcoded = /#[0-9a-f]{3,8}\b|\b(?:rgb|rgba|hsl|hsla|oklch|oklab|color-mix)\(/i;
     const offenders = listFiles(SRC)
       .filter((file) => /\.(css|html|ts)$/.test(file) && !file.endsWith('tokens.css'))
       .filter((file) => !file.endsWith('.spec.ts'))
-      .filter((file) => hardcoded.test(readFileSync(file, 'utf8')));
+      .filter((file) => hardcoded.test(withoutThemeColor(readFileSync(file, 'utf8'))));
     expect(offenders).toEqual([]);
   });
 });
