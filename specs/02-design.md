@@ -552,7 +552,8 @@ Tutti i componenti sono `standalone` e scritti in HTML e CSS nostri [D-29, D-28]
 | `LogSummaryPanel` | pannello "Ultimo log": pulsante di analisi, riga dell'analisi, totali per impatto (grafico), 3 mod peggiori (grafico), 3 problemi più frequenti, link al Log [D-69] | R-14 |
 | `AnalyzeButton` | cooldown, conto alla rovescia, avanzamento | R-40 |
 | `PlayerList` | nella pagina Utenti online, per ogni giocatore: nome, badge Admin, "connesso da X min", veicolo, livelli, AI; intestazione "N su M slot" e slot liberi [D-68] | R-20 |
-| `ModTabs` | schede della pagina Mod (Elenco, Problemi, Conflitti, Non aggiunte) con il loro numero, agganciate sotto la topbar; frecce, Inizio e Fine da tastiera [D-99]; la scheda aperta sta nell'indirizzo [D-100]; sotto i 600 px nome sopra e numero sotto, con «Escluse» per «Non aggiunte», da 600 px nome e numero nel pallino sulla stessa riga [D-101] | R-30…R-33 |
+| `ModTabs` | schede della pagina Mod (Elenco, Problemi, Conflitti, Non aggiunte) con il loro numero, agganciate sotto la topbar; frecce, Inizio e Fine da tastiera [D-99]; la scheda aperta sta nell'indirizzo [D-100]; sotto i 600 px nome sopra e numero sotto, con «Escluse» per «Non aggiunte», da 600 px nome e numero nel pallino sulla stessa riga [D-101]; durante il passaggio la barra è elastica [D-103] | R-30…R-33 |
+| `TabPager` | le sezioni delle schede scorrono affiancate e col dito si trascinano; mostra una sezione alla volta e porta la nuova in cima [D-103] | R-30…R-33 |
 | `ModTable` | tabella HTML con ricerca e filtri attive / non caricate / scartate; le ultime due vengono dall'analisi [D-77]; i numeri dei filtri seguono la ricerca [D-99] | R-30 |
 | `ModIssues`, `ModDiscarded`, `ModConflicts` | liste ordinate per impatto o affidabilità, ognuna con la sua ricerca; `ModIssues` ha anche il filtro «Impatto» [D-99]; `ModDiscarded` separa le scartate con motivo dalle non caricate e avvisa se il salvataggio le richiede | R-31…R-33 |
 | `FilterChips`, `SearchField` | filtri a chip (radio nativi) con il numero accanto [D-99] e campo di ricerca di Material 3 [D-100] | R-30, R-43 |
@@ -698,7 +699,7 @@ Regole:
 - **Area dei contenuti**: larghezza massima 1280 px, margine di 24 px (16 su telefono). Nessuno scroll orizzontale a 360 px [R-06].
 - **Riga degli indicatori**: sotto i 900 px due colonne, con l'indicatore dello stato su tutta la riga, come nello schema del telefono; da 900 px CSS Grid `repeat(auto-fit, minmax(180px, 1fr))` (D-57). A 360 px restano 328 px utili, quindi `minmax(180px, 1fr)` darebbe una sola colonna.
 - **Pannelli** [D-67]: da 900 px CSS Grid a due colonne uguali, "Ultimo log" a sinistra e "Mappa" a destra; sotto i 900 px una colonna, con "Ultimo log" prima della Mappa. In M1 c'è solo la Mappa, nella colonna di destra, e quella di sinistra resta vuota (D-67, punto 5); sul telefono la Mappa occupa tutta la larghezza.
-- **Altre pagine**: stesso guscio. Utenti online = un pannello con l'elenco dei giocatori, ognuno con tutti i dati del feed tranne la posizione (veicolo, livelli, AI; D-68): è l'unico posto dove compare l'elenco. Mod = quattro schede agganciate sotto la topbar, Elenco, Problemi, Conflitti e Non aggiunte («Escluse» sotto i 600 px), ognuna con il suo numero (D-99, D-100, D-101): Elenco ha la tabella; le altre tre le liste dell’analisi, con «Analisi del log delle HH:mm · file» sopra, e senza analisi rimandano ad «Analizza log» nella Home. Log = filtri e gruppi espandibili.
+- **Altre pagine**: stesso guscio. Utenti online = un pannello con l'elenco dei giocatori, ognuno con tutti i dati del feed tranne la posizione (veicolo, livelli, AI; D-68): è l'unico posto dove compare l'elenco. Mod = quattro schede agganciate sotto la topbar, Elenco, Problemi, Conflitti e Non aggiunte («Escluse» sotto i 600 px), ognuna con il suo numero (D-99, D-100, D-101): Elenco ha la tabella; le altre tre le liste dell’analisi, ognuna con «Analisi del log delle HH:mm · file» sopra, e senza analisi rimandano ad «Analizza log» nella Home. Le sezioni scorrono da una scheda all’altra, anche col dito [D-103]. Log = filtri e gruppi espandibili.
 
 Indicatori della Home:
 
@@ -745,6 +746,8 @@ Durate e curve di Material Design 3 stanno in `tokens.css` (`--motion-*`, `--eas
 | I | forma che muta mentre l'analisi è in corso | «Analizza log» | CSS |
 | J | la scheda si allarga fino a riempire lo schermo | scheda «Stato» → dettagli (`StatusDetails`, un `<dialog>`) | `clip-path` dal riquadro della scheda (molla lenta) |
 | K | il trattore entra e parcheggia in meno di 5 s | scheda «Stato» in «In gioco» | SVG proprio e CSS |
+| L | le sezioni scorrono affiancate (400 ms) e col dito seguono il tocco; cambia con un colpo veloce o oltre un terzo della larghezza | schede della pagina Mod | `TabPager` con `requestAnimationFrame` [D-103] |
+| M | la barra sotto la scheda si allunga verso la nuova e si ricompone, insieme a L | schede della pagina Mod | `ModTabs` [D-103] |
 
 ---
 
