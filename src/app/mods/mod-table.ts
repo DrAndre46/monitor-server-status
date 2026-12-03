@@ -4,6 +4,8 @@ import { FilterChips, type ChipOption } from '../shared/filter-chips';
 import { normalizeSearch } from '../shared/format';
 import { Icon } from '../shared/icon';
 import { Panel } from '../shared/panel';
+import { SearchField } from '../shared/search-field';
+import { searchRows } from './mod-view';
 
 /** Stati del filtro (R-30): le attive vengono dal feed, le altre due dall'analisi del log (R-32). */
 export type ModStatusFilter = 'attive' | 'non-caricate' | 'scartate';
@@ -50,11 +52,6 @@ function row(
   return { name, title: shownTitle, author, version, isDlc: name.startsWith('pdlc_'), searchText };
 }
 
-// Le righe che corrispondono alla ricerca, già normalizzata; senza ricerca sono tutte
-function matching(rows: readonly ModRow[], query: string): readonly ModRow[] {
-  return query === '' ? rows : rows.filter((r) => r.searchText.includes(query));
-}
-
 // ModReport non ha l'autore (§3.1): «—». La versione viene da `Available mod` (D-81) e manca solo se il log non la dà
 function reportRows(analysis: LogAnalysis | null, status: ModReport['status']): ModRow[] | null {
   if (analysis === null) return null;
@@ -70,7 +67,7 @@ function reportRows(analysis: LogAnalysis | null, status: ModReport['status']): 
  */
 @Component({
   selector: 'app-mod-table',
-  imports: [FilterChips, Icon, Panel],
+  imports: [FilterChips, Icon, Panel, SearchField],
   templateUrl: './mod-table.html',
   styleUrl: './mod-table.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -99,9 +96,7 @@ export class ModTable {
   // Righe dello stato scelto, prima della ricerca; null = il dato non c'è ancora
   private readonly rows = computed<ModRow[] | null>(() => this.rowsOf(this.filter()));
 
-  private readonly search = computed(() => normalizeSearch(this.query().trim()));
-
-  protected readonly visibleRows = computed(() => matching(this.rows() ?? [], this.search()));
+  protected readonly visibleRows = computed(() => searchRows(this.rows() ?? [], this.query()));
 
   /** Testo al posto della tabella; null quando ci sono righe da mostrare. */
   protected readonly message = computed<string | null>(() => {
@@ -133,19 +128,15 @@ export class ModTable {
    * che si contano con l'analisi (D-95).
    */
   protected readonly filterOptions = computed<readonly ChipOption<ModStatusFilter>[]>(() => {
-    const query = this.search();
+    const query = this.query();
     const active = this.active();
     const counts: Readonly<Record<ModStatusFilter, number | null>> = {
-      attive: active === null ? null : matching(active, query).length,
-      'non-caricate': matching(this.notLoaded() ?? [], query).length,
-      scartate: matching(this.discarded() ?? [], query).length,
+      attive: active === null ? null : searchRows(active, query).length,
+      'non-caricate': searchRows(this.notLoaded() ?? [], query).length,
+      scartate: searchRows(this.discarded() ?? [], query).length,
     };
     return FILTERS.map(({ id, label }) => ({ id, label, count: counts[id] }));
   });
-
-  protected onSearch(event: Event): void {
-    this.query.set(event.target instanceof HTMLInputElement ? event.target.value : '');
-  }
 
   private rowsOf(filter: ModStatusFilter): ModRow[] | null {
     if (filter === 'attive') return this.active();

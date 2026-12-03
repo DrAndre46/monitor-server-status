@@ -2,7 +2,7 @@
 :host {
   position: sticky;
   top: 0;
-  /* Sopra le barre che si agganciano sotto di lei, come i salti della pagina Mod */
+  /* Sopra ciò che si aggancia sotto di lei, come le schede della pagina Mod */
   z-index: 2;
   display: block;
   background: var(--surface-raised);

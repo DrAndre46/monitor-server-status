@@ -1,0 +1,22 @@
+<div class="tabs" role="tablist" aria-label="Sezioni della pagina Mod">
+  @for (tab of tabs(); track tab.id; let index = $index) {
+  <button
+    #button
+    type="button"
+    role="tab"
+    class="tab"
+    [id]="'mod-tab-' + tab.id"
+    [attr.aria-controls]="'mod-panel-' + tab.id"
+    [attr.aria-selected]="selected() === tab.id"
+    [tabindex]="selected() === tab.id ? 0 : -1"
+    (click)="selectedChange.emit(tab.id)"
+    (keydown)="onKeydown($event, index)"
+  >
+    <span>{{ tab.label }}</span>&ngsp; @if (tab.count !== null) {
+    <span class="count">{{ tab.count }}</span>
+    } @else {
+    <span class="count" aria-hidden="true">—</span>
+    }
+  </button>
+  }
+</div>

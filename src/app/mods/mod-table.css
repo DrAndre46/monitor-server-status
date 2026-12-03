@@ -39,26 +39,6 @@
   gap: var(--space-3);
 }
 
-.search {
-  display: grid;
-  gap: var(--space-1);
-}
-
-label[for='mod-search'] {
-  color: var(--text-muted);
-  font: var(--type-label);
-}
-
-/* Campo con contorno di M3, come nel login e nei filtri del log (D-94) */
-input[type='search'] {
-  width: 100%;
-  min-height: var(--field-height);
-  padding: var(--space-2) var(--space-3);
-  background: var(--bg);
-  border: 1px solid var(--outline);
-  border-radius: var(--radius-field);
-}
-
 .pending {
   margin-top: var(--space-2);
   color: var(--text-muted);

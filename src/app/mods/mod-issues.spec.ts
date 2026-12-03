@@ -1,3 +1,4 @@
+import { ApplicationRef } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { beforeEach, describe, expect, it } from 'vitest';
@@ -103,5 +104,81 @@ describe('ModIssues (R-31, D-10)', () => {
       'Nessuna mod con errori o avvisi nell’ultimo log.',
     );
     expect(text(page.querySelector('.count'))).toBe('0 mod');
+  });
+});
+
+describe('ModIssues · ricerca e filtro «Impatto» (D-99)', () => {
+  const ANALYSIS = analysisOf(
+    report('FS25_Trattore', { alto: 2, basso: 1 }, { title: 'Città Rossa' }),
+    report('FS25_Rimorchio', { medio: 4 }),
+    report('FS25_Aratro', { basso: 1 }),
+  );
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({ providers: [provideRouter([])] });
+  });
+
+  const names = (page: HTMLElement): string[] =>
+    Array.from(page.querySelectorAll('.name')).map((n) => text(n));
+  const chips = (page: HTMLElement): string[] =>
+    Array.from(page.querySelectorAll('.option')).map((o) => text(o));
+  const total = (page: HTMLElement): string => text(page.querySelector('header [role="status"]'));
+
+  async function search(page: HTMLElement, value: string): Promise<void> {
+    const input = page.querySelector<HTMLInputElement>('input[type="search"]');
+    if (input === null) throw new Error('campo di ricerca mancante');
+    input.value = value;
+    input.dispatchEvent(new Event('input'));
+    await TestBed.inject(ApplicationRef).whenStable();
+  }
+
+  async function pick(page: HTMLElement, value: string): Promise<void> {
+    page.querySelector<HTMLInputElement>(`input[type="radio"][value="${value}"]`)?.click();
+    await TestBed.inject(ApplicationRef).whenStable();
+  }
+
+  it('parte completo, con i numeri per impatto (D-10)', async () => {
+    const page = await render(ANALYSIS);
+
+    expect(names(page)).toHaveLength(3);
+    expect(chips(page)).toEqual(['Tutte 3', 'Alto 1', 'Medio 1', 'Basso 2']);
+    expect(total(page)).toBe('3 mod');
+    expect(page.querySelector<HTMLInputElement>('input[type="search"]')?.placeholder).toBe(
+      'Cerca per titolo o nome tecnico',
+    );
+  });
+
+  it('la ricerca restringe elenco e numeri', async () => {
+    const page = await render(ANALYSIS);
+    await search(page, 'citta');
+
+    expect(names(page)).toEqual(['FS25_Trattore']);
+    expect(chips(page)).toEqual(['Tutte 1', 'Alto 1', 'Medio 0', 'Basso 1']);
+    expect(total(page)).toBe('1 di 3 mod');
+  });
+
+  it('il filtro per impatto restringe l’elenco senza azzerare gli altri numeri', async () => {
+    const page = await render(ANALYSIS);
+    await pick(page, 'basso');
+
+    expect(names(page)).toEqual(['FS25_Trattore', 'FS25_Aratro']);
+    expect(chips(page)).toEqual(['Tutte 3', 'Alto 1', 'Medio 1', 'Basso 2']);
+    expect(total(page)).toBe('2 di 3 mod');
+  });
+
+  it('se niente corrisponde lo dice, e ricerca e filtri restano per tornare indietro', async () => {
+    const page = await render(ANALYSIS);
+    await search(page, 'inesistente');
+
+    expect(text(page.querySelector('.empty'))).toBe('Nessuna mod trovata.');
+    expect(page.querySelector('input[type="search"]')).not.toBeNull();
+    expect(chips(page)).toEqual(['Tutte 0', 'Alto 0', 'Medio 0', 'Basso 0']);
+  });
+
+  it('senza mod con messaggi non mostra ricerca né filtri', async () => {
+    const page = await render(analysisOf(report('FS25_Pulita')));
+
+    expect(page.querySelector('input')).toBeNull();
+    expect(page.querySelector('.option')).toBeNull();
   });
 });

@@ -39,13 +39,14 @@ legend {
   cursor: pointer;
 }
 
-/* L'area di tocco sporge di 4 px sopra e sotto: 44 px, senza sovrapporsi alla riga vicina */
+/* L'area di tocco sporge di 4 px sopra e sotto il chip: 44 px, senza sovrapporsi alla riga vicina. Le
+   percentuali partono da dentro il contorno, quindi si aggiunge il suo pixel su ogni lato */
 .option input {
   position: absolute;
-  top: calc(var(--space-1) * -1);
-  left: 0;
-  width: 100%;
-  height: calc(100% + var(--space-2));
+  top: calc((var(--space-1) + 1px) * -1);
+  left: -1px;
+  width: calc(100% + 2px);
+  height: calc(100% + var(--space-2) + 2px);
   margin: 0;
   opacity: 0;
   cursor: pointer;

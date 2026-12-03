@@ -3,6 +3,8 @@
   --sidebar-width: 232px;
   /* Altezza della topbar, per chi si aggancia sotto: sul telefono ha due righe (D-97) */
   --topbar-height: 4.5rem;
+  /* Margine dell'area dei contenuti, per chi la riempie fino ai bordi, come le schede della pagina Mod */
+  --content-padding: var(--space-4);
   display: block;
 }
 
@@ -23,7 +25,7 @@
   width: 100%;
   max-width: 1280px;
   margin-inline: auto;
-  padding: var(--space-4);
+  padding: var(--content-padding);
   view-transition-name: content;
 }
 
@@ -43,12 +45,9 @@
     border-right: 1px solid var(--border);
   }
 
-  .content {
-    padding: var(--space-5);
-  }
-
   :host {
     --topbar-height: 4rem;
+    --content-padding: var(--space-5);
   }
 }
 

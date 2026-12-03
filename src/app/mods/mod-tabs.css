@@ -1,0 +1,62 @@
+/* Schede agganciate sotto la topbar mentre la pagina scorre, larghe quanto l'area dei contenuti: le
+   misure di topbar e margine le dà AppShell */
+:host {
+  position: sticky;
+  top: var(--topbar-height, 4.5rem);
+  z-index: 1;
+  display: block;
+  margin-top: calc(var(--content-padding, 1rem) * -1);
+  margin-inline: calc(var(--content-padding, 1rem) * -1);
+  background: var(--bg);
+}
+
+.tabs {
+  display: flex;
+  border-bottom: 1px solid var(--border);
+}
+
+/* Schede principali di Material 3: tutte larghe uguali; a 360 px «Non aggiunte» va su due righe (R-06) */
+.tab {
+  position: relative;
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  align-items: center;
+  min-width: 0;
+  min-height: 3.5rem;
+  padding: var(--space-2) var(--space-1);
+  background: transparent;
+  border: 0;
+  color: var(--text-muted);
+  font: var(--type-label);
+  text-align: center;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.tab:hover {
+  background: var(--surface-raised);
+}
+
+/* La scheda aperta ha il colore principale e la barra sotto: non si distingue dal solo colore (P-08) */
+.tab[aria-selected='true'] {
+  color: var(--accent);
+}
+
+.tab[aria-selected='true']::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 0;
+  height: 3px;
+  background: var(--accent);
+}
+
+/* Il contorno del focus sta dentro la scheda, non sopra le vicine */
+.tab:focus-visible {
+  outline-offset: -2px;
+}
+
+.count {
+  font: var(--type-caption);
+  font-variant-numeric: tabular-nums;
+}

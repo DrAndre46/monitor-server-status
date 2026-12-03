@@ -1,5 +1,5 @@
 <app-panel heading="Possibili conflitti">
-  <span panel-actions class="count">{{ summary() }}</span>
+  <span panel-actions class="count" role="status">{{ summary() }}</span>
 
   <p class="hint">
     Sono indizi, non certezze: dicono dove guardare, non cosa si è rotto. Prima i più affidabili.
@@ -11,8 +11,17 @@
     <span>{{ savegameNote }}</span>
   </p>
   } @if (rows().length > 0) {
+  <app-search-field
+    fieldId="conflict-search"
+    label="Cerca per nome della mod"
+    [labelInside]="true"
+    [value]="query()"
+    (valueChange)="query.set($event)"
+  />
+
+  @if (visible().length > 0) {
   <ul>
-    @for (row of rows(); track $index) {
+    @for (row of visible(); track row) {
     <li class="item">
       <div class="main">
         <span class="name">{{ row.kind }}</span>&ngsp;
@@ -38,6 +47,8 @@
     }
   </ul>
   } @else {
+  <p class="empty">Nessun indizio trovato.</p>
+  } } @else {
   <p class="empty">{{ emptyText() }}</p>
   }
 </app-panel>

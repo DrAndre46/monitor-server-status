@@ -240,7 +240,7 @@ describe('ModTable', () => {
     it('prima di un’analisi lo 0 ha accanto la spiegazione, dopo no (D-95)', async () => {
       const before = await render();
       expect(text(root(before).querySelector('.pending') as Element)).toBe(
-        'Non caricate e scartate si contano con «Analizza log» nella Home.',
+        'Non caricate, scartate, problemi e conflitti si contano con «Analizza log» nella Home.',
       );
 
       const after = await render({ analysis: ANALYSIS });

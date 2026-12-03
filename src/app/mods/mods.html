@@ -1,37 +1,79 @@
 <!-- Titolo e <main> stanno nella shell (topbar e area dei contenuti) -->
-@if (analysis() === null) {
-<!-- Senza analisi non c'è nulla da elencare: come la pagina Log, rimanda alla Home dove sta il pulsante (D-82, D-83) -->
-<app-panel heading="Problemi, conflitti e mod non aggiunte">
+<app-mod-tabs [tabs]="tabs()" [selected]="tab()" (selectedChange)="selectTab($event)" />
+
+<!-- Le quattro sezioni restano nella pagina anche quando sono nascoste: cambiando scheda non si perdono
+     ricerche e filtri -->
+<div
+  id="mod-panel-elenco"
+  role="tabpanel"
+  aria-labelledby="mod-tab-elenco"
+  tabindex="0"
+  [hidden]="tab() !== 'elenco'"
+>
+  <app-mod-table
+    [mods]="mods()"
+    [analysis]="analysis()"
+    [error]="error()"
+    [loading]="loading()"
+    (retry)="load()"
+  />
+</div>
+
+@if (analyzedLabel(); as label) {
+<p class="analysis-info" [hidden]="tab() === 'elenco'">{{ label }}</p>
+}
+
+<div
+  id="mod-panel-problemi"
+  role="tabpanel"
+  aria-labelledby="mod-tab-problemi"
+  tabindex="0"
+  [hidden]="tab() !== 'problemi'"
+>
+  @if (analysis(); as current) {
+  <app-mod-issues [analysis]="current" />
+  } @else {
+  <app-panel heading="Mod con problemi">
+    <ng-container [ngTemplateOutlet]="missing" />
+  </app-panel>
+  }
+</div>
+
+<div
+  id="mod-panel-conflitti"
+  role="tabpanel"
+  aria-labelledby="mod-tab-conflitti"
+  tabindex="0"
+  [hidden]="tab() !== 'conflitti'"
+>
+  @if (analysis(); as current) {
+  <app-mod-conflicts [analysis]="current" />
+  } @else {
+  <app-panel heading="Possibili conflitti">
+    <ng-container [ngTemplateOutlet]="missing" />
+  </app-panel>
+  }
+</div>
+
+<div
+  id="mod-panel-non-aggiunte"
+  role="tabpanel"
+  aria-labelledby="mod-tab-non-aggiunte"
+  tabindex="0"
+  [hidden]="tab() !== 'non-aggiunte'"
+>
+  @if (analysis(); as current) {
+  <app-mod-discarded [analysis]="current" />
+  } @else {
+  <app-panel heading="Mod non aggiunte alla partita">
+    <ng-container [ngTemplateOutlet]="missing" />
+  </app-panel>
+  }
+</div>
+
+<!-- Senza analisi non c'è nulla da elencare: come la pagina Log, si rimanda alla Home dove sta il
+     pulsante (D-82, D-83) -->
+<ng-template #missing>
   <p class="empty">{{ noAnalysis }}</p>
   <a class="btn" routerLink="/">Vai alla Home</a>
-</app-panel>
-} @else {
-<!-- La tabella ha quasi mille righe: i due salti restano agganciati sotto la barra in alto mentre si
-     scorre, anche sul telefono (D-96, D-97) -->
-<nav class="quick" aria-label="Salti nella pagina">
-  <button #jump class="btn jump" type="button" (click)="goToResults()">
-    Problemi e conflitti <span aria-hidden="true">↓</span>
-  </button>
-  <button class="btn back" type="button" aria-label="Torna alla ricerca" (click)="backToTop()">
-    Ricerca <span aria-hidden="true">↑</span>
-  </button>
-</nav>
-}
-
-<app-mod-table
-  [mods]="mods()"
-  [analysis]="analysis()"
-  [error]="error()"
-  [loading]="loading()"
-  (retry)="load()"
-/>
-
-@if (analysis(); as current) {
-<!-- tabindex="-1": il salto sposta qui anche il focus, per chi usa la tastiera o uno screen reader -->
-<div #results class="results" tabindex="-1">
-  <p class="analysis-info">{{ analyzedLabel() }}</p>
-  <app-mod-issues [analysis]="current" />
-  <app-mod-conflicts [analysis]="current" />
-  <app-mod-discarded [analysis]="current" />
-</div>
-}
+</ng-template>

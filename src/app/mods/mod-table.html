@@ -15,18 +15,12 @@
   }
 
   <div class="controls">
-    <div class="search">
-      <label for="mod-search">Cerca per titolo o nome tecnico</label>
-      <input
-        id="mod-search"
-        type="search"
-        autocomplete="off"
-        autocapitalize="none"
-        spellcheck="false"
-        [value]="query()"
-        (input)="onSearch($event)"
-      />
-    </div>
+    <app-search-field
+      fieldId="mod-search"
+      label="Cerca per titolo o nome tecnico"
+      [value]="query()"
+      (valueChange)="query.set($event)"
+    />
 
     <app-filter-chips
       legend="Stato"
@@ -37,7 +31,9 @@
     >
       <!-- Lo 0 prima di un'analisi non è un risultato: lo si dice (P-09, D-95) -->
       @if (analysis() === null) {
-      <p class="pending">Non caricate e scartate si contano con «Analizza log» nella Home.</p>
+      <p class="pending">
+        Non caricate, scartate, problemi e conflitti si contano con «Analizza log» nella Home.
+      </p>
       }
     </app-filter-chips>
   </div>

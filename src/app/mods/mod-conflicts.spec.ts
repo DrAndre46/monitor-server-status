@@ -1,3 +1,4 @@
+import { ApplicationRef } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { beforeEach, describe, expect, it } from 'vitest';
@@ -107,5 +108,54 @@ describe('ModConflicts (R-33, D-09)', () => {
     expect(page.querySelector('.note')).not.toBeNull();
     expect(page.querySelectorAll('.item')).toHaveLength(1);
     expect(page.querySelector('.empty')).toBeNull();
+  });
+});
+
+describe('ModConflicts · ricerca (D-99)', () => {
+  const ANALYSIS = sampleAnalysis({
+    conflicts: [
+      conflict({ kind: 'FS22', mods: ['FS22_Vecchia'], confidence: 'media' }),
+      conflict({ mods: ['FS25_Crai2', 'FS25_Crai2_copia'] }),
+    ],
+  });
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({ providers: [provideRouter([])] });
+  });
+
+  async function search(page: HTMLElement, value: string): Promise<void> {
+    const input = page.querySelector<HTMLInputElement>('input[type="search"]');
+    if (input === null) throw new Error('campo di ricerca mancante');
+    input.value = value;
+    input.dispatchEvent(new Event('input'));
+    await TestBed.inject(ApplicationRef).whenStable();
+  }
+
+  const kinds = (page: HTMLElement): string[] =>
+    Array.from(page.querySelectorAll('.item .name')).map((n) => text(n));
+  const total = (page: HTMLElement): string => text(page.querySelector('header [role="status"]'));
+
+  it('tiene gli indizi che riguardano la mod cercata e dice quanti sono', async () => {
+    const page = await render(ANALYSIS);
+    expect(total(page)).toBe('2 indizi');
+
+    await search(page, 'vecchia');
+
+    expect(kinds(page)).toEqual(['Mod per FS22']);
+    expect(total(page)).toBe('1 di 2 indizi');
+  });
+
+  it('se niente corrisponde lo dice, senza affermare che non ci sono conflitti (P-09)', async () => {
+    const page = await render(ANALYSIS);
+    await search(page, 'inesistente');
+
+    expect(text(page.querySelector('.empty'))).toBe('Nessun indizio trovato.');
+    expect(page.querySelector('input[type="search"]')).not.toBeNull();
+  });
+
+  it('senza indizi non mostra la ricerca', async () => {
+    const page = await render(sampleAnalysis({ conflicts: [] }));
+
+    expect(page.querySelector('input')).toBeNull();
   });
 });

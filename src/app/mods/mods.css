@@ -1,37 +1,13 @@
-/* Pannelli in colonna, uno sotto l'altro. min-width: 0 lascia stringere la colonna: un nome tecnico lungo
-   senza spazi non allarga la pagina e non c'è scroll orizzontale a 360 px (R-06). Flex e non grid: in una
-   griglia la barra dei salti resterebbe chiusa nella sua riga e non si aggancerebbe */
-:host,
-.results {
+/* Schede e pannelli in colonna. min-width: 0 lascia stringere la colonna: un nome tecnico lungo senza spazi
+   non allarga la pagina e non c'è scroll orizzontale a 360 px (R-06) */
+:host {
   display: flex;
   flex-direction: column;
   gap: var(--space-4);
   min-width: 0;
 }
 
-/* Salti agganciati sotto la topbar (l'altezza la dà AppShell); lo sfondo copre ciò che scorre sotto */
-.quick {
-  position: sticky;
-  top: var(--topbar-height, 4.5rem);
-  z-index: 1;
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-  margin-block: calc(var(--space-2) * -1);
-  padding-block: var(--space-2);
-  background: var(--bg);
-}
-
-.quick .btn {
-  padding-inline: var(--space-4);
-}
-
-/* Dove si arriva con il salto: topbar e barra dei salti non devono coprire l'inizio */
-.results {
-  scroll-margin-top: calc(var(--topbar-height, 4.5rem) + 4rem);
-}
-
-/* Ora e file dell'analisi sopra le liste, come nell'intestazione del pannello della pagina Log */
+/* Ora e file dell'analisi sopra le sue liste, come nell'intestazione del pannello della pagina Log */
 .analysis-info {
   color: var(--text-muted);
   font: var(--type-support);

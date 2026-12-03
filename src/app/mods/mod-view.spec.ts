@@ -1,7 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import type { Attribution, LogAnalysis } from '../../../shared/api-types';
 import { UNKNOWN, conflict, group, report, sampleAnalysis } from '../core/analysis.testing';
-import { conflictRows, issueRows, modsWithMessages, notAddedRows, plural } from './mod-view';
+import {
+  conflictRows,
+  issueRows,
+  issuesWithImpact,
+  modsWithMessages,
+  notAddedRows,
+  plural,
+  searchRows,
+} from './mod-view';
 
 const certain = (mod: string): Attribution => ({ mod, certainty: 'certa', method: 'percorso' });
 
@@ -96,6 +104,7 @@ describe('notAddedRows (R-32)', () => {
         reason: 'Mod senza titolo: non caricata',
         inSavegame: false,
         hasLog: true,
+        searchText: 'fs25_scartata',
       },
     ]);
     expect(notAddedRows(analysisOf(), 'non-caricata').every((row) => row.reason === null)).toBe(
@@ -168,6 +177,62 @@ describe('conflictRows (R-33)', () => {
 
   it('non inventa indizi: senza conflitti l’elenco è vuoto', () => {
     expect(conflictRows(analysisOf({ conflicts: [] }))).toEqual([]);
+  });
+});
+
+describe('ricerca e filtro delle liste (D-99)', () => {
+  const named = analysisOf({
+    mods: {
+      presentCount: 3,
+      addedCount: 3,
+      dlcCount: 0,
+      reports: [
+        report('FS25_Trattore', { alto: 1, basso: 2 }, { title: 'Città Rossa' }),
+        report('FS25_Rimorchio', { medio: 4 }),
+        report('FS25_Aratro', { basso: 1 }, { status: 'non-caricata' }),
+      ],
+    },
+    conflicts: [
+      conflict({ mods: ['FS25_Trattore', 'FS25_Assente'] }),
+      conflict({ kind: 'FS22', mods: ['FS25_Rimorchio'] }),
+    ],
+  });
+  const names = (query: string): string[] =>
+    searchRows(issueRows(named), query).map((row) => row.name);
+
+  it('cerca per titolo o nome tecnico, senza maiuscole né accenti', () => {
+    expect(names('citta')).toEqual(['FS25_Trattore']);
+    expect(names('RIMOR')).toEqual(['FS25_Rimorchio']);
+  });
+
+  it('una ricerca vuota o di soli spazi tiene tutte le righe', () => {
+    expect(names('')).toHaveLength(3);
+    expect(names('   ')).toHaveLength(3);
+  });
+
+  it('vale anche per le mod non aggiunte', () => {
+    expect(searchRows(notAddedRows(named, 'non-caricata'), 'aratro')).toHaveLength(1);
+    expect(searchRows(notAddedRows(named, 'non-caricata'), 'trattore')).toHaveLength(0);
+  });
+
+  it('un indizio si trova con il nome o il titolo di una sua mod, anche se il log non la elenca', () => {
+    const found = (query: string): string[] =>
+      searchRows(conflictRows(named), query).map((row) => row.kind);
+
+    expect(found('città')).toEqual(['Mod presente più volte']);
+    expect(found('assente')).toEqual(['Mod presente più volte']);
+    expect(found('rimorchio')).toEqual(['Mod per FS22']);
+  });
+
+  it('«Impatto» tiene le mod con almeno un messaggio di quel tipo; «tutte» le tiene tutte', () => {
+    const rows = issueRows(named);
+    const withImpact = (impact: Parameters<typeof issuesWithImpact>[1]): string[] =>
+      issuesWithImpact(rows, impact).map((row) => row.name);
+
+    expect(withImpact('tutte')).toHaveLength(3);
+    expect(withImpact('alto')).toEqual(['FS25_Trattore']);
+    expect(withImpact('medio')).toEqual(['FS25_Rimorchio']);
+    expect(withImpact('basso')).toEqual(['FS25_Trattore', 'FS25_Aratro']);
   });
 });
 

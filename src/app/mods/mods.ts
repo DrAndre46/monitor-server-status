@@ -1,27 +1,27 @@
+import { NgTemplateOutlet } from '@angular/common';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import {
   ChangeDetectionStrategy,
   Component,
   DOCUMENT,
   DestroyRef,
-  ElementRef,
   computed,
   inject,
   signal,
-  viewChild,
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { TimeoutError, timeout, type Subscription } from 'rxjs';
 import type { ModsResponse } from '../../../shared/api-types';
 import { AnalysisStore } from '../core/analysis-store';
 import { readApiMessage } from '../core/auth';
-import { prefersReducedMotion } from '../core/motion';
 import { formatTime } from '../shared/format';
 import { Panel } from '../shared/panel';
 import { ModConflicts } from './mod-conflicts';
 import { ModDiscarded } from './mod-discarded';
 import { ModIssues } from './mod-issues';
 import { ModTable, NO_ANALYSIS } from './mod-table';
+import { ModTabs, type ModsTab, type TabItem } from './mod-tabs';
+import { issueRows } from './mod-view';
 
 const MODS_URL = '/api/mods';
 
@@ -40,15 +40,24 @@ function errorMessage(error: unknown): string {
 }
 
 /**
- * Pagina Mod (R-30…R-33, 02-design.md §9.1): in cima la tabella delle mod con ricerca e stato, sotto le liste
- * dell'ultima analisi del log (mod con problemi, possibili conflitti, mod non aggiunte), raggiungibili con un
- * pulsante (D-96). Senza analisi un avviso sopra la tabella rimanda alla Home.
+ * Pagina Mod (R-30…R-33, 02-design.md §9.1) a schede (D-99): la tabella delle mod con ricerca e stato, e le tre
+ * liste dell'ultima analisi del log (mod con problemi, possibili conflitti, mod non aggiunte). Senza analisi le
+ * tre schede rimandano alla Home.
  * Chiede `/api/mods` una volta all'apertura, solo con la scheda visibile, senza polling: le mod cambiano
  * solo al riavvio del server (D-77, R-04). Le liste leggono l'analisi dallo store e non fanno richieste (D-82).
  */
 @Component({
   selector: 'app-mods',
-  imports: [ModConflicts, ModDiscarded, ModIssues, ModTable, Panel, RouterLink],
+  imports: [
+    ModConflicts,
+    ModDiscarded,
+    ModIssues,
+    ModTable,
+    ModTabs,
+    NgTemplateOutlet,
+    Panel,
+    RouterLink,
+  ],
   templateUrl: './mods.html',
   styleUrl: './mods.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -72,8 +81,20 @@ export class Mods {
     return `Analisi del log${time === null ? '' : ` delle ${time}`} · ${analysis.file.name}`;
   });
 
-  private readonly results = viewChild<ElementRef<HTMLElement>>('results');
-  private readonly jump = viewChild<ElementRef<HTMLButtonElement>>('jump');
+  protected readonly tab = signal<ModsTab>('elenco');
+
+  // Prima di un'analisi le sue tre schede mostrano 0, con la spiegazione dentro e sotto i filtri (D-95, D-99)
+  protected readonly tabs = computed<readonly TabItem[]>(() => {
+    const analysis = this.analysis();
+    const notAdded = analysis?.mods.reports.filter((report) => report.status !== 'attiva');
+    return [
+      { id: 'elenco', label: 'Elenco', count: this.mods()?.active.length ?? null },
+      { id: 'problemi', label: 'Problemi', count: analysis ? issueRows(analysis).length : 0 },
+      { id: 'conflitti', label: 'Conflitti', count: analysis?.conflicts.length ?? 0 },
+      { id: 'non-aggiunte', label: 'Non aggiunte', count: notAdded?.length ?? 0 },
+    ];
+  });
+
   private request: Subscription | undefined;
 
   constructor() {
@@ -115,23 +136,11 @@ export class Mods {
       });
   }
 
-  /** Salta alle liste dell'analisi, sotto la tabella, e ci porta il focus (D-96). */
-  protected goToResults(): void {
-    const results = this.results()?.nativeElement;
-    if (!results) return;
-    results.scrollIntoView({ behavior: this.scrollBehavior(), block: 'start' });
-    results.focus({ preventScroll: true });
-  }
-
-  /** Torna in cima, alla ricerca; il focus va sul pulsante di partenza e non apre la tastiera del telefono. */
-  protected backToTop(): void {
-    this.document.defaultView?.scrollTo({ top: 0, behavior: this.scrollBehavior() });
-    this.jump()?.nativeElement.focus({ preventScroll: true });
-  }
-
-  // Scorrimento morbido, tranne quando il sistema chiede meno movimento
-  private scrollBehavior(): ScrollBehavior {
-    return prefersReducedMotion(this.document.defaultView) ? 'auto' : 'smooth';
+  /** Apre una scheda. Se la pagina era scorsa torna in cima: la scheda nuova si legge dall'inizio. */
+  protected selectTab(tab: ModsTab): void {
+    this.tab.set(tab);
+    const view = this.document.defaultView;
+    if (view && view.scrollY > 0) view.scrollTo({ top: 0 });
   }
 
   private isVisible(): boolean {

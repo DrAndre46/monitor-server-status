@@ -6,7 +6,7 @@ import { provideRouter } from '@angular/router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { LogAnalysis, ModsResponse } from '../../../shared/api-types';
 import { AnalysisStore } from '../core/analysis-store';
-import { report, sampleAnalysis } from '../core/analysis.testing';
+import { conflict, report, sampleAnalysis } from '../core/analysis.testing';
 import { Mods, MODS_TIMEOUT_MS } from './mods';
 
 const MODS_URL = '/api/mods';
@@ -87,7 +87,7 @@ describe('Mods', () => {
     http.expectOne(MODS_URL).flush(MODS);
     await fixture.whenStable();
 
-    const counts = Array.from(root(fixture).querySelectorAll('.option .count'));
+    const counts = Array.from(root(fixture).querySelectorAll('app-mod-table .option .count'));
     expect(counts.map((c) => c.textContent?.trim())).toEqual(['1', '0', '0']);
   });
 
@@ -110,7 +110,7 @@ describe('Mods', () => {
     http.expectOne(MODS_URL).flush(MODS);
     await fixture.whenStable();
 
-    const counts = Array.from(root(fixture).querySelectorAll('.option .count'));
+    const counts = Array.from(root(fixture).querySelectorAll('app-mod-table .option .count'));
     expect(counts.map((c) => c.textContent?.trim())).toEqual(['1', '2', '1']);
   });
 
@@ -118,79 +118,138 @@ describe('Mods', () => {
     const panelTitles = (fixture: ComponentFixture<Mods>): string[] =>
       Array.from(root(fixture).querySelectorAll('h2')).map((h) => h.textContent?.trim() ?? '');
 
-    it('senza analisi mostra un solo avviso con il link alla Home, e la tabella resta', async () => {
+    const tab = (fixture: ComponentFixture<Mods>, id: string): HTMLButtonElement =>
+      root(fixture).querySelector(`#mod-tab-${id}`) as HTMLButtonElement;
+
+    const tabTexts = (fixture: ComponentFixture<Mods>): string[] =>
+      Array.from(root(fixture).querySelectorAll('[role="tab"]')).map(
+        (element) => element.textContent?.replace(/\s+/g, ' ').trim() ?? '',
+      );
+
+    const openPanels = (fixture: ComponentFixture<Mods>): string[] =>
+      Array.from(root(fixture).querySelectorAll<HTMLElement>('[role="tabpanel"]'))
+        .filter((panel) => !panel.hidden)
+        .map((panel) => panel.id);
+
+    async function openPage(): Promise<ComponentFixture<Mods>> {
       const fixture = TestBed.createComponent(Mods);
       http.expectOne(MODS_URL).flush(MODS);
       await fixture.whenStable();
+      return fixture;
+    }
 
-      expect(root(fixture).querySelector('.empty')?.textContent).toContain(
-        'Nessuna analisi: usa «Analizza log» nella Home',
-      );
-      expect(root(fixture).querySelector('a.btn')?.getAttribute('href')).toBe('/');
-      expect(panelTitles(fixture)).toEqual([
-        'Problemi, conflitti e mod non aggiunte',
-        'Elenco delle mod',
-      ]);
-      expect(root(fixture).querySelector('app-mod-issues')).toBeNull();
+    const NOT_ADDED = sampleAnalysis({
+      mods: {
+        presentCount: 3,
+        addedCount: 1,
+        dlcCount: 0,
+        reports: [
+          report('FS25_Problemi', { alto: 1 }),
+          report('FS25_Scartata', {}, { status: 'scartata' }),
+          report('FS25_NonCaricata', {}, { status: 'non-caricata' }),
+        ],
+      },
+      conflicts: [conflict()],
     });
 
-    it('con un’analisi la tabella sta in cima, con ricerca e stato, e le liste sotto (D-96)', async () => {
+    it('si apre su «Elenco», con le altre sezioni nelle loro schede (D-99)', async () => {
       analysis.set(sampleAnalysis());
-      const fixture = TestBed.createComponent(Mods);
-      http.expectOne(MODS_URL).flush(MODS);
-      await fixture.whenStable();
+      const fixture = await openPage();
 
+      expect(openPanels(fixture)).toEqual(['mod-panel-elenco']);
+      expect(tab(fixture, 'elenco').getAttribute('aria-selected')).toBe('true');
       expect(panelTitles(fixture)).toEqual([
         'Elenco delle mod',
         'Mod con problemi',
         'Possibili conflitti',
         'Mod non aggiunte alla partita',
       ]);
-      expect(root(fixture).querySelector('.empty a.btn')).toBeNull();
     });
 
-    it('la barra dei salti porta alle liste e riporta alla ricerca (D-96, D-97)', async () => {
-      analysis.set(sampleAnalysis());
+    it('ogni scheda ha il suo numero: attive, mod con problemi, indizi e non aggiunte', async () => {
+      analysis.set(NOT_ADDED);
+      const fixture = await openPage();
+
+      expect(tabTexts(fixture)).toEqual([
+        'Elenco 1',
+        'Problemi 1',
+        'Conflitti 1',
+        'Non aggiunte 2',
+      ]);
+    });
+
+    it('prima del feed «Elenco» mostra «—» e, senza analisi, le altre schede 0 (D-95)', async () => {
       const fixture = TestBed.createComponent(Mods);
-      http.expectOne(MODS_URL).flush(MODS);
       await fixture.whenStable();
-      // Il focus funziona solo su elementi nel documento; jsdom non scorre la pagina
-      document.body.appendChild(root(fixture));
-      const results = root(fixture).querySelector('.results') as HTMLElement;
-      results.scrollIntoView = vi.fn();
+
+      expect(tabTexts(fixture)).toEqual([
+        'Elenco —',
+        'Problemi 0',
+        'Conflitti 0',
+        'Non aggiunte 0',
+      ]);
+      http.expectOne(MODS_URL).flush(MODS);
+    });
+
+    it('senza analisi le tre schede dell’analisi rimandano alla Home, e la tabella resta', async () => {
+      const fixture = await openPage();
+
+      expect(panelTitles(fixture)).toHaveLength(4);
+      for (const id of ['problemi', 'conflitti', 'non-aggiunte']) {
+        const panel = root(fixture).querySelector(`#mod-panel-${id}`);
+        expect(panel?.querySelector('.empty')?.textContent).toContain(
+          'Nessuna analisi: usa «Analizza log» nella Home',
+        );
+        expect(panel?.querySelector('a.btn')?.getAttribute('href')).toBe('/');
+      }
+      expect(root(fixture).querySelector('app-mod-issues')).toBeNull();
+      expect(root(fixture).querySelector('#mod-panel-elenco tbody .name')).not.toBeNull();
+    });
+
+    it('cambiando scheda si vede solo la sua sezione, e le ricerche restano', async () => {
+      analysis.set(NOT_ADDED);
+      const fixture = await openPage();
+      const search = root(fixture).querySelector('#mod-search') as HTMLInputElement;
+      search.value = 'prova';
+      search.dispatchEvent(new Event('input'));
+
+      tab(fixture, 'conflitti').click();
+      await fixture.whenStable();
+      expect(openPanels(fixture)).toEqual(['mod-panel-conflitti']);
+      expect(tab(fixture, 'conflitti').getAttribute('aria-selected')).toBe('true');
+
+      tab(fixture, 'elenco').click();
+      await fixture.whenStable();
+      expect(openPanels(fixture)).toEqual(['mod-panel-elenco']);
+      expect((root(fixture).querySelector('#mod-search') as HTMLInputElement).value).toBe('prova');
+    });
+
+    it('cambiando scheda torna in cima solo se la pagina era scorsa', async () => {
+      const fixture = await openPage();
       const scrollTo = vi.spyOn(window, 'scrollTo').mockImplementation(() => undefined);
-      const jump = root(fixture).querySelector('.quick button.jump') as HTMLButtonElement;
-      const back = root(fixture).querySelector('.quick button.back') as HTMLButtonElement;
 
-      expect(jump.textContent).toContain('Problemi e conflitti');
-      expect(back.getAttribute('aria-label')).toBe('Torna alla ricerca');
-      jump.click();
-      expect(results.scrollIntoView).toHaveBeenCalledWith({ behavior: 'auto', block: 'start' });
-      expect(document.activeElement).toBe(results);
+      tab(fixture, 'problemi').click();
+      expect(scrollTo).not.toHaveBeenCalled();
 
-      back.click();
-      expect(scrollTo).toHaveBeenCalledWith({ top: 0, behavior: 'auto' });
-      expect(document.activeElement).toBe(jump);
+      Object.defineProperty(window, 'scrollY', { configurable: true, value: 900 });
+      tab(fixture, 'elenco').click();
+      expect(scrollTo).toHaveBeenCalledWith({ top: 0 });
+
+      Object.defineProperty(window, 'scrollY', { configurable: true, value: 0 });
       scrollTo.mockRestore();
-      root(fixture).remove();
     });
 
-    it('senza analisi non c’è la barra dei salti', async () => {
-      const fixture = TestBed.createComponent(Mods);
-      http.expectOne(MODS_URL).flush(MODS);
-      await fixture.whenStable();
-
-      expect(root(fixture).querySelector('.quick')).toBeNull();
-      expect(root(fixture).querySelector('.results')).toBeNull();
-    });
-
-    it('mostra da quale analisi vengono le liste: ora e file (R-05)', async () => {
+    it('nelle schede dell’analisi dice da quale analisi vengono le liste: ora e file (R-05)', async () => {
       analysis.set(sampleAnalysis({ analyzedAt: new Date(2026, 10, 12, 21, 8).toISOString() }));
-      const fixture = TestBed.createComponent(Mods);
-      http.expectOne(MODS_URL).flush(MODS);
+      const fixture = await openPage();
+      const info = root(fixture).querySelector('.analysis-info') as HTMLElement;
+      expect(info.hidden).toBe(true);
+
+      tab(fixture, 'problemi').click();
       await fixture.whenStable();
 
-      expect(root(fixture).querySelector('.analysis-info')?.textContent?.trim()).toBe(
+      expect(info.hidden).toBe(false);
+      expect(info.textContent?.trim()).toBe(
         'Analisi del log delle 21:08 · log_2026-11-12_18-58-59.txt',
       );
     });

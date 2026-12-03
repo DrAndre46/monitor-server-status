@@ -1,3 +1,4 @@
+import { ApplicationRef } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { beforeEach, describe, expect, it } from 'vitest';
@@ -162,5 +163,57 @@ describe('ModDiscarded (R-32)', () => {
     expect(empties).toEqual(['Nessuna mod scartata.', 'Nessuna mod non caricata.']);
     expect(text(page.querySelector('.count'))).toBe('0 scartate · 0 non caricate');
     expect(notLoadedGroup(page)).toBeNull();
+  });
+});
+
+describe('ModDiscarded · ricerca (D-99)', () => {
+  const ANALYSIS = analysisOf([
+    discarded('FS25_SenzaTitolo'),
+    notLoaded('FS25_Aratro', { title: 'Aratro Verde' }),
+    notLoaded('FS25_Rimorchio'),
+  ]);
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({ providers: [provideRouter([])] });
+  });
+
+  async function search(page: HTMLElement, value: string): Promise<void> {
+    const input = page.querySelector<HTMLInputElement>('input[type="search"]');
+    if (input === null) throw new Error('campo di ricerca mancante');
+    input.value = value;
+    input.dispatchEvent(new Event('input'));
+    await TestBed.inject(ApplicationRef).whenStable();
+  }
+
+  const names = (page: HTMLElement): string[] =>
+    Array.from(page.querySelectorAll('.item .name')).map((n) => text(n));
+  const total = (page: HTMLElement): string => text(page.querySelector('header [role="status"]'));
+
+  it('cerca nei due gruppi e apre quello chiuso, così il risultato si vede', async () => {
+    const page = await render(ANALYSIS);
+    expect(notLoadedGroup(page)?.open).toBe(false);
+
+    await search(page, 'verde');
+
+    expect(names(page)).toEqual(['FS25_Aratro']);
+    expect(notLoadedGroup(page)?.open).toBe(true);
+    expect(total(page)).toBe('0 scartate · 1 non caricata');
+    expect(text(page.querySelector('.empty'))).toBe('Nessuna mod trovata.');
+  });
+
+  it('svuotata la ricerca torna tutto com’era', async () => {
+    const page = await render(ANALYSIS);
+    await search(page, 'verde');
+    await search(page, '');
+
+    expect(names(page)).toHaveLength(3);
+    expect(notLoadedGroup(page)?.open).toBe(false);
+    expect(total(page)).toBe('1 scartata · 2 non caricate');
+  });
+
+  it('senza mod non aggiunte non mostra la ricerca', async () => {
+    const page = await render(analysisOf([]));
+
+    expect(page.querySelector('input')).toBeNull();
   });
 });
