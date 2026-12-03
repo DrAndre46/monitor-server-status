@@ -22,6 +22,7 @@ Leggi sempre, in quest'ordine, contesto e flusso:
 4. **Non modificare le specifiche di tua iniziativa.** Se una spec è sbagliata, proponi la modifica e aspetta l'ok di Andrea; solo dopo si corregge la spec e poi il codice (P-10).
 5. **Registra ogni decisione approvata** in `specs/decisioni.md`: ID successivo, data, decisione, alternative scartate, motivo. Una decisione sostituita si barra e rimanda alla nuova; non si cancella.
 6. **Chiusura del task**: `npm run typecheck` e `npm test` verdi (dopo T-30, `npm run check`); riassumi in 3 righe cosa hai fatto e fermati. Spunta `[x]` in `03-task.md`, in un commit a parte, solo quando Andrea conferma; chiedi conferma prima del task successivo.
+7. **Scelte di design con un artefatto** (D-98): per qualsiasi scelta di design (aspetto, struttura delle pagine, testi, colori, animazioni, componenti) crea un artefatto con più proposte a confronto, indica quella che consigli con il motivo in una riga, e aspetta che Andrea scelga quella che preferisce prima di scrivere il codice.
 
 ## Flusso dei branch (D-42, D-44, D-64)
 - **Regola ferma: nessuna chat e nessun Claude fa push su `dev` o `main` senza che Andrea lo decida esplicitamente in quel momento.** Un'approvazione data prima, la conferma di un task o l'ok a una decisione non sono un via al push; il via vale per quel solo push. Andrea è sempre l'ultimo a decidere. Vale anche per le modifiche alle sole specs e a questo file.
