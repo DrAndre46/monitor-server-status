@@ -93,7 +93,7 @@ function addTo(counts: MessageCounts, entry: LogEntry): void {
   else counts[entry.impact] += entry.group.count;
 }
 
-/** Messaggi per impatto di tutti i gruppi: i numeri dei pulsanti del filtro Impatto. */
+/** Messaggi per impatto dei gruppi dati. */
 export function countMessages(entries: readonly LogEntry[]): MessageCounts {
   const counts = emptyCounts();
   for (const entry of entries) addTo(counts, entry);
@@ -114,6 +114,18 @@ export function matchesFilters(entry: LogEntry, filters: LogFilterState): boolea
     (filters.level === null || entry.group.level === filters.level) &&
     (query === '' || entry.searchText.includes(query))
   );
+}
+
+/**
+ * I numeri dei pulsanti del filtro Impatto (D-99): contano i gruppi che passano ricerca, mod e livello.
+ * L'impatto scelto non si applica, altrimenti gli altri pulsanti mostrerebbero sempre 0.
+ */
+export function countByImpact(
+  entries: readonly LogEntry[],
+  filters: LogFilterState,
+): MessageCounts {
+  const anyImpact: LogFilterState = { ...filters, impact: 'tutti' };
+  return countMessages(entries.filter((entry) => matchesFilters(entry, anyImpact)));
 }
 
 // Come R-31 e le barre della Home (D-82): più messaggi alti, poi medi, poi bassi, poi il nome

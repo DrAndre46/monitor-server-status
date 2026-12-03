@@ -170,6 +170,32 @@ describe('Log', () => {
       expect(modNames(page)).toEqual(['FS25_Crai2']);
     });
 
+    it('i numeri di «Impatto» seguono ricerca, mod e livello, non l’impatto scelto (D-99)', async () => {
+      const page = await open();
+      const impacts = (): string[] =>
+        Array.from(page.querySelectorAll('.option')).map((option) => text(option));
+      const all = ['Tutti 71', 'Alto 60', 'Medio 4', 'Basso 0', 'Non classificati 7'];
+      expect(impacts()).toEqual(all);
+
+      await type(page, 'texture');
+      expect(impacts()).toEqual([
+        'Tutti 60',
+        'Alto 60',
+        'Medio 0',
+        'Basso 0',
+        'Non classificati 0',
+      ]);
+
+      await type(page, '');
+      await choose(page, 'log-level', 'Warning');
+      const warnings = ['Tutti 11', 'Alto 0', 'Medio 4', 'Basso 0', 'Non classificati 7'];
+      expect(impacts()).toEqual(warnings);
+
+      await pickImpact(page, 'medio');
+      expect(impacts()).toEqual(warnings);
+      expect(summary(page)).toBe('4 messaggi in 1 gruppo (su 71)');
+    });
+
     it('i filtri valgono insieme e «Azzera i filtri» li toglie tutti', async () => {
       const page = await open();
       await choose(page, 'log-level', 'Warning');

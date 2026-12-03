@@ -49,6 +49,11 @@ function row(
   return { name, title: shownTitle, author, version, isDlc: name.startsWith('pdlc_'), searchText };
 }
 
+// Le righe che corrispondono alla ricerca, già normalizzata; senza ricerca sono tutte
+function matching(rows: readonly ModRow[], query: string): readonly ModRow[] {
+  return query === '' ? rows : rows.filter((r) => r.searchText.includes(query));
+}
+
 // ModReport non ha l'autore (§3.1): «—». La versione viene da `Available mod` (D-81) e manca solo se il log non la dà
 function reportRows(analysis: LogAnalysis | null, status: ModReport['status']): ModRow[] | null {
   if (analysis === null) return null;
@@ -94,11 +99,9 @@ export class ModTable {
   // Righe dello stato scelto, prima della ricerca; null = il dato non c'è ancora
   private readonly rows = computed<ModRow[] | null>(() => this.rowsOf(this.filter()));
 
-  protected readonly visibleRows = computed<ModRow[]>(() => {
-    const rows = this.rows() ?? [];
-    const query = normalizeSearch(this.query().trim());
-    return query === '' ? rows : rows.filter((r) => r.searchText.includes(query));
-  });
+  private readonly search = computed(() => normalizeSearch(this.query().trim()));
+
+  protected readonly visibleRows = computed(() => matching(this.rows() ?? [], this.search()));
 
   /** Testo al posto della tabella; null quando ci sono righe da mostrare. */
   protected readonly message = computed<string | null>(() => {
@@ -125,14 +128,19 @@ export class ModTable {
   );
 
   /**
-   * Numero di mod per stato. Le attive sono null finché il feed non risponde (si mostra «—»); non caricate
-   * e scartate prima di un'analisi mostrano 0, con la riga che dice che si contano con l'analisi (D-95).
+   * Numero di mod per stato che corrispondono alla ricerca (D-99). Le attive sono null finché il feed non
+   * risponde (si mostra «—»); non caricate e scartate prima di un'analisi mostrano 0, con la riga che dice
+   * che si contano con l'analisi (D-95).
    */
-  protected readonly counts = computed<Readonly<Record<ModStatusFilter, number | null>>>(() => ({
-    attive: this.active()?.length ?? null,
-    'non-caricate': this.notLoaded()?.length ?? 0,
-    scartate: this.discarded()?.length ?? 0,
-  }));
+  protected readonly counts = computed<Readonly<Record<ModStatusFilter, number | null>>>(() => {
+    const query = this.search();
+    const active = this.active();
+    return {
+      attive: active === null ? null : matching(active, query).length,
+      'non-caricate': matching(this.notLoaded() ?? [], query).length,
+      scartate: matching(this.discarded() ?? [], query).length,
+    };
+  });
 
   protected onSearch(event: Event): void {
     this.query.set(event.target instanceof HTMLInputElement ? event.target.value : '');

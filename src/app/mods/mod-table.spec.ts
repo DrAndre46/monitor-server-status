@@ -288,6 +288,26 @@ describe('ModTable', () => {
       expect(summary(fixture)).toBe('Nessuna mod scartata');
     });
 
+    it('i numeri dei filtri contano le mod che corrispondono alla ricerca (D-99)', async () => {
+      const fixture = await render({ analysis: ANALYSIS });
+      await search(fixture, 'altra');
+
+      expect(options(fixture)).toEqual(['Attive 0', 'Non caricate 1', 'Scartate 0']);
+
+      await search(fixture, 'FS25_');
+      expect(options(fixture)).toEqual(['Attive 2', 'Non caricate 2', 'Scartate 1']);
+
+      await search(fixture, '  ');
+      expect(options(fixture)).toEqual(['Attive 3', 'Non caricate 2', 'Scartate 1']);
+    });
+
+    it('durante una ricerca le attive restano «—» finché il feed non risponde (D-99)', async () => {
+      const fixture = await render({ mods: null, analysis: ANALYSIS });
+      await search(fixture, 'altra');
+
+      expect(options(fixture)).toEqual(['Attive —', 'Non caricate 1', 'Scartate 0']);
+    });
+
     it('la ricerca vale anche dentro il filtro scelto', async () => {
       const fixture = await render({ analysis: ANALYSIS });
       await choose(fixture, 'Non caricate');

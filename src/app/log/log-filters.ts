@@ -42,7 +42,7 @@ export class LogFilters {
   /** Le mod del menu, con i loro messaggi nell'intera analisi. */
   readonly mods = input.required<readonly ModOption[]>();
   readonly levels = input.required<readonly string[]>();
-  /** Messaggi per impatto nell'intera analisi: i numeri dei pulsanti. */
+  /** Messaggi per impatto secondo ricerca, mod e livello (D-99): i numeri dei pulsanti. */
   readonly counts = input.required<MessageCounts>();
 
   readonly queryChange = output<string>();

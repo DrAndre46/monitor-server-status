@@ -6,6 +6,7 @@ import {
   UNKNOWN_MOD,
   buildLogIndex,
   buildLogView,
+  countByImpact,
   countMessages,
   describeAttribution,
   hasActiveFilters,
@@ -204,6 +205,39 @@ describe('countMessages', () => {
       basso: 3,
       unclassified: 7,
     });
+  });
+});
+
+describe('countByImpact (D-99)', () => {
+  const index = buildLogIndex(GROUPS);
+
+  it('senza filtri conta tutta l’analisi', () => {
+    expect(countByImpact(index, NO_FILTERS)).toEqual(countMessages(index));
+  });
+
+  it('segue mod, livello e ricerca', () => {
+    expect(countByImpact(index, filters({ mod: 'FS25_Crai2' }))).toEqual({
+      alto: 60,
+      medio: 40,
+      basso: 0,
+      unclassified: 7,
+    });
+    expect(countByImpact(index, filters({ mod: 'FS25_Crai2', level: 'Warning' }))).toEqual({
+      alto: 0,
+      medio: 40,
+      basso: 0,
+      unclassified: 0,
+    });
+    expect(countByImpact(index, filters({ query: 'mai visto' }))).toEqual({
+      alto: 0,
+      medio: 0,
+      basso: 0,
+      unclassified: 7,
+    });
+  });
+
+  it('non segue l’impatto scelto: gli altri pulsanti non vanno a 0', () => {
+    expect(countByImpact(index, filters({ impact: 'medio' }))).toEqual(countMessages(index));
   });
 });
 

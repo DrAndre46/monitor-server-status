@@ -10,6 +10,7 @@ import {
   NO_FILTERS,
   buildLogIndex,
   buildLogView,
+  countByImpact,
   countMessages,
   hasActiveFilters,
   levelOptions,
@@ -69,7 +70,9 @@ export class Log {
   protected readonly view = computed(() => buildLogView(this.index(), this.filters()));
   protected readonly mods = computed(() => modOptions(this.index(), this.mod()));
   protected readonly levels = computed(() => levelOptions(this.index()));
-  protected readonly counts = computed(() => countMessages(this.index()));
+  // Numeri del filtro Impatto, secondo gli altri filtri (D-99), e messaggi dell'intera analisi per il «su N»
+  protected readonly impactCounts = computed(() => countByImpact(this.index(), this.filters()));
+  private readonly totals = computed(() => countMessages(this.index()));
 
   /** «Analizzato alle 21:08 · log_….txt»: l'ora dell'ultimo dato è sempre in vista (R-05). */
   protected readonly analyzedLabel = computed(() => {
@@ -84,7 +87,7 @@ export class Log {
     const view = this.view();
     const messages = view.reduce((sum, section) => sum + section.messages, 0);
     const groups = view.reduce((sum, section) => sum + section.entries.length, 0);
-    const counts = this.counts();
+    const counts = this.totals();
     const total = counts.alto + counts.medio + counts.basso + counts.unclassified;
     const shown = `${plural(messages, 'messaggio', 'messaggi')} in ${plural(groups, 'gruppo', 'gruppi')}`;
     return hasActiveFilters(this.filters()) ? `${shown} (su ${total})` : shown;
