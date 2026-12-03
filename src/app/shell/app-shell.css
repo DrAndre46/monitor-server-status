@@ -1,6 +1,8 @@
 /* Larghezza della sidebar e del menu mobile (02-design.md §9.6) */
 :host {
   --sidebar-width: 232px;
+  /* Altezza della topbar, per chi si aggancia sotto: sul telefono ha due righe (D-97) */
+  --topbar-height: 4.5rem;
   display: block;
 }
 
@@ -43,6 +45,10 @@
 
   .content {
     padding: var(--space-5);
+  }
+
+  :host {
+    --topbar-height: 4rem;
   }
 }
 

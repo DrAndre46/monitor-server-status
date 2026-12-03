@@ -29,7 +29,8 @@ function playersKpi(status: StatusResponse | null): KpiText {
 
 // Indicatore «Errori nel log»: i messaggi ad alto impatto dell'ultima analisi (§9.6, D-69)
 function errorsKpi(analysis: LogAnalysis | null): KpiText {
-  if (analysis === null) return { value: '—', support: 'Nessuna analisi: usa Analizza log' };
+  // Lo 0 prima di un'analisi non è un risultato: la riga sotto lo dice (P-09, D-97)
+  if (analysis === null) return { value: '0', support: 'Nessuna analisi: usa Analizza log' };
   const time = formatTime(analysis.analyzedAt);
   return {
     value: String(analysis.totals.alto),

@@ -149,7 +149,7 @@ describe('Mods', () => {
       expect(root(fixture).querySelector('.empty a.btn')).toBeNull();
     });
 
-    it('un pulsante in cima porta alle liste e uno sotto riporta alla ricerca (D-96)', async () => {
+    it('la barra dei salti porta alle liste e riporta alla ricerca (D-96, D-97)', async () => {
       analysis.set(sampleAnalysis());
       const fixture = TestBed.createComponent(Mods);
       http.expectOne(MODS_URL).flush(MODS);
@@ -159,26 +159,28 @@ describe('Mods', () => {
       const results = root(fixture).querySelector('.results') as HTMLElement;
       results.scrollIntoView = vi.fn();
       const scrollTo = vi.spyOn(window, 'scrollTo').mockImplementation(() => undefined);
-      const jump = root(fixture).querySelector('button.jump') as HTMLButtonElement;
+      const jump = root(fixture).querySelector('.quick button.jump') as HTMLButtonElement;
+      const back = root(fixture).querySelector('.quick button.back') as HTMLButtonElement;
 
-      expect(jump.textContent).toContain('Vai a problemi e conflitti');
+      expect(jump.textContent).toContain('Problemi e conflitti');
+      expect(back.getAttribute('aria-label')).toBe('Torna alla ricerca');
       jump.click();
       expect(results.scrollIntoView).toHaveBeenCalledWith({ behavior: 'auto', block: 'start' });
       expect(document.activeElement).toBe(results);
 
-      (results.querySelector('button') as HTMLButtonElement).click();
+      back.click();
       expect(scrollTo).toHaveBeenCalledWith({ top: 0, behavior: 'auto' });
       expect(document.activeElement).toBe(jump);
       scrollTo.mockRestore();
       root(fixture).remove();
     });
 
-    it('senza analisi non c’è il pulsante per le liste', async () => {
+    it('senza analisi non c’è la barra dei salti', async () => {
       const fixture = TestBed.createComponent(Mods);
       http.expectOne(MODS_URL).flush(MODS);
       await fixture.whenStable();
 
-      expect(root(fixture).querySelector('button.jump')).toBeNull();
+      expect(root(fixture).querySelector('.quick')).toBeNull();
       expect(root(fixture).querySelector('.results')).toBeNull();
     });
 

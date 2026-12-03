@@ -97,7 +97,7 @@ describe('Home', () => {
       ['Giocatori', '5 / 8', 'slot occupati'],
       ['Ping', '23 ms TCP', 'dal server del sito'],
       ['Mod attive', '1001', 'nel salvataggio'],
-      ['Errori nel log', '—', 'Nessuna analisi: usa Analizza log'],
+      ['Errori nel log', '0', 'Nessuna analisi: usa Analizza log'],
     ]);
     expect(element.querySelector('app-startup-panel')).toBeNull();
     expect(text(element.querySelector('app-server-summary h2'))).toBe('Mappa');
@@ -225,10 +225,10 @@ describe('Home', () => {
     expect(text(element.querySelector('app-server-summary .empty'))).toBe('Nessuna partita attiva');
   });
 
-  it('prima del primo dato tutti i valori sono «—»', async () => {
+  it('prima del primo dato i valori del server sono «—» e gli errori del log 0 (D-97)', async () => {
     const element = await render(null);
 
-    expect(kpis(element).map(([, value]) => value)).toEqual(['—', '—', '—', '—', '—']);
+    expect(kpis(element).map(([, value]) => value)).toEqual(['—', '—', '—', '—', '0']);
     expect(kpis(element)[0]?.[2]).toBe('In aggiornamento…');
   });
 

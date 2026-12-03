@@ -6,10 +6,16 @@
   <a class="btn" routerLink="/">Vai alla Home</a>
 </app-panel>
 } @else {
-<!-- La tabella ha quasi mille righe: da qui si salta alle liste dell'analisi, che stanno sotto (D-96) -->
-<button #jump class="btn jump" type="button" (click)="goToResults()">
-  Vai a problemi e conflitti <span aria-hidden="true">↓</span>
-</button>
+<!-- La tabella ha quasi mille righe: i due salti restano agganciati sotto la barra in alto mentre si
+     scorre, anche sul telefono (D-96, D-97) -->
+<nav class="quick" aria-label="Salti nella pagina">
+  <button #jump class="btn jump" type="button" (click)="goToResults()">
+    Problemi e conflitti <span aria-hidden="true">↓</span>
+  </button>
+  <button class="btn back" type="button" aria-label="Torna alla ricerca" (click)="backToTop()">
+    Ricerca <span aria-hidden="true">↑</span>
+  </button>
+</nav>
 }
 
 <app-mod-table
@@ -24,9 +30,6 @@
 <!-- tabindex="-1": il salto sposta qui anche il focus, per chi usa la tastiera o uno screen reader -->
 <div #results class="results" tabindex="-1">
   <p class="analysis-info">{{ analyzedLabel() }}</p>
-  <button class="btn" type="button" (click)="backToTop()">
-    Torna alla ricerca <span aria-hidden="true">↑</span>
-  </button>
   <app-mod-issues [analysis]="current" />
   <app-mod-conflicts [analysis]="current" />
   <app-mod-discarded [analysis]="current" />
