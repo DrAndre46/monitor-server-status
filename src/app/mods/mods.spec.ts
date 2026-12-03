@@ -134,19 +134,52 @@ describe('Mods', () => {
       expect(root(fixture).querySelector('app-mod-issues')).toBeNull();
     });
 
-    it('con un’analisi mostra problemi, conflitti e non aggiunte sopra la tabella', async () => {
+    it('con un’analisi la tabella sta in cima, con ricerca e stato, e le liste sotto (D-96)', async () => {
       analysis.set(sampleAnalysis());
       const fixture = TestBed.createComponent(Mods);
       http.expectOne(MODS_URL).flush(MODS);
       await fixture.whenStable();
 
       expect(panelTitles(fixture)).toEqual([
+        'Elenco delle mod',
         'Mod con problemi',
         'Possibili conflitti',
         'Mod non aggiunte alla partita',
-        'Elenco delle mod',
       ]);
       expect(root(fixture).querySelector('.empty a.btn')).toBeNull();
+    });
+
+    it('un pulsante in cima porta alle liste e uno sotto riporta alla ricerca (D-96)', async () => {
+      analysis.set(sampleAnalysis());
+      const fixture = TestBed.createComponent(Mods);
+      http.expectOne(MODS_URL).flush(MODS);
+      await fixture.whenStable();
+      // Il focus funziona solo su elementi nel documento; jsdom non scorre la pagina
+      document.body.appendChild(root(fixture));
+      const results = root(fixture).querySelector('.results') as HTMLElement;
+      results.scrollIntoView = vi.fn();
+      const scrollTo = vi.spyOn(window, 'scrollTo').mockImplementation(() => undefined);
+      const jump = root(fixture).querySelector('button.jump') as HTMLButtonElement;
+
+      expect(jump.textContent).toContain('Vai a problemi e conflitti');
+      jump.click();
+      expect(results.scrollIntoView).toHaveBeenCalledWith({ behavior: 'auto', block: 'start' });
+      expect(document.activeElement).toBe(results);
+
+      (results.querySelector('button') as HTMLButtonElement).click();
+      expect(scrollTo).toHaveBeenCalledWith({ top: 0, behavior: 'auto' });
+      expect(document.activeElement).toBe(jump);
+      scrollTo.mockRestore();
+      root(fixture).remove();
+    });
+
+    it('senza analisi non c’è il pulsante per le liste', async () => {
+      const fixture = TestBed.createComponent(Mods);
+      http.expectOne(MODS_URL).flush(MODS);
+      await fixture.whenStable();
+
+      expect(root(fixture).querySelector('button.jump')).toBeNull();
+      expect(root(fixture).querySelector('.results')).toBeNull();
     });
 
     it('mostra da quale analisi vengono le liste: ora e file (R-05)', async () => {

@@ -4,15 +4,18 @@ import {
   Component,
   DOCUMENT,
   DestroyRef,
+  ElementRef,
   computed,
   inject,
   signal,
+  viewChild,
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { TimeoutError, timeout, type Subscription } from 'rxjs';
 import type { ModsResponse } from '../../../shared/api-types';
 import { AnalysisStore } from '../core/analysis-store';
 import { readApiMessage } from '../core/auth';
+import { prefersReducedMotion } from '../core/motion';
 import { formatTime } from '../shared/format';
 import { Panel } from '../shared/panel';
 import { ModConflicts } from './mod-conflicts';
@@ -37,8 +40,9 @@ function errorMessage(error: unknown): string {
 }
 
 /**
- * Pagina Mod (R-30…R-33, 02-design.md §9.1): sopra, le liste dell'ultima analisi del log (mod con problemi, possibili
- * conflitti, mod non aggiunte), sotto la tabella delle mod. Senza analisi un solo avviso rimanda alla Home.
+ * Pagina Mod (R-30…R-33, 02-design.md §9.1): in cima la tabella delle mod con ricerca e stato, sotto le liste
+ * dell'ultima analisi del log (mod con problemi, possibili conflitti, mod non aggiunte), raggiungibili con un
+ * pulsante (D-96). Senza analisi un avviso sopra la tabella rimanda alla Home.
  * Chiede `/api/mods` una volta all'apertura, solo con la scheda visibile, senza polling: le mod cambiano
  * solo al riavvio del server (D-77, R-04). Le liste leggono l'analisi dallo store e non fanno richieste (D-82).
  */
@@ -68,6 +72,8 @@ export class Mods {
     return `Analisi del log${time === null ? '' : ` delle ${time}`} · ${analysis.file.name}`;
   });
 
+  private readonly results = viewChild<ElementRef<HTMLElement>>('results');
+  private readonly jump = viewChild<ElementRef<HTMLButtonElement>>('jump');
   private request: Subscription | undefined;
 
   constructor() {
@@ -107,6 +113,25 @@ export class Mods {
           this.loading.set(false);
         },
       });
+  }
+
+  /** Salta alle liste dell'analisi, sotto la tabella, e ci porta il focus (D-96). */
+  protected goToResults(): void {
+    const results = this.results()?.nativeElement;
+    if (!results) return;
+    results.scrollIntoView({ behavior: this.scrollBehavior(), block: 'start' });
+    results.focus({ preventScroll: true });
+  }
+
+  /** Torna in cima, alla ricerca; il focus va sul pulsante di partenza e non apre la tastiera del telefono. */
+  protected backToTop(): void {
+    this.document.defaultView?.scrollTo({ top: 0, behavior: this.scrollBehavior() });
+    this.jump()?.nativeElement.focus({ preventScroll: true });
+  }
+
+  // Scorrimento morbido, tranne quando il sistema chiede meno movimento
+  private scrollBehavior(): ScrollBehavior {
+    return prefersReducedMotion(this.document.defaultView) ? 'auto' : 'smooth';
   }
 
   private isVisible(): boolean {

@@ -1,10 +1,16 @@
 /* Pannelli in colonna, uno sotto l'altro. minmax(0, 1fr) e min-width: 0 lasciano stringere la colonna: un nome
    tecnico lungo senza spazi non allarga la pagina e non c'è scroll orizzontale a 360 px (R-06) */
-:host {
+:host,
+.results {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: var(--space-4);
   min-width: 0;
+}
+
+/* Dove si arriva con il salto: la barra in alto, sempre visibile, non deve coprire l'inizio */
+.results {
+  scroll-margin-top: 7rem;
 }
 
 /* Ora e file dell'analisi sopra le liste, come nell'intestazione del pannello della pagina Log */
@@ -20,4 +26,5 @@
 
 .btn {
   align-self: start;
+  justify-self: start;
 }

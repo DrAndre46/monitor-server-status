@@ -1,15 +1,15 @@
 <!-- Titolo e <main> stanno nella shell (topbar e area dei contenuti) -->
-@if (analysis(); as current) {
-<p class="analysis-info">{{ analyzedLabel() }}</p>
-<app-mod-issues [analysis]="current" />
-<app-mod-conflicts [analysis]="current" />
-<app-mod-discarded [analysis]="current" />
-} @else {
+@if (analysis() === null) {
 <!-- Senza analisi non c'è nulla da elencare: come la pagina Log, rimanda alla Home dove sta il pulsante (D-82, D-83) -->
 <app-panel heading="Problemi, conflitti e mod non aggiunte">
   <p class="empty">{{ noAnalysis }}</p>
   <a class="btn" routerLink="/">Vai alla Home</a>
 </app-panel>
+} @else {
+<!-- La tabella ha quasi mille righe: da qui si salta alle liste dell'analisi, che stanno sotto (D-96) -->
+<button #jump class="btn jump" type="button" (click)="goToResults()">
+  Vai a problemi e conflitti <span aria-hidden="true">↓</span>
+</button>
 }
 
 <app-mod-table
@@ -19,3 +19,16 @@
   [loading]="loading()"
   (retry)="load()"
 />
+
+@if (analysis(); as current) {
+<!-- tabindex="-1": il salto sposta qui anche il focus, per chi usa la tastiera o uno screen reader -->
+<div #results class="results" tabindex="-1">
+  <p class="analysis-info">{{ analyzedLabel() }}</p>
+  <button class="btn" type="button" (click)="backToTop()">
+    Torna alla ricerca <span aria-hidden="true">↑</span>
+  </button>
+  <app-mod-issues [analysis]="current" />
+  <app-mod-conflicts [analysis]="current" />
+  <app-mod-discarded [analysis]="current" />
+</div>
+}
