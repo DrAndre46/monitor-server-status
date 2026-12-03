@@ -1,7 +1,10 @@
 /* Dall'alto: indicatori, avvio (solo in IN_AVVIO) e griglia dei pannelli (02-design.md §9.6) */
+/* container-type: la riga degli indicatori segue la larghezza della Home, non della finestra, che con la
+   barra di scorrimento inganna (D-107) */
 :host {
   display: grid;
   gap: var(--space-4);
+  container-type: inline-size;
 }
 
 /* Telefono e tablet: due colonne, con lo stato su tutta la riga come nello schema (D-57).
@@ -44,10 +47,18 @@
   }
 }
 
-/* Da 900 px: tante colonne quante ne stanno, almeno 180 px l'una; lo stato torna una card come le altre */
+/* Da 900 px: lo stato resta su tutta la riga e gli altri quattro stanno in quattro colonne (D-107) */
 @media (min-width: 900px) {
   .kpis {
-    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+/* Da 948 px ci stanno cinque card da 180 px con i quattro spazi: una sola riga, e lo stato torna una
+   card come le altre (D-107) */
+@container (min-width: 948px) {
+  .kpis {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
   }
 
   .status {
