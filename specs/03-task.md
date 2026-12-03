@@ -389,11 +389,12 @@ Regole:
   - 🔒 «Analizza log» sulla Preview e in produzione contatta il feed e l'interfaccia GIANTS: serve il permesso di Andrea (P-03). 👤 I push e il merge della PR li decide e li fa Andrea.
 
 - [ ] **T-48 · Home: indicatori ordinati fra 900 e 1224 px**
-  - Requisiti: R-06, P-08, D-57, D-98, D-106
+  - Requisiti: R-06, P-08, D-57, D-98, D-106, D-107
   - File: `src/app/home/home.css`, `02-design.md` §9.6
-  - Completato quando: da 900 px in su nessun indicatore resta da solo su una riga e non restano spazi vuoti nella griglia, con la disposizione scelta da Andrea sull'artefatto; sotto i 900 px non cambia nulla; nessuno scorrimento orizzontale.
-  - Test: prova nel browser a 900, 960, 1036, 1100, 1224 e 1280 px, chiaro e scuro.
+  - Completato quando: da 900 px in su la griglia non ha posti vuoti: finché i cinque non ci stanno affiancati, lo Stato è su tutta la riga e gli altri quattro sotto; da 948 px di blocco sono cinque colonne uguali; sotto i 900 px non cambia nulla; nessuno scorrimento orizzontale.
+  - Test: prova nel browser a 900, 960, 1036, 1100, 1224, 1228 e 1280 px, chiaro e scuro, anche con una barra di scorrimento che toglie spazio.
   - Dipende da: T-46
+  - Deciso (D-107): disposizione A.
 
 ---
 
