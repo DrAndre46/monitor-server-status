@@ -299,13 +299,14 @@ Regole:
 
 ## M4 · Stati completi e rifinitura
 
-- [ ] **T-28 · Stati "In avvio" e "Partita ferma"** 🔒
+- [x] ~~**T-28 · Stati "In avvio" e "Partita ferma"**~~ 🔒 (chiuso senza farlo, D-105)
+  - Esito (2026-12-03): chiuso da Andrea senza lavoro, perché il server non si spegne mai e va in attesa di giocatori. Il codice resta come in D-54; V-1 non si cerca più.
   - Requisiti: R-10, R-11, V-1, V-2
   - File: `core/status/derive-status.ts`, `core/status/startup-progress.ts`, `api/status.ts`
   - Completato quando: con il campione del feed a partita ferma (V-1) lo stato è riconosciuto; l'avvio mostra fase e percentuale (circa 3 minuti tipici, `02-design.md` §4.2); il refresh resta a 60 s in avvio e rallenta a 120 s in FERMA.
   - Test: test a tabella con i nuovi fixture.
   - Dipende da: campione `feed-fermo.xml`, T-16, T-12
-  - Bloccato finché manca V-1.
+  - ~~Bloccato finché manca V-1.~~
 
 - [x] **T-29 · Sicurezza e accessibilità finali** 👤
   - Esito (2026-11-17): verificato con `npm run check` verde (954 test Node, più 2 saltati che servono `samples/`, e 418 Angular) e, il 2026-11-16, con una prova in browser sulla build di produzione: server locale con la CSP vera di `vercel.json` (più un header gemello solo-segnalazione), gli handler veri di `api/*` e `fetch` finto sui fixture, indirizzi `.invalid`. Accesso, Home, «Analizza log» con ciambella, barre e tooltip, poi Utenti, Mod e Log caricati a pagina intera: 0 violazioni; uno script inline e una richiesta verso un altro sito sono bloccati e segnalati. Ciambella e barre si disegnano anche nel tema chiaro a 360 px; il menu ☰ tiene il focus nel dialog e con Esc lo restituisce a ☰. `tests/no-secrets.test.ts` (68 test) diventa rosso con due fughe finte messe in `api/status.ts` (token in un header, indirizzo nel log): 8 scenari falliti, poi annullate. Il controllo di contrasto e tastiera è quello di D-89. Nessun contatto con feed, server di gioco o GIANTS. Resta a T-40 la prova sulla Preview di Vercel (V-9), la PR di rilascio e lo smoke test in produzione (D-90). Approvato da Andrea il 2026-11-17 (D-90).
@@ -373,6 +374,21 @@ Regole:
   - Dipende da: T-29 (T-28 non serve: il rilascio non lo aspetta, D-91)
   - 🔒 Provare V-9 sulla Preview e «Analizza log» in produzione contatta il feed e l'interfaccia GIANTS: serve il permesso di Andrea (P-03). 👤 Il push su `dev` e il merge della PR li decide e li fa Andrea.
 
+- [ ] **T-47 · Rilascio dopo la v1: PR verso `main` e smoke test** 🔒 👤
+  - Requisiti: P-11, D-64, D-93, D-104, D-106
+  - File: `package-lock.json` (librerie di sviluppo, D-106), branch `release/v1.1` con la PR verso `main` (D-104), questo file
+  - Completato quando: `npm audit` non segnala vulnerabilità; una copia estratta del branch di rilascio passa `npm ci`, build e controllo dei tipi e contiene solo i file di D-104; la PR `release/v1.1` → `main` è aperta quando Andrea lo chiede e la unisce Andrea da GitHub con un merge commit; in produzione lo smoke test passa (accesso, Home con «Analizza log», Utenti online, Mod con le schede e lo scorrimento, Log, installazione sul telefono, uscita, header e grafici con la CSP); dopo il rilascio `dev` registra `main` con `git merge -s ours origin/main`.
+  - Test: smoke test manuale su Preview e produzione.
+  - Dipende da: T-48
+  - 🔒 «Analizza log» sulla Preview e in produzione contatta il feed e l'interfaccia GIANTS: serve il permesso di Andrea (P-03). 👤 I push e il merge della PR li decide e li fa Andrea.
+
+- [ ] **T-48 · Home: indicatori ordinati fra 900 e 1224 px**
+  - Requisiti: R-06, P-08, D-57, D-98, D-106
+  - File: `src/app/home/home.css`, `02-design.md` §9.6
+  - Completato quando: da 900 px in su nessun indicatore resta da solo su una riga e non restano spazi vuoti nella griglia, con la disposizione scelta da Andrea sull'artefatto; sotto i 900 px non cambia nulla; nessuno scorrimento orizzontale.
+  - Test: prova nel browser a 900, 960, 1036, 1100, 1224 e 1280 px, chiaro e scuro.
+  - Dipende da: T-46
+
 ---
 
 ## Dipendenze (sintesi)
@@ -388,9 +404,9 @@ Log (core)   T-03 → T-17 → T-18, T-19, T-20;  T-19 + T-20 → T-21;  T-03 �
 Log (API)    T-15 + T-34 → T-16;  T-16 + T-18 + T-21 → T-22
 Log (UI)     T-22 + T-37 + T-33 → T-23 → T-24
 Mod          T-10 + T-19 → T-25;  T-22 → T-26;  T-25 + T-26 + T-24 → T-27
-Avvio        T-16 + T-12 + campione V-1 → T-28
-Chiusura     tutti tranne T-28 → T-29 (sicurezza e accessibilità);  T-29 → T-40 (rilascio v1, D-90, D-91);  T-28 resta bloccato da V-1 e si fa dopo il rilascio (D-91)
-Rifinitura   T-29 → T-41 (D-94);  T-41 → T-42, T-43;  T-42 + T-43 → T-44;  T-42 → T-45 (D-100);  T-44 → T-46 (D-103)
+Avvio        T-28 chiuso senza farlo (D-105)
+Chiusura     tutti tranne T-28 → T-29 (sicurezza e accessibilità);  T-29 → T-40 (rilascio v1, D-90, D-91)
+Rifinitura   T-29 → T-41 (D-94);  T-41 → T-42, T-43;  T-42 + T-43 → T-44;  T-42 → T-45 (D-100);  T-44 → T-46 (D-103);  T-46 → T-48 → T-47 (rilascio, D-104, D-106)
 ```
 
 ## Checklist del primo deploy (T-15, T-16)

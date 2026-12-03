@@ -125,6 +125,7 @@ Come giocatore voglio capire a colpo d'occhio se posso entrare a giocare.
   - la risposta del feed a partita ferma e durante l'avvio (manca il campione, V-1);
   - se la pagina dei log mostra sempre per primo il file più recente e se `logActive` indica davvero un file in scrittura (V-2);
   - quanto costa leggere il log a ogni aggiornamento: nel design lo si legge solo nello stato "senza partita".
+- **T-28 chiuso senza farlo (D-105, 2026-12-03)**: il server non si spegne mai, va in attesa di giocatori. «In avvio» e «Partita ferma» restano come in D-54, non verificati su un campione.
 
 ### R-11 · Informazioni di contorno sullo stato
 - Il sistema DEVE mostrare:
@@ -273,7 +274,7 @@ Non vanno proposti né implementati:
 
 | # | Cosa | Come | Requisiti |
 |---|---|---|---|
-| V-1 | Risposta del feed a partita ferma e durante l'avvio | campione `feed-fermo.xml` (un avvio o uno stop dal pannello, con permesso di Andrea) | R-10 |
+| V-1 | Risposta del feed a partita ferma e durante l'avvio | campione `feed-fermo.xml` (un avvio o uno stop dal pannello, con permesso di Andrea). **Non si cerca più, 2026-12-03 (D-105)** | R-10 |
 | V-2 | La pagina `logs.html` mostra per primo il log Game più recente e `logActive` indica un file in scrittura | prima lettura reale da Preview (T-16). **Pagina salvata, 2026-11-10: `logFile` è il primo di `logFiles['3']` (dal più recente) e `logActive = 1` con la sessione in corso**; resta da vedere `logActive` con il log chiuso | R-10, R-11, R-40 |
 | V-3 | `uptime` del feed in minuti (verificato su VeryGames) | confronto tra feed e log dello stesso momento (V-12). **Verificato anche su Bisect, 2026-11-10**: 3 giocatori su 4 entro 1 minuto dall'ultimo `joined the game`; il quarto, connesso da quasi 10 ore, ha circa 8 minuti in meno (causa non nota) | R-20 |
 | V-4 | Relazione tra mod nel salvataggio, aggiunte e caricate (VeryGames "1000 + 9 − 2 = 1007"; Bisect 28/10: 995 presenti, 990 aggiunte, 1001 nel salvataggio) | campioni dello stesso momento (V-12). **Chiusa, 2026-11-10**: salvataggio = feed = `adding mod` = 989 (982 mod + 7 DLC); `Available mod` 1011 − 29 non aggiunte = 982; `Load mod:` 982. Il 1001 contro 990 del 28/10 veniva probabilmente da campioni di momenti diversi (non dimostrabile) | R-30 |

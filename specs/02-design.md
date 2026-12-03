@@ -285,6 +285,7 @@ Obiettivo: il minor numero di chiamate. Nel caso normale bastano feed e ping, in
      └─ altrimenti → FERMA
 ```
 
+- Il passo 4 non è realizzato: T-28 è chiuso senza farlo [D-105] e vale D-54 (un feed senza partita dà FERMA). Quello che segue sul passo 4 resta come ipotesi.
 - Il passo 4 è l'unico che legge il log nel flusso di stato: costa un login e una pagina da meno di 1 MB. Il client lo ripete ogni 60 s in IN_AVVIO e rallenta a 120 s in FERMA, così il login non si ripete inutilmente [P-02, R-04].
 - Un log di sessione pesa circa 0,7 MB (due campioni): si legge fino a 8 MB; se la risposta è più grande si interrompe e lo stato è FERMA, con la nota "avvio non verificabile".
 - La regola `logActive = 1` al posto di "file modificato da meno di 3 minuti" è un'ipotesi da validare con V-1 e V-2. Tra l'avvio del processo e la creazione del nuovo file la pagina mostra ancora il log precedente, quindi per qualche secondo lo stato sarà FERMA.
@@ -324,7 +325,7 @@ Calcolato sui marcatori osservati nei due log di Bisect (tempi dal nome del file
 | Login GIANTS rifiutato al passo 4 | stato FERMA, con la nota "avvio non verificabile: accesso al pannello rifiutato" |
 | Env mancanti | `500 INTERNAL`, con il nome della variabile mancante solo nei log di Vercel, mai nella risposta [P-04] |
 
-- Fino a T-28 il passo 4 di §4.1 non legge il log: un feed senza partita dà FERMA, senza note (D-54).
+- Il passo 4 di §4.1 non legge il log: un feed senza partita dà FERMA, senza note (D-54; T-28 chiuso senza farlo, D-105).
 
 ---
 
@@ -564,7 +565,7 @@ Tutti i componenti sono `standalone` e scritti in HTML e CSS nostri [D-29, D-28]
 
 ### 9.3 Stato
 
-- `StatusStore` è un servizio con signals: `status`, `lastError`, `isStale`. Fa polling ogni 60 s (120 s nello stato FERMA, §4.1, da T-28) solo con `document.visibilityState === 'visible'`, e quando la scheda torna visibile richiama subito l'API se l'ultima richiesta ha più di 60 s [R-04, D-55]. È fornito dalla `AppShell`, quindi dopo il logout il polling si ferma [D-55]. Ogni richiesta si interrompe dopo 15 s e conta come un errore (Toast e «non aggiornato»), così un blocco della rete del browser non ferma il polling [D-56].
+- `StatusStore` è un servizio con signals: `status`, `lastError`, `isStale`. Fa polling ogni 60 s (anche nello stato FERMA: i 120 s di §4.1 erano di T-28, chiuso senza farlo, D-105) solo con `document.visibilityState === 'visible'`, e quando la scheda torna visibile richiama subito l'API se l'ultima richiesta ha più di 60 s [R-04, D-55]. È fornito dalla `AppShell`, quindi dopo il logout il polling si ferma [D-55]. Ogni richiesta si interrompe dopo 15 s e conta come un errore (Toast e «non aggiornato»), così un blocco della rete del browser non ferma il polling [D-56].
 - `AnalysisStore` (`core/analysis-store.ts`) gestisce `analysis`, `error`, `loading` e il conto alla rovescia di 60 s (`cooldownSec`), e salva l'analisi in `sessionStorage` [R-14, R-40]. Come lo `StatusStore` è fornito dalla `AppShell`: Home e Mod leggono la stessa analisi e, quando la shell si chiude (logout o 401), l'analisi salvata si cancella; ricaricando la pagina resta. La richiesta si annulla dopo 30 s; un `429` fa ripartire il conto dai `retryAfterSec` del server e non è un errore [D-82].
 - Non serve una libreria di stato: signals e servizi bastano per 5 pagine. Il concetto è vicino a un service con `$scope` condiviso in AngularJS, ma reattivo [D-28].
 
@@ -834,7 +835,7 @@ D-22 (Angular Material, M3) è stata scelta da Andrea il 2026-10-27 e poi sostit
 - In italiano: commenti, messaggi di commit, testi dell'interfaccia e messaggi d'errore mostrati all'utente.
 
 ### 13.3 Commit e branch
-- Si lavora direttamente su `dev`, senza un branch né una PR per ogni task [D-44]. Un branch `task/T-xx` (es. `task/T-04`) con la PR verso `dev` si usa solo per i task grandi o rischiosi, quando Andrea vuole rivedere il diff e lo chiede. A `main` si rilascia a fine milestone con la PR di un branch `release/…` creato da `dev`, senza `specs/` e con il CLAUDE.md di pubblicazione; la unisce Andrea con un merge commit, poi `dev` registra `main` con `git merge -s ours` [D-06, D-42, D-64].
+- Si lavora direttamente su `dev`, senza un branch né una PR per ogni task [D-44]. Un branch `task/T-xx` (es. `task/T-04`) con la PR verso `dev` si usa solo per i task grandi o rischiosi, quando Andrea vuole rivedere il diff e lo chiede. A `main` si rilascia a fine milestone con la PR di un branch `release/…` creato da `dev`, che lascia solo ciò che serve alla produzione; la unisce Andrea con un merge commit, poi `dev` registra `main` con `git merge -s ours` [D-06, D-42, D-64, D-104].
 - Il push su `dev` e su `main` lo decide solo Andrea, ogni volta: le chat preparano i commit, lanciano `npm run check` e si fermano prima del push [D-44].
 - Messaggi di commit generici, in italiano, di una riga, che spiegano brevemente il lavoro fatto. Esempi: "Aggiungo il parser del feed", "Correggo il timeout del ping", "Scrivo i test dello stato del server". Niente prefissi tipo `feat:` o `fix:`.
 - Commit piccoli: uno per passo logico del task, non uno solo alla fine.
