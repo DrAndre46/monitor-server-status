@@ -245,7 +245,7 @@ describe('modOptions', () => {
   const index = buildLogIndex(GROUPS);
 
   it('elenca le mod con i loro messaggi, nell’ordine delle sezioni', () => {
-    expect(modOptions(index, null)).toEqual([
+    expect(modOptions(index, NO_FILTERS)).toEqual([
       { name: 'FS25_Crai2', messages: 107 },
       { name: 'FS25_Zeta', messages: 60 },
       { name: UNKNOWN_MOD, messages: 5 },
@@ -253,9 +253,32 @@ describe('modOptions', () => {
     ]);
   });
 
-  it('aggiunge la mod dell’indirizzo se non ha messaggi, con 0', () => {
-    expect(modOptions(index, 'FS25_Assente').at(-1)).toEqual({ name: 'FS25_Assente', messages: 0 });
-    expect(modOptions(index, 'FS25_Alfa')).toHaveLength(4);
+  it('segue impatto, livello e ricerca: elenca solo le mod con messaggi che passano (D-100)', () => {
+    expect(modOptions(index, filters({ impact: 'medio' }))).toEqual([
+      { name: 'FS25_Crai2', messages: 40 },
+    ]);
+    expect(modOptions(index, filters({ level: 'Warning' }))).toEqual([
+      { name: 'FS25_Crai2', messages: 40 },
+      { name: 'FS25_Alfa', messages: 3 },
+    ]);
+    expect(modOptions(index, filters({ query: 'mai visto' }))).toEqual([
+      { name: 'FS25_Crai2', messages: 7 },
+    ]);
+  });
+
+  it('la mod scelta non filtra il menu: le altre restano da scegliere', () => {
+    expect(modOptions(index, filters({ mod: 'FS25_Alfa' }))).toEqual(modOptions(index, NO_FILTERS));
+  });
+
+  it('la mod scelta senza messaggi, anche dall’indirizzo, compare con 0', () => {
+    expect(modOptions(index, filters({ mod: 'FS25_Assente' })).at(-1)).toEqual({
+      name: 'FS25_Assente',
+      messages: 0,
+    });
+    expect(modOptions(index, filters({ mod: 'FS25_Alfa', impact: 'medio' }))).toEqual([
+      { name: 'FS25_Crai2', messages: 40 },
+      { name: 'FS25_Alfa', messages: 0 },
+    ]);
   });
 });
 

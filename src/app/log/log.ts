@@ -68,7 +68,7 @@ export class Log {
   // Si prepara una volta per analisi: ricerca e filtri non rifanno i testi normalizzati a ogni tasto
   private readonly index = computed(() => buildLogIndex(this.analysis()?.groups ?? []));
   protected readonly view = computed(() => buildLogView(this.index(), this.filters()));
-  protected readonly mods = computed(() => modOptions(this.index(), this.mod()));
+  protected readonly mods = computed(() => modOptions(this.index(), this.filters()));
   protected readonly levels = computed(() => levelOptions(this.index()));
   // Numeri del filtro Impatto, secondo gli altri filtri (D-99), e messaggi dell'intera analisi per il «su N»
   protected readonly impactCounts = computed(() => countByImpact(this.index(), this.filters()));

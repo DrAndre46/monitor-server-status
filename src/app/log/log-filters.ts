@@ -38,7 +38,7 @@ function selectedValue(event: Event): string | null {
 })
 export class LogFilters {
   readonly filters = input.required<LogFilterState>();
-  /** Le mod del menu, con i loro messaggi nell'intera analisi. */
+  /** Le mod del menu, con i messaggi che passano ricerca, impatto e livello (D-100). */
   readonly mods = input.required<readonly ModOption[]>();
   readonly levels = input.required<readonly string[]>();
   /** Messaggi per impatto secondo ricerca, mod e livello (D-99): i numeri dei pulsanti. */

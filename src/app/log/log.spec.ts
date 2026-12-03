@@ -196,6 +196,27 @@ describe('Log', () => {
       expect(summary(page)).toBe('4 messaggi in 1 gruppo (su 71)');
     });
 
+    it('il menu «Mod» segue ricerca e livello e tiene la mod scelta anche con 0 (D-100)', async () => {
+      const page = await open();
+      const options = (): string[] =>
+        Array.from(select(page, 'log-mod').options).map((option) => text(option));
+      const all = ['Tutte le mod', 'FS25_Crai2 (60)', 'FS25_Alfa (4)', 'Gioco / sconosciuta (7)'];
+      expect(options()).toEqual(all);
+
+      await type(page, 'texture');
+      expect(options()).toEqual(['Tutte le mod', 'FS25_Crai2 (60)']);
+
+      await type(page, '');
+      await choose(page, 'log-mod', 'FS25_Alfa');
+      await vi.waitFor(() => expect(TestBed.inject(Router).url).toBe('/log?mod=FS25_Alfa'));
+      await harness.fixture.whenStable();
+      expect(options()).toEqual(all);
+
+      await type(page, 'texture');
+      expect(options()).toEqual(['Tutte le mod', 'FS25_Crai2 (60)', 'FS25_Alfa (0)']);
+      expect(select(page, 'log-mod').value).toBe('FS25_Alfa');
+    });
+
     it('i filtri valgono insieme e «Azzera i filtri» li toglie tutti', async () => {
       const page = await open();
       await choose(page, 'log-level', 'Warning');

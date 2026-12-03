@@ -160,15 +160,16 @@ export function buildLogView(entries: readonly LogEntry[], filters: LogFilterSta
 }
 
 /**
- * Le mod del menu, con i loro messaggi e nello stesso ordine delle sezioni (senza filtri).
- * Se l'indirizzo chiede una mod che non ha messaggi (`?mod=`), compare lo stesso, con 0: il menu non
- * deve mostrare «Tutte le mod» mentre il filtro è attivo.
+ * Le mod del menu (D-100): quelle con messaggi che passano ricerca, impatto e livello, con il loro numero
+ * e nell'ordine delle sezioni. La mod scelta non filtra il menu; se non ha messaggi, anche quando arriva
+ * da `?mod=`, compare lo stesso con 0: il menu non deve mostrare «Tutte le mod» mentre il filtro è attivo.
  */
-export function modOptions(entries: readonly LogEntry[], selected: string | null): ModOption[] {
-  const options = buildLogView(entries, NO_FILTERS).map(({ mod, messages }) => ({
+export function modOptions(entries: readonly LogEntry[], filters: LogFilterState): ModOption[] {
+  const options = buildLogView(entries, { ...filters, mod: null }).map(({ mod, messages }) => ({
     name: mod,
     messages,
   }));
+  const selected = filters.mod;
   if (selected !== null && !options.some((option) => option.name === selected)) {
     options.push({ name: selected, messages: 0 });
   }
