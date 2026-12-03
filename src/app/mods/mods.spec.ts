@@ -82,13 +82,13 @@ describe('Mods', () => {
     http.expectNone(MODS_URL);
   });
 
-  it('senza analisi i filtri non caricate e scartate non hanno numero (D-77)', async () => {
+  it('senza analisi i filtri non caricate e scartate mostrano 0 (D-95)', async () => {
     const fixture = TestBed.createComponent(Mods);
     http.expectOne(MODS_URL).flush(MODS);
     await fixture.whenStable();
 
     const counts = Array.from(root(fixture).querySelectorAll('.option .count'));
-    expect(counts.map((c) => c.textContent?.trim())).toEqual(['1', '—', '—']);
+    expect(counts.map((c) => c.textContent?.trim())).toEqual(['1', '0', '0']);
   });
 
   it('con un’analisi della Home i filtri non caricate e scartate hanno il loro numero (T-23)', async () => {

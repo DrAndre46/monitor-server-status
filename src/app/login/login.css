@@ -25,11 +25,11 @@ label {
   font-weight: 500;
 }
 
-/* Campo con contorno di M3: alto 56 px, bordo --outline che lo distingue dalla card (P-08, D-94) */
+/* Campo con contorno di M3: alto 44 px, bordo --outline che lo distingue dalla card (P-08, D-95) */
 input {
   width: 100%;
   min-height: var(--field-height);
-  padding: var(--space-2) var(--space-4);
+  padding: var(--space-2) var(--space-3);
   background: var(--bg);
   border: 1px solid var(--outline);
   border-radius: var(--radius-field);

@@ -42,7 +42,7 @@ select {
   width: 100%;
   min-width: 0;
   min-height: var(--field-height);
-  padding: var(--space-2) var(--space-4);
+  padding: var(--space-2) var(--space-3);
   background: var(--bg);
   border: 1px solid var(--outline);
   border-radius: var(--radius-field);

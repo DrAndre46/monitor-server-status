@@ -46,7 +46,7 @@
   --radius: 12px;
   --radius-sm: 8px;
   --radius-field: 4px;
-  --field-height: 3.5rem;
+  --field-height: 2.75rem;
 
   /* Tipografia: Roboto se il dispositivo lo ha, altrimenti quello di sistema; nessun file da scaricare */
   --font-family: Roboto, system-ui, -apple-system, 'Segoe UI', sans-serif;

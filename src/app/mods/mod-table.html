@@ -51,6 +51,10 @@
         </label>
         }
       </div>
+      <!-- Lo 0 prima di un'analisi non è un risultato: lo si dice (P-09, D-95) -->
+      @if (analysis() === null) {
+      <p class="pending">Non caricate e scartate si contano con «Analizza log» nella Home.</p>
+      }
     </fieldset>
   </div>
 

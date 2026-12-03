@@ -124,11 +124,14 @@ export class ModTable {
     () => `Mod ${FILTERS.find((f) => f.id === this.filter())?.label.toLowerCase() ?? ''}`,
   );
 
-  /** Numero di mod per stato; null = non si sa ancora (si mostra «—»). */
+  /**
+   * Numero di mod per stato. Le attive sono null finché il feed non risponde (si mostra «—»); non caricate
+   * e scartate prima di un'analisi mostrano 0, con la riga che dice che si contano con l'analisi (D-95).
+   */
   protected readonly counts = computed<Readonly<Record<ModStatusFilter, number | null>>>(() => ({
     attive: this.active()?.length ?? null,
-    'non-caricate': this.notLoaded()?.length ?? null,
-    scartate: this.discarded()?.length ?? null,
+    'non-caricate': this.notLoaded()?.length ?? 0,
+    scartate: this.discarded()?.length ?? 0,
   }));
 
   protected onSearch(event: Event): void {
