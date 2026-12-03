@@ -148,7 +148,8 @@ describe('ModTable', () => {
     ]);
     expect(summary(fixture)).toBe('3 mod');
     expect(text(root(fixture).querySelector('h2'))).toBe('Elenco delle mod');
-    expect(text(root(fixture).querySelector('.read-at'))).toBe('Elenco letto alle 21:07');
+    // Sotto il titolo del pannello, non di fianco (D-99)
+    expect(text(root(fixture).querySelector('.heading + .read-at'))).toBe('Letto alle 21:07');
   });
 
   it('segna come DLC solo le mod pdlc_ (R-30)', async () => {

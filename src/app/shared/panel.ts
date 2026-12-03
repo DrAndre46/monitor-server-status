@@ -2,7 +2,8 @@ import { ChangeDetectionStrategy, Component, input } from '@angular/core';
 
 /**
  * Pannello della griglia della Home: titolo, azioni e corpo (02-design.md §9.2).
- * Azioni e corpo arrivano dal contenuto: le azioni con l'attributo `panel-actions`, il resto è il corpo.
+ * Arrivano dal contenuto: la riga sotto il titolo con l'attributo `panel-subtitle` (D-99), le azioni accanto
+ * al titolo con `panel-actions`; il resto è il corpo.
  */
 @Component({
   selector: 'app-panel',

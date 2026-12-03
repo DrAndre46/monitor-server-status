@@ -50,6 +50,22 @@
 
   /* Tipografia: Roboto se il dispositivo lo ha, altrimenti quello di sistema; nessun file da scaricare */
   --font-family: Roboto, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-family-code: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+  /* Scala dei testi di Material 3 (D-99): un token per ruolo, con peso, misura e interlinea (in px di
+     interlinea su px di misura). Si usa con `font: var(--type-…)`; nei componenti non si scrivono misure.
+     `font` azzera `font-variant-numeric`: nella stessa regola va scritto prima */
+  --type-page-title: 400 1.375rem / calc(28 / 22) var(--font-family);
+  --type-section-title: 500 1.375rem / calc(28 / 22) var(--font-family);
+  --type-item: 500 1rem / 1.5 var(--font-family); /* sottotitolo e nome di un elemento */
+  --type-body: 400 1rem / 1.5 var(--font-family); /* testo e campi: mai sotto i 16 px */
+  --type-label: 500 0.875rem / calc(20 / 14) var(--font-family);
+  --type-support: 400 0.875rem / calc(20 / 14) var(--font-family); /* testo secondario */
+  --type-caption: 500 0.75rem / calc(16 / 12) var(--font-family); /* badge e note */
+  --type-code: 400 0.8125rem / calc(20 / 13) var(--font-family-code); /* testo del log */
+  --type-number-small: 400 1.25rem / calc(28 / 20) var(--font-family);
+  --type-number: 400 1.5rem / calc(32 / 24) var(--font-family);
+  --type-number-large: 500 1.75rem / calc(36 / 28) var(--font-family);
 
   /* Strati di stato di M3 sopra un pulsante */
   --state-hover: 0.08;

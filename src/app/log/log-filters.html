@@ -39,25 +39,14 @@
     </select>
   </div>
 
-  <!-- Radio nativi: tastiera e screen reader funzionano senza codice in più, come nella pagina Mod -->
-  <fieldset class="impact">
-    <legend>Impatto</legend>
-    <div class="options">
-      @for (option of impactOptions; track option.id) {
-      <label class="option">
-        <input
-          type="radio"
-          name="log-impact"
-          [value]="option.id"
-          [checked]="filters().impact === option.id"
-          (change)="impactChange.emit(option.id)"
-        />
-        <span>{{ option.label }}</span>&ngsp;
-        <span class="count">{{ impactCounts()[option.id] }}</span>
-      </label>
-      }
-    </div>
-  </fieldset>
+  <app-filter-chips
+    class="impact"
+    legend="Impatto"
+    name="log-impact"
+    [options]="impactOptions()"
+    [selected]="filters().impact"
+    (selectedChange)="impactChange.emit($event)"
+  />
 
   @if (active()) {
   <button type="button" class="btn reset" (click)="cleared.emit()">Azzera i filtri</button>

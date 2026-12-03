@@ -34,7 +34,7 @@
 /* Ora e file dell'analisi sopra le liste, come nell'intestazione del pannello della pagina Log */
 .analysis-info {
   color: var(--text-muted);
-  font-size: 0.875rem;
+  font: var(--type-support);
   overflow-wrap: anywhere;
 }
 

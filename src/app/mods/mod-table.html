@@ -1,7 +1,7 @@
 <app-panel heading="Elenco delle mod">
-  <!-- Ora della lettura nell'intestazione, come gli slot in Utenti online (R-05) -->
+  <!-- Ora della lettura sotto il titolo (R-05, D-99) -->
   @if (readAt(); as at) {
-  <span panel-actions class="read-at">{{ at }}</span>
+  <span panel-subtitle class="read-at">{{ at }}</span>
   } @if (error(); as text) {
   <div class="error">
     <p role="alert">
@@ -28,34 +28,18 @@
       />
     </div>
 
-    <!-- Radio nativi: tastiera e screen reader funzionano senza codice in più -->
-    <fieldset class="filters">
-      <legend>Stato</legend>
-      <div class="options">
-        @for (option of filters; track option.id) {
-        <label class="option">
-          <input
-            type="radio"
-            name="mod-status"
-            [value]="option.id"
-            [checked]="filter() === option.id"
-            (change)="filter.set(option.id)"
-          />
-          <span>{{ option.label }}</span>&ngsp; @let total = counts()[option.id]; @if (total !==
-          null) {
-          <span class="count">{{ total }}</span>
-          } @else {
-          <!-- Senza il dato il numero non si sa: «—» solo a vista, il testo sotto spiega perché -->
-          <span class="count" aria-hidden="true">—</span>
-          }
-        </label>
-        }
-      </div>
+    <app-filter-chips
+      legend="Stato"
+      name="mod-status"
+      [options]="filterOptions()"
+      [selected]="filter()"
+      (selectedChange)="filter.set($event)"
+    >
       <!-- Lo 0 prima di un'analisi non è un risultato: lo si dice (P-09, D-95) -->
       @if (analysis() === null) {
       <p class="pending">Non caricate e scartate si contano con «Analizza log» nella Home.</p>
       }
-    </fieldset>
+    </app-filter-chips>
   </div>
 
   <!-- Una sola regione «status»: chi usa uno screen reader sente quante mod restano dopo la ricerca -->

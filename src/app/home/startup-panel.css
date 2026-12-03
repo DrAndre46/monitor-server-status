@@ -25,7 +25,7 @@
 
 .phase {
   color: var(--text);
-  font-weight: 600;
+  font: var(--type-item);
 }
 
 /* Chi ha chiesto meno movimento al sistema non vede l'animazione della barra */

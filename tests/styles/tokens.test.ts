@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 // Criteri di T-31: contrasto almeno 4,5:1 in entrambi i temi e nessun colore scritto a mano.
+// Di T-42: nessuna misura dei testi scritta a mano.
 const SRC = join(__dirname, '../../src');
 const tokensCss = readFileSync(join(SRC, 'styles/tokens.css'), 'utf8');
 
@@ -104,5 +105,27 @@ describe('colori scritti a mano', () => {
       .filter((file) => !file.endsWith('.spec.ts'))
       .filter((file) => hardcoded.test(withoutThemeColor(readFileSync(file, 'utf8'))));
     expect(offenders).toEqual([]);
+  });
+});
+
+describe('misure dei testi (D-99)', () => {
+  const declaration = /(?<![\w-])font(?:-size|-weight|-family)?\s*:\s*([^;}]+)/g;
+  const allowed = /^(?:var\(--type-[\w-]+\)|inherit)$/;
+
+  it('fuori da tokens.css si usano solo i ruoli --type-…', () => {
+    const offenders = listFiles(SRC)
+      .filter((file) => file.endsWith('.css') && !file.endsWith('tokens.css'))
+      .flatMap((file) =>
+        [...readFileSync(file, 'utf8').matchAll(declaration)]
+          .filter(([, value = '']) => !allowed.test(value.trim()))
+          .map(([found]) => `${file}: ${found}`),
+      );
+    expect(offenders).toEqual([]);
+  });
+
+  it('il testo e i campi restano a 16 px: sotto, su iPhone, un campo ingrandisce la pagina', () => {
+    expect(dark['type-body']).toMatch(/^400 1rem \//);
+    const base = readFileSync(join(SRC, 'styles/base.css'), 'utf8');
+    expect(base).toMatch(/input,\s*select,\s*textarea\s*\{\s*font:\s*var\(--type-body\);/);
   });
 });

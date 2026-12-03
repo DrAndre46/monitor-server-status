@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, input, output, signal } from '@angular/core';
 import type { LogAnalysis, ModReport, ModsResponse } from '../../../shared/api-types';
+import { FilterChips, type ChipOption } from '../shared/filter-chips';
 import { normalizeSearch } from '../shared/format';
 import { Icon } from '../shared/icon';
 import { Panel } from '../shared/panel';
@@ -69,7 +70,7 @@ function reportRows(analysis: LogAnalysis | null, status: ModReport['status']): 
  */
 @Component({
   selector: 'app-mod-table',
-  imports: [Icon, Panel],
+  imports: [FilterChips, Icon, Panel],
   templateUrl: './mod-table.html',
   styleUrl: './mod-table.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -85,7 +86,6 @@ export class ModTable {
   /** Emesso da «Riprova». */
   readonly retry = output();
 
-  protected readonly filters = FILTERS;
   protected readonly filter = signal<ModStatusFilter>('attive');
   protected readonly query = signal('');
 
@@ -120,7 +120,7 @@ export class ModTable {
 
   protected readonly readAt = computed(() => {
     const mods = this.mods();
-    return mods === null ? null : `Elenco letto alle ${TIME.format(new Date(mods.checkedAt))}`;
+    return mods === null ? null : `Letto alle ${TIME.format(new Date(mods.checkedAt))}`;
   });
 
   protected readonly tableLabel = computed(
@@ -132,14 +132,15 @@ export class ModTable {
    * risponde (si mostra «—»); non caricate e scartate prima di un'analisi mostrano 0, con la riga che dice
    * che si contano con l'analisi (D-95).
    */
-  protected readonly counts = computed<Readonly<Record<ModStatusFilter, number | null>>>(() => {
+  protected readonly filterOptions = computed<readonly ChipOption<ModStatusFilter>[]>(() => {
     const query = this.search();
     const active = this.active();
-    return {
+    const counts: Readonly<Record<ModStatusFilter, number | null>> = {
       attive: active === null ? null : matching(active, query).length,
       'non-caricate': matching(this.notLoaded() ?? [], query).length,
       scartate: matching(this.discarded() ?? [], query).length,
     };
+    return FILTERS.map(({ id, label }) => ({ id, label, count: counts[id] }));
   });
 
   protected onSearch(event: Event): void {

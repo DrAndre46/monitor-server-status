@@ -21,8 +21,10 @@
   gap: var(--space-1);
 }
 
+/* Etichetta più piccola e tenue del titolo (D-99) */
 label {
-  font-weight: 500;
+  color: var(--text-muted);
+  font: var(--type-label);
 }
 
 /* Campo con contorno di M3: alto 44 px, bordo --outline che lo distingue dalla card (P-08, D-95) */

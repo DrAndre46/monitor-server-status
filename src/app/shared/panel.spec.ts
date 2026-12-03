@@ -8,6 +8,7 @@ import { Panel } from './panel';
   imports: [Panel],
   template: `
     <app-panel heading="Partita">
+      <span panel-subtitle class="below">Sotto il titolo</span>
       <button panel-actions type="button">Azione</button>
       <p class="body">Corpo</p>
     </app-panel>
@@ -27,6 +28,16 @@ describe('Panel', () => {
     expect(head?.querySelector('button')?.textContent?.trim()).toBe('Azione');
     expect(head?.querySelector('.body')).toBeNull();
     expect(element.querySelector('section > .body')?.textContent?.trim()).toBe('Corpo');
+  });
+
+  it('mette sotto il titolo la riga che lo accompagna (D-99)', async () => {
+    const fixture = TestBed.createComponent(Host);
+    await fixture.whenStable();
+    const element = fixture.nativeElement as HTMLElement;
+
+    expect(element.querySelector('header h2 + .below')?.textContent?.trim()).toBe(
+      'Sotto il titolo',
+    );
   });
 
   // jsdom non calcola il layout: si controlla la regola che tiene la card alta quanto la riga (vista in browser).

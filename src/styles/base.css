@@ -21,9 +21,7 @@ body {
   min-height: 100vh;
   background: var(--bg);
   color: var(--text);
-  font-family: var(--font-family);
-  font-size: 1rem;
-  line-height: 1.5;
+  font: var(--type-body);
 }
 
 img,
@@ -32,33 +30,30 @@ canvas {
   max-width: 100%;
 }
 
-button,
-input,
-select,
-textarea {
+button {
   font: inherit;
   color: inherit;
 }
 
-/* Tipografia: i titoli di M3 sono leggeri */
-h1,
-h2,
-h3 {
-  line-height: 1.25;
-  font-weight: 500;
+/* I campi restano a 16 px anche dentro un'etichetta più piccola: sotto, su iPhone, la pagina si ingrandisce */
+input,
+select,
+textarea {
+  font: var(--type-body);
+  color: inherit;
 }
 
+/* Titoli (D-99): ogni livello ha il suo ruolo nella scala dei testi */
 h1 {
-  font-size: 1.5rem;
-  font-weight: 400;
+  font: var(--type-page-title);
 }
 
 h2 {
-  font-size: 1.25rem;
+  font: var(--type-section-title);
 }
 
 h3 {
-  font-size: 1.0625rem;
+  font: var(--type-item);
 }
 
 a {
@@ -88,9 +83,7 @@ a {
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
   color: var(--text);
-  font-size: 0.8125rem;
-  font-weight: 500;
-  line-height: 1.5;
+  font: var(--type-caption);
   white-space: nowrap;
 }
 
@@ -107,9 +100,7 @@ a {
   border: 1px solid var(--outline);
   border-radius: 9999px;
   color: var(--accent);
-  font-size: 0.875rem;
-  font-weight: 500;
-  line-height: 1.25rem;
+  font: var(--type-label);
   cursor: pointer;
   text-decoration: none;
   -webkit-tap-highlight-color: transparent;

@@ -15,8 +15,7 @@
 }
 
 .brand {
-  font-size: 1.0625rem;
-  font-weight: 500;
+  font: var(--type-item);
 }
 
 ul {
@@ -43,9 +42,9 @@ a:hover {
   color: var(--text);
 }
 
-/* Voce attiva: pillola colorata e grassetto, così il colore non è l'unico indicatore (P-08) */
+/* Voce attiva: pillola colorata e peso medio, così il colore non è l'unico indicatore (P-08) */
 a.active {
   background: var(--secondary-container);
   color: var(--on-secondary-container);
-  font-weight: 700;
+  font: var(--type-item);
 }
