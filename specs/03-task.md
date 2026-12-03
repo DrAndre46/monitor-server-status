@@ -346,7 +346,8 @@ Regole:
   - Test: componente.
   - Dipende da: T-42, T-43
   - Deciso (D-99): schede; ricerca e filtro «Impatto»; ricerca anche in «Possibili conflitti» e «Mod non aggiunte».
-  - Deciso (D-100): niente frase sull'ordine in «Mod con problemi»; la scheda aperta sta nell'indirizzo. Le scritte delle quattro schede sono da scegliere.
+  - Deciso (D-100): niente frase sull'ordine in «Mod con problemi»; la scheda aperta sta nell'indirizzo.
+  - Deciso (D-101): sotto i 600 px nome sopra e numero sotto, con «Escluse» al posto di «Non aggiunte»; da 600 px nome e numero nel pallino sulla stessa riga.
 
 - [ ] **T-45 · Campi di testo di Material 3 con l'etichetta che sale**
   - Requisiti: P-08, R-01, R-06, R-30, R-43, D-95, D-100
