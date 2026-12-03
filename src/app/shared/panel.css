@@ -23,6 +23,11 @@
   gap: var(--space-2);
 }
 
+/* Titolo e, sotto, l'eventuale riga che lo accompagna */
+.titles {
+  min-width: 0;
+}
+
 .heading {
-  font-size: 1rem;
+  font: var(--type-section-title);
 }

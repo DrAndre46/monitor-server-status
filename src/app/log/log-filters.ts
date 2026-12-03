@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
 import { IMPACTS } from '../shared/charts/impact';
+import { FilterChips, type ChipOption } from '../shared/filter-chips';
 import {
   hasActiveFilters,
   type ImpactFilter,
@@ -8,10 +9,7 @@ import {
   type ModOption,
 } from './log-view';
 
-interface ImpactOption {
-  readonly id: ImpactFilter;
-  readonly label: string;
-}
+type ImpactOption = Omit<ChipOption<ImpactFilter>, 'count'>;
 
 // «Tutti», i tre impatti (stessi nomi dei grafici) e i messaggi senza regola (D-83)
 const IMPACT_OPTIONS: readonly ImpactOption[] = [
@@ -33,16 +31,17 @@ function selectedValue(event: Event): string | null {
  */
 @Component({
   selector: 'app-log-filters',
+  imports: [FilterChips],
   templateUrl: './log-filters.html',
   styleUrl: './log-filters.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class LogFilters {
   readonly filters = input.required<LogFilterState>();
-  /** Le mod del menu, con i loro messaggi nell'intera analisi. */
+  /** Le mod del menu, con i messaggi che passano ricerca, impatto e livello (D-100). */
   readonly mods = input.required<readonly ModOption[]>();
   readonly levels = input.required<readonly string[]>();
-  /** Messaggi per impatto nell'intera analisi: i numeri dei pulsanti. */
+  /** Messaggi per impatto secondo ricerca, mod e livello (D-99): i numeri dei pulsanti. */
   readonly counts = input.required<MessageCounts>();
 
   readonly queryChange = output<string>();
@@ -53,19 +52,19 @@ export class LogFilters {
   /** Emesso da «Azzera i filtri» («reset» sarebbe il nome di un evento nativo del DOM). */
   readonly cleared = output();
 
-  protected readonly impactOptions = IMPACT_OPTIONS;
   protected readonly active = computed(() => hasActiveFilters(this.filters()));
 
-  /** Messaggi di ogni pulsante: «Tutti» è la somma, «Non classificati» ha il suo numero. */
-  protected readonly impactCounts = computed<Readonly<Record<ImpactFilter, number>>>(() => {
+  /** I chip con i loro messaggi: «Tutti» è la somma, «Non classificati» ha il suo numero. */
+  protected readonly impactOptions = computed<readonly ChipOption<ImpactFilter>[]>(() => {
     const { alto, medio, basso, unclassified } = this.counts();
-    return {
+    const counts: Readonly<Record<ImpactFilter, number>> = {
       tutti: alto + medio + basso + unclassified,
       alto,
       medio,
       basso,
       'non-classificati': unclassified,
     };
+    return IMPACT_OPTIONS.map(({ id, label }) => ({ id, label, count: counts[id] }));
   });
 
   protected onSearch(event: Event): void {

@@ -1,5 +1,4 @@
 import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
-import { Icon } from './icon';
 
 /**
  * Pulsante «Analizza log» (R-40, 02-design.md §9.2): durante la richiesta mostra l'avanzamento, poi resta
@@ -8,7 +7,6 @@ import { Icon } from './icon';
  */
 @Component({
   selector: 'app-analyze-button',
-  imports: [Icon],
   templateUrl: './analyze-button.html',
   styleUrl: './analyze-button.css',
   changeDetection: ChangeDetectionStrategy.OnPush,

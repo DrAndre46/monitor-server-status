@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/c
 import type { LogAnalysis, StatusResponse } from '../../../shared/api-types';
 import { AnalysisStore } from '../core/analysis-store';
 import { StatusStore } from '../core/status-store';
+import { CountUp } from '../shared/count-up';
 import { formatTime } from '../shared/format';
 import { KpiCard } from '../shared/kpi-card';
 import { PingBadge } from '../shared/ping-badge';
@@ -28,7 +29,8 @@ function playersKpi(status: StatusResponse | null): KpiText {
 
 // Indicatore «Errori nel log»: i messaggi ad alto impatto dell'ultima analisi (§9.6, D-69)
 function errorsKpi(analysis: LogAnalysis | null): KpiText {
-  if (analysis === null) return { value: '—', support: 'Nessuna analisi: usa Analizza log' };
+  // Lo 0 prima di un'analisi non è un risultato: la riga sotto lo dice (P-09, D-97)
+  if (analysis === null) return { value: '0', support: 'Nessuna analisi: usa Analizza log' };
   const time = formatTime(analysis.analyzedAt);
   return {
     value: String(analysis.totals.alto),
@@ -44,7 +46,7 @@ function errorsKpi(analysis: LogAnalysis | null): KpiText {
  */
 @Component({
   selector: 'app-home',
-  imports: [StatusKpi, KpiCard, PingBadge, StartupPanel, LogSummaryPanel, ServerSummary],
+  imports: [StatusKpi, KpiCard, CountUp, PingBadge, StartupPanel, LogSummaryPanel, ServerSummary],
   templateUrl: './home.html',
   styleUrl: './home.css',
   changeDetection: ChangeDetectionStrategy.OnPush,

@@ -23,7 +23,7 @@ dt,
 
 /* Sottotitolo che separa l'immagine dai dati (D-67). È un h3: sotto il titolo «Mappa» del pannello */
 .subtitle {
-  font-size: 1rem;
+  font: var(--type-item);
 }
 
 /* Quadrato come l'immagine (size=512, R-12) e largo quanto il pannello (D-67) */

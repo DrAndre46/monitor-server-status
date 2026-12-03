@@ -11,8 +11,7 @@
 .slots {
   flex: 1 1 0;
   color: var(--text-muted);
-  font-size: 0.875rem;
-  font-weight: 400;
+  font: var(--type-support);
 }
 
 .players {
@@ -45,7 +44,7 @@
 .name {
   flex: 1 1 8rem;
   min-width: 0;
-  font-weight: 600;
+  font: var(--type-item);
   overflow-wrap: anywhere;
 }
 
@@ -57,7 +56,7 @@
 
 .since {
   color: var(--text-muted);
-  font-size: 0.875rem;
+  font: var(--type-support);
   font-variant-numeric: tabular-nums;
 }
 
@@ -75,7 +74,7 @@
 
 dt {
   color: var(--text-muted);
-  font-size: 0.875rem;
+  font: var(--type-support);
 }
 
 dd {
@@ -87,12 +86,12 @@ dd {
 .detail {
   display: block;
   color: var(--text-muted);
-  font-size: 0.875rem;
+  font: var(--type-support);
 }
 
 .free {
   padding-top: var(--space-4);
   border-top: 1px solid var(--border);
   color: var(--text-muted);
-  font-size: 0.875rem;
+  font: var(--type-support);
 }

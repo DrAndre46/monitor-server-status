@@ -1,0 +1,136 @@
+/* Schede agganciate sotto la topbar mentre la pagina scorre, larghe quanto l'area dei contenuti: le
+   misure di topbar e margine le dà AppShell */
+:host {
+  position: sticky;
+  top: var(--topbar-height, 4.5rem);
+  z-index: 1;
+  display: block;
+  margin-top: calc(var(--content-padding, 1rem) * -1);
+  margin-inline: calc(var(--content-padding, 1rem) * -1);
+  background: var(--bg);
+}
+
+.tabs {
+  position: relative;
+  display: flex;
+  border-bottom: 1px solid var(--border);
+}
+
+/* Schede principali di Material 3. Sotto i 600 px sono tutte larghe uguali, con il numero sotto il nome:
+   così stanno in una riga senza scorrere anche a 320 px (R-06, D-101) */
+.tab {
+  display: flex;
+  flex: 1 1 0;
+  align-items: stretch;
+  justify-content: center;
+  min-width: 0;
+  min-height: 3.5rem;
+  padding: 0 var(--space-1);
+  background: transparent;
+  border: 0;
+  color: var(--text-muted);
+  font: var(--type-label);
+  text-align: center;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.tab:hover {
+  background: var(--surface-raised);
+}
+
+/* La scheda aperta ha il colore principale e la barra sotto: non si distingue dal solo colore (P-08) */
+.tab[aria-selected='true'] {
+  color: var(--accent);
+}
+
+/* Il contorno del focus sta dentro la scheda, non sopra le vicine */
+.tab:focus-visible {
+  outline-offset: -2px;
+}
+
+/* Nome e numero insieme: la barra della scheda aperta è larga quanto loro, come in Material 3 */
+.content {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  max-width: 100%;
+  padding-block: var(--space-2);
+}
+
+.tab[aria-selected='true'] .content::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 0;
+  height: 3px;
+  background: var(--accent);
+  border-radius: 3px 3px 0 0;
+}
+
+/* Mentre si passa da una scheda all'altra la barra è una sola e si muove (D-103) */
+.tabs.moving .tab .content::after {
+  display: none;
+}
+
+.indicator {
+  position: absolute;
+  bottom: 0;
+  height: 3px;
+  background: var(--accent);
+  border-radius: 3px 3px 0 0;
+  pointer-events: none;
+}
+
+.indicator[hidden] {
+  display: none;
+}
+
+.count {
+  font: var(--type-caption);
+  font-variant-numeric: tabular-nums;
+}
+
+.label-wide {
+  display: none;
+}
+
+/* Oltre la finestra compatta di Material 3: schede larghe quanto il contenuto, con il numero in un pallino
+   accanto al nome. Se il testo ingrandito non ci stesse, le schede scorrono (D-101) */
+@media (min-width: 600px) {
+  .tabs {
+    /* Il nome della prima scheda sta in linea con il contenuto sotto */
+    padding-inline: calc(var(--content-padding, 1rem) - var(--space-4));
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .tab {
+    flex: 0 0 auto;
+    min-height: 3rem;
+    padding-inline: var(--space-4);
+  }
+
+  .content {
+    flex-direction: row;
+    gap: 0.375rem;
+    white-space: nowrap;
+  }
+
+  .count {
+    min-width: 1.25rem;
+    padding-inline: 0.375rem;
+    background: var(--secondary-container);
+    border-radius: 9999px;
+    color: var(--on-secondary-container);
+  }
+
+  .label-wide {
+    display: inline;
+  }
+
+  .label-compact {
+    display: none;
+  }
+}

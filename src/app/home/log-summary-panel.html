@@ -7,6 +7,11 @@
     (pressed)="store.analyze()"
   />
 
+  <!-- E: avanzamento continuo di M3 mentre il log viene letto (D-94) -->
+  @if (store.loading()) {
+  <div class="progress" role="progressbar" aria-label="Analisi del log in corso"></div>
+  }
+
   <!-- Errore dell'ultimo tentativo: il sito funziona, il problema è nell'analisi (R-40); sotto resta l'analisi precedente -->
   @if (store.error(); as message) {
   <p class="error" role="alert">
@@ -22,7 +27,7 @@
   }
 
   <app-chart-canvas class="impact" [spec]="v.impactChart">
-    <span class="total">{{ v.total }}</span>
+    <app-count-up class="total" [value]="v.total" />
   </app-chart-canvas>
 
   @if (v.modsChart.rows.length > 0) {
@@ -48,8 +53,7 @@
           <span class="count">×{{ problem.count }}</span>
         </div>
         <p class="detail" [attr.title]="problem.explanation">
-          <strong class="mod">{{ problem.mod }}</strong>@if (problem.probable) {
-          <span class="probable"> (probabile)</span> } · {{ problem.explanation }}
+          <strong class="mod">{{ problem.mod }}</strong> · {{ problem.explanation }}
         </p>
       </li>
       }

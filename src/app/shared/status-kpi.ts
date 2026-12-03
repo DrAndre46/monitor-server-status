@@ -3,6 +3,8 @@ import type { ServerState, StatusResponse } from '../../../shared/api-types';
 import type { IconName } from './icon';
 import { formatTime } from './format';
 import { KpiCard } from './kpi-card';
+import { StatusDetails } from './status-details';
+import { Tractor } from './tractor';
 
 interface StateView {
   readonly label: string;
@@ -47,11 +49,12 @@ export interface StartFromAnalysis {
 
 /**
  * Primo indicatore della riga: stato del server con icona, etichetta, punto e bordo del colore dello stato
- * (R-10, R-11, D-31, 02-design.md §9.4).
+ * (R-10, R-11, D-31, 02-design.md §9.4). Toccandolo si aprono i dettagli (J); in «In gioco» il pallino
+ * pulsa (F) e un trattore entra nella scheda (K, D-94).
  */
 @Component({
   selector: 'app-status-kpi',
-  imports: [KpiCard],
+  imports: [KpiCard, StatusDetails, Tractor],
   templateUrl: './status-kpi.html',
   styleUrl: './status-kpi.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -75,6 +78,9 @@ export class StatusKpi {
     const view = this.view();
     return view === null ? null : `var(${view.color})`;
   });
+
+  // Le animazioni di «In gioco» solo con un dato fresco: un dato vecchio non deve sembrare vivo (P-09)
+  protected readonly playing = computed(() => this.status()?.state === 'IN_GIOCO' && !this.stale());
 
   // Prima la nota dell'API, poi il testo dello stato; in più l'ora di accensione, se nota (R-11, D-57, D-67).
   // In M1 l'ora non è mai nota (runningSince è null), quindi in gioco la riga è vuota e KpiCard non la mostra

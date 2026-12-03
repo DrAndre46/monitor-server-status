@@ -1,3 +1,4 @@
+import { NgTemplateOutlet } from '@angular/common';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import {
   ChangeDetectionStrategy,
@@ -8,7 +9,8 @@ import {
   inject,
   signal,
 } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { TimeoutError, timeout, type Subscription } from 'rxjs';
 import type { ModsResponse } from '../../../shared/api-types';
 import { AnalysisStore } from '../core/analysis-store';
@@ -19,6 +21,9 @@ import { ModConflicts } from './mod-conflicts';
 import { ModDiscarded } from './mod-discarded';
 import { ModIssues } from './mod-issues';
 import { ModTable, NO_ANALYSIS } from './mod-table';
+import { ModTabs, TAB_ORDER, type ModsTab, type TabItem } from './mod-tabs';
+import { issueRows } from './mod-view';
+import { TabPager } from './tab-pager';
 
 const MODS_URL = '/api/mods';
 
@@ -29,6 +34,10 @@ const NETWORK_ERROR = 'Impossibile contattare il sito: controlla la connessione.
 const TIMEOUT_ERROR = 'Il sito non ha risposto in tempo.';
 const GENERIC_ERROR = 'Elenco delle mod non disponibile.';
 
+// Nell'indirizzo la scheda si chiama `scheda`; senza, o con un valore sconosciuto, è «Elenco» (D-100)
+const TAB_PARAM = 'scheda';
+const LINKED_TABS: readonly ModsTab[] = ['problemi', 'conflitti', 'non-aggiunte'];
+
 // TimeoutError = annullata dopo 15 s; status 0 = nessuna risposta. Il resto ha il messaggio dell'API
 function errorMessage(error: unknown): string {
   if (error instanceof TimeoutError) return TIMEOUT_ERROR;
@@ -37,14 +46,27 @@ function errorMessage(error: unknown): string {
 }
 
 /**
- * Pagina Mod (R-30…R-33, 02-design.md §9.1): sopra, le liste dell'ultima analisi del log (mod con problemi, possibili
- * conflitti, mod non aggiunte), sotto la tabella delle mod. Senza analisi un solo avviso rimanda alla Home.
+ * Pagina Mod (R-30…R-33, 02-design.md §9.1) a schede (D-99): la tabella delle mod con ricerca e stato, e le tre
+ * liste dell'ultima analisi del log (mod con problemi, possibili conflitti, mod non aggiunte). Senza analisi le
+ * tre schede rimandano alla Home. La scheda aperta sta nell'indirizzo (`/mod?scheda=problemi`, D-100): tornando
+ * indietro o ricaricando si resta lì, mentre dal menu si apre «Elenco». Le sezioni scorrono affiancate
+ * (TabPager, D-103).
  * Chiede `/api/mods` una volta all'apertura, solo con la scheda visibile, senza polling: le mod cambiano
  * solo al riavvio del server (D-77, R-04). Le liste leggono l'analisi dallo store e non fanno richieste (D-82).
  */
 @Component({
   selector: 'app-mods',
-  imports: [ModConflicts, ModDiscarded, ModIssues, ModTable, Panel, RouterLink],
+  imports: [
+    ModConflicts,
+    ModDiscarded,
+    ModIssues,
+    ModTable,
+    ModTabs,
+    NgTemplateOutlet,
+    Panel,
+    RouterLink,
+    TabPager,
+  ],
   templateUrl: './mods.html',
   styleUrl: './mods.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -52,6 +74,8 @@ function errorMessage(error: unknown): string {
 export class Mods {
   private readonly http = inject(HttpClient);
   private readonly document = inject(DOCUMENT);
+  private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
 
   protected readonly mods = signal<ModsResponse | null>(null);
   protected readonly error = signal<string | null>(null);
@@ -59,6 +83,7 @@ export class Mods {
   // Ultima analisi del log, fatta dalla Home (T-23): problemi, conflitti, non caricate e scartate vengono da lì (D-77)
   protected readonly analysis = inject(AnalysisStore).analysis;
   protected readonly noAnalysis = NO_ANALYSIS;
+  protected readonly order = TAB_ORDER;
 
   /** «Analisi del log delle 21:08 · log_….txt»: l'ora dell'ultimo dato è sempre in vista (R-05, P-09). */
   protected readonly analyzedLabel = computed(() => {
@@ -66,6 +91,32 @@ export class Mods {
     if (analysis === null) return null;
     const time = formatTime(analysis.analyzedAt);
     return `Analisi del log${time === null ? '' : ` delle ${time}`} · ${analysis.file.name}`;
+  });
+
+  // L'indirizzo è la fonte della scheda aperta, come il filtro per mod nella pagina Log (D-83)
+  private readonly queryParams = toSignal(this.route.queryParamMap, {
+    initialValue: this.route.snapshot.queryParamMap,
+  });
+  protected readonly tab = computed<ModsTab>(() => {
+    const value = this.queryParams().get(TAB_PARAM);
+    return LINKED_TABS.find((tab) => tab === value) ?? 'elenco';
+  });
+
+  // Prima di un'analisi le sue tre schede mostrano 0, con la spiegazione dentro e sotto i filtri (D-95, D-99)
+  protected readonly tabs = computed<readonly TabItem[]>(() => {
+    const analysis = this.analysis();
+    const notAdded = analysis?.mods.reports.filter((report) => report.status !== 'attiva');
+    return [
+      { id: 'elenco', label: 'Elenco', count: this.mods()?.active.length ?? null },
+      { id: 'problemi', label: 'Problemi', count: analysis ? issueRows(analysis).length : 0 },
+      { id: 'conflitti', label: 'Conflitti', count: analysis?.conflicts.length ?? 0 },
+      {
+        id: 'non-aggiunte',
+        label: 'Non aggiunte',
+        compactLabel: 'Escluse',
+        count: notAdded?.length ?? 0,
+      },
+    ];
   });
 
   private request: Subscription | undefined;
@@ -107,6 +158,16 @@ export class Mods {
           this.loading.set(false);
         },
       });
+  }
+
+  /** Apre una scheda scrivendola nell'indirizzo, senza aggiungere voci alla cronologia. */
+  protected selectTab(tab: ModsTab): void {
+    void this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: { [TAB_PARAM]: tab === 'elenco' ? null : tab },
+      queryParamsHandling: 'merge',
+      replaceUrl: true,
+    });
   }
 
   private isVisible(): boolean {

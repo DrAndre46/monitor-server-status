@@ -7,7 +7,7 @@
 
 .meta {
   color: var(--text-muted);
-  font-size: 0.875rem;
+  font: var(--type-support);
   overflow-wrap: anywhere;
 }
 
@@ -16,14 +16,52 @@
   margin-top: calc(var(--space-2) * -1);
 }
 
+/* E: un tratto che corre su un binario, come l'avanzamento continuo di M3 */
+.progress {
+  position: relative;
+  flex: none;
+  height: 0.25rem;
+  overflow: hidden;
+  border-radius: var(--radius-sm);
+  background: var(--secondary-container);
+}
+
+.progress::after {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 40%;
+  border-radius: inherit;
+  background: var(--accent);
+  animation: run 1.4s var(--ease-emphasized) infinite;
+}
+
+@keyframes run {
+  from {
+    transform: translateX(-100%);
+  }
+
+  to {
+    transform: translateX(250%);
+  }
+}
+
+/* Con «Riduci movimento» la barra resta piena e ferma: l'avanzamento lo dice anche il pulsante */
+@media (prefers-reduced-motion: reduce) {
+  .progress::after {
+    width: 100%;
+    animation: none;
+  }
+}
+
 .empty {
-  font-size: 1rem;
+  font: var(--type-body);
 }
 
 .hint,
 .note {
   color: var(--text-muted);
-  font-size: 0.875rem;
+  font: var(--type-support);
 }
 
 /* Errore dell'ultimo tentativo: bordo del colore di «irraggiungibile» più l'icona e il testo, mai il solo colore (P-08) */
@@ -33,7 +71,7 @@
   padding: var(--space-3);
   border: 1px solid var(--status-unreachable);
   border-radius: var(--radius-sm);
-  font-size: 0.9375rem;
+  font: var(--type-support);
 }
 
 .error-icon {
@@ -51,14 +89,12 @@
 }
 
 .total {
-  font-size: 1.75rem;
+  font: var(--type-number-large);
 }
 
 .subtitle {
   margin-bottom: var(--space-2);
-  color: var(--text-muted);
-  font-size: 0.875rem;
-  font-weight: 500;
+  font: var(--type-item);
 }
 
 .problems {
@@ -102,7 +138,7 @@
 .title {
   flex: 1;
   min-width: 0;
-  font-weight: 600;
+  font: var(--type-item);
   overflow-wrap: anywhere;
 }
 
@@ -120,18 +156,18 @@
   line-clamp: 2;
   overflow: hidden;
   color: var(--text-muted);
-  font-size: 0.875rem;
+  font: var(--type-support);
   overflow-wrap: anywhere;
 }
 
 .mod {
   color: var(--text);
-  font-weight: 500;
+  font: var(--type-label);
 }
 
 .more {
   padding-top: var(--space-3);
   border-top: 1px solid var(--border);
   color: var(--text-muted);
-  font-size: 0.875rem;
+  font: var(--type-support);
 }

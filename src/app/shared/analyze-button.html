@@ -7,9 +7,9 @@
   [attr.aria-label]="accessibleName()"
   (click)="press()"
 >
-  <!-- L'icona gira solo durante la richiesta: è l'indicatore di avanzamento -->
+  <!-- I: durante la richiesta una forma che cambia, l'indicatore di caricamento di M3 Expressive (D-94) -->
   @if (loading()) {
-  <app-icon class="spinner" name="sync" />
+  <span class="spinner" aria-hidden="true"></span>
   }
   <span class="label">{{ label() }}</span>
 </button>

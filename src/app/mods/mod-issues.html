@@ -1,14 +1,25 @@
 <app-panel heading="Mod con problemi">
-  <span panel-actions class="count">{{ summary() }}</span>
-
-  <p class="hint">
-    Prima chi ha più messaggi ad alto impatto, poi medio e basso. Ci sono anche le mod con soli
-    avvisi a basso impatto.
-  </p>
+  <!-- «status»: chi usa uno screen reader sente quante mod restano dopo la ricerca -->
+  <span panel-actions class="count" role="status">{{ summary() }}</span>
 
   @if (rows().length > 0) {
+  <app-search-field
+    fieldId="issue-search"
+    label="Cerca per titolo o nome tecnico"
+    [value]="query()"
+    (valueChange)="query.set($event)"
+  />
+  <app-filter-chips
+    legend="Impatto"
+    name="issue-impact"
+    [options]="impactOptions()"
+    [selected]="impact()"
+    (selectedChange)="impact.set($event)"
+  />
+
+  @if (visible().length > 0) {
   <ul>
-    @for (row of rows(); track row.name) {
+    @for (row of visible(); track row.name) {
     <li class="item">
       <div class="main">
         <span class="name">{{ row.name }}</span>&ngsp; @if (row.statusLabel; as label) {
@@ -39,6 +50,8 @@
     }
   </ul>
   } @else {
+  <p class="empty">Nessuna mod trovata.</p>
+  } } @else {
   <p class="empty">Nessuna mod con errori o avvisi nell’ultimo log.</p>
   }
 </app-panel>

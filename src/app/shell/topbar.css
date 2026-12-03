@@ -1,11 +1,11 @@
-/* Sempre visibile in alto mentre la pagina scorre (02-design.md §9.6) */
+/* Barra in alto di M3, sempre visibile mentre la pagina scorre (02-design.md §9.6, D-94) */
 :host {
   position: sticky;
   top: 0;
-  z-index: 1;
+  /* Sopra ciò che si aggancia sotto di lei, come le schede della pagina Mod */
+  z-index: 2;
   display: block;
-  background: var(--bg);
-  border-bottom: 1px solid var(--border);
+  background: var(--surface-raised);
 }
 
 /* flex-wrap: su telefono l'ora dell'ultimo controllo scende su una seconda riga (§9.6) */
@@ -14,51 +14,58 @@
   flex-wrap: wrap;
   align-items: center;
   column-gap: var(--space-2);
-  min-height: 3.5rem;
-  padding: var(--space-1) var(--space-4);
+  min-height: 4rem;
+  padding: var(--space-1) var(--space-3);
 }
 
-/* Su telefono il titolo è da 18 px e, se non sta in una riga, va a capo invece di accorciarsi con i puntini
-   (D-60, D-61). line-height 1.2: due righe da 22 px, la barra cresce di poco.
+/* Titolo grande di M3 (22 px). Se non sta in una riga va a capo invece di accorciarsi con i puntini (D-60).
    min-width: 0 e overflow-wrap: una parola lunga si spezza invece di allargare la pagina (R-06) */
 .heading {
   flex: 1;
   min-width: 0;
-  font-size: 1.125rem;
-  line-height: 1.2;
+  font: var(--type-page-title);
   overflow-wrap: anywhere;
 }
 
-/* Telefono: pulsanti da 32 px e testo da 14 px, in scala con lo schermo (D-61); l'icona segue il testo.
-   WCAG 2.2 AA chiede almeno 24 × 24 px (criterio 2.5.8). padding-block: 0, così conta solo min-height */
+/* Pulsanti a sola icona di M3: senza contorno, 40 px (l'area di tocco di 48 la dà .btn) */
 .menu-button,
 .refresh,
 .logout {
-  min-height: 2rem;
-  padding-block: 0;
-  font-size: 0.875rem;
+  min-width: 2.5rem;
+  padding-inline: var(--space-2);
+  border-color: transparent;
 }
 
 .menu-button,
-.refresh {
-  min-width: 2rem;
-  padding-inline: var(--space-2);
+.logout {
+  color: var(--text);
 }
 
-.logout {
-  padding-inline: var(--space-3);
+.refresh {
+  color: var(--text-muted);
+}
+
+/* Sul telefono «Esci» mostra solo l'icona, così il titolo sta su una riga a 360 px (D-94);
+   la parola resta per gli screen reader */
+.logout-label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
 /* Telefono: riga intera sotto titolo e pulsanti; order la sposta dopo "Esci" senza toccare l'HTML */
 .freshness {
   order: 1;
   flex-basis: 100%;
+  padding-inline: var(--space-1);
   padding-bottom: var(--space-1);
 }
 
 /* Cifre della stessa larghezza: il pulsante non cambia misura mentre i secondi scendono */
 .countdown {
-  font-size: 0.875rem;
   font-variant-numeric: tabular-nums;
 }
 
@@ -89,27 +96,22 @@
     padding-inline: var(--space-5);
   }
 
-  /* Con il mouse c'è spazio: titolo da 20 px, «Aggiorna ora» ed «Esci» da 44 px, come prima (D-61) */
   .bar {
     column-gap: var(--space-3);
   }
 
-  .heading {
-    font-size: 1.25rem;
-  }
-
-  .refresh,
+  /* Con lo spazio «Esci» torna un pulsante con contorno e la parola */
   .logout {
-    min-height: 2.75rem;
-    padding-block: var(--space-2);
-    font-size: 1rem;
+    padding-inline: var(--space-5);
+    border-color: var(--outline);
+    color: var(--accent);
   }
 
-  .refresh {
-    min-width: 2.75rem;
-  }
-
-  .logout {
-    padding-inline: var(--space-4);
+  .logout-label {
+    position: static;
+    width: auto;
+    height: auto;
+    overflow: visible;
+    clip-path: none;
   }
 }

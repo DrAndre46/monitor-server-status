@@ -93,7 +93,7 @@ function addTo(counts: MessageCounts, entry: LogEntry): void {
   else counts[entry.impact] += entry.group.count;
 }
 
-/** Messaggi per impatto di tutti i gruppi: i numeri dei pulsanti del filtro Impatto. */
+/** Messaggi per impatto dei gruppi dati. */
 export function countMessages(entries: readonly LogEntry[]): MessageCounts {
   const counts = emptyCounts();
   for (const entry of entries) addTo(counts, entry);
@@ -114,6 +114,18 @@ export function matchesFilters(entry: LogEntry, filters: LogFilterState): boolea
     (filters.level === null || entry.group.level === filters.level) &&
     (query === '' || entry.searchText.includes(query))
   );
+}
+
+/**
+ * I numeri dei pulsanti del filtro Impatto (D-99): contano i gruppi che passano ricerca, mod e livello.
+ * L'impatto scelto non si applica, altrimenti gli altri pulsanti mostrerebbero sempre 0.
+ */
+export function countByImpact(
+  entries: readonly LogEntry[],
+  filters: LogFilterState,
+): MessageCounts {
+  const anyImpact: LogFilterState = { ...filters, impact: 'tutti' };
+  return countMessages(entries.filter((entry) => matchesFilters(entry, anyImpact)));
 }
 
 // Come R-31 e le barre della Home (D-82): più messaggi alti, poi medi, poi bassi, poi il nome
@@ -148,15 +160,16 @@ export function buildLogView(entries: readonly LogEntry[], filters: LogFilterSta
 }
 
 /**
- * Le mod del menu, con i loro messaggi e nello stesso ordine delle sezioni (senza filtri).
- * Se l'indirizzo chiede una mod che non ha messaggi (`?mod=`), compare lo stesso, con 0: il menu non
- * deve mostrare «Tutte le mod» mentre il filtro è attivo.
+ * Le mod del menu (D-100): quelle con messaggi che passano ricerca, impatto e livello, con il loro numero
+ * e nell'ordine delle sezioni. La mod scelta non filtra il menu; se non ha messaggi, anche quando arriva
+ * da `?mod=`, compare lo stesso con 0: il menu non deve mostrare «Tutte le mod» mentre il filtro è attivo.
  */
-export function modOptions(entries: readonly LogEntry[], selected: string | null): ModOption[] {
-  const options = buildLogView(entries, NO_FILTERS).map(({ mod, messages }) => ({
+export function modOptions(entries: readonly LogEntry[], filters: LogFilterState): ModOption[] {
+  const options = buildLogView(entries, { ...filters, mod: null }).map(({ mod, messages }) => ({
     name: mod,
     messages,
   }));
+  const selected = filters.mod;
   if (selected !== null && !options.some((option) => option.name === selected)) {
     options.push({ name: selected, messages: 0 });
   }

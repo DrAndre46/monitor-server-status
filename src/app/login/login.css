@@ -16,25 +16,6 @@
   color: var(--text-muted);
 }
 
-.field {
-  display: grid;
-  gap: var(--space-1);
-}
-
-label {
-  font-weight: 500;
-}
-
-/* Bordo con --text-muted: il campo si distingue dalla card anche con poco contrasto (P-08) */
-input {
-  width: 100%;
-  min-height: 2.5rem;
-  padding: var(--space-2) var(--space-3);
-  background: var(--bg);
-  border: 1px solid var(--text-muted);
-  border-radius: var(--radius-sm);
-}
-
 /* L'errore ha icona e testo: il colore non è l'unico indicatore (P-08) */
 .error {
   display: flex;

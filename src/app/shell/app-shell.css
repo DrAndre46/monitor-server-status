@@ -1,6 +1,10 @@
 /* Larghezza della sidebar e del menu mobile (02-design.md §9.6) */
 :host {
   --sidebar-width: 232px;
+  /* Altezza della topbar, per chi si aggancia sotto: sul telefono ha due righe (D-97) */
+  --topbar-height: 4.5rem;
+  /* Margine dell'area dei contenuti, per chi la riempie fino ai bordi, come le schede della pagina Mod */
+  --content-padding: var(--space-4);
   display: block;
 }
 
@@ -16,11 +20,13 @@
   display: none;
 }
 
+/* C: il contenuto ha un nome tutto suo, così nel cambio pagina si dissolve solo lui (base.css) */
 .content {
   width: 100%;
   max-width: 1280px;
   margin-inline: auto;
-  padding: var(--space-4);
+  padding: var(--content-padding);
+  view-transition-name: content;
 }
 
 /* Schermo largo: sidebar fissa a sinistra, sempre visibile mentre il contenuto scorre */
@@ -39,12 +45,15 @@
     border-right: 1px solid var(--border);
   }
 
-  .content {
-    padding: var(--space-5);
+  :host {
+    --topbar-height: 4rem;
+    --content-padding: var(--space-5);
   }
 }
 
-/* Menu mobile: pannello a sinistra, alto quanto lo schermo, come la sidebar */
+/* Menu mobile: pannello a sinistra, alto quanto lo schermo, come la sidebar.
+   D: scorre da sinistra quando si apre e torna fuori quando si chiude; `allow-discrete` tiene il
+   dialog visibile fino alla fine. Dove il browser non lo supporta, si apre e si chiude di scatto */
 .menu {
   width: min(var(--sidebar-width), 85vw);
   max-width: none;
@@ -52,21 +61,64 @@
   max-height: none;
   margin: 0;
   padding: 0;
-  background: var(--surface);
+  background: var(--surface-raised);
   border: none;
-  border-right: 1px solid var(--border);
+  border-radius: 0 var(--radius) var(--radius) 0;
   color: var(--text);
+  translate: -100% 0;
+  transition:
+    translate var(--motion-short4) var(--ease-emphasized-accelerate),
+    overlay var(--motion-short4) allow-discrete,
+    display var(--motion-short4) allow-discrete;
 }
 
-/* Dietro il menu la pagina resta visibile ma velata, con il colore di sfondo del tema */
+.menu[open] {
+  translate: 0 0;
+  transition:
+    translate var(--motion-medium4) var(--ease-emphasized-decelerate),
+    overlay var(--motion-medium4) allow-discrete,
+    display var(--motion-medium4) allow-discrete;
+}
+
+/* Il pannello riempie tutto il menu, così un tocco sul <dialog> stesso è per forza sul velo. Riceve il
+   focus all'apertura solo per non lasciarlo sul ✕: non è un comando, quindi non si cerchia (D-102) */
+.menu-panel {
+  min-height: 100%;
+}
+
+.menu-panel:focus {
+  outline: none;
+}
+
+/* Dietro il menu la pagina resta visibile ma velata, con il velo di M3 */
 .menu::backdrop {
-  background: var(--bg);
-  opacity: 0.75;
+  background: var(--scrim);
+  opacity: 0;
+  transition:
+    opacity var(--motion-medium4) var(--ease-emphasized),
+    overlay var(--motion-medium4) allow-discrete,
+    display var(--motion-medium4) allow-discrete;
 }
 
-/* 32 × 32 px, come il ☰ della topbar sul telefono (D-61); il menu si vede solo sotto i 900 px */
+.menu[open]::backdrop {
+  opacity: 0.32;
+}
+
+/* Stato di partenza della prima comparsa */
+@starting-style {
+  .menu[open] {
+    translate: -100% 0;
+  }
+
+  .menu[open]::backdrop {
+    opacity: 0;
+  }
+}
+
+/* Pulsante a sola icona, 40 px; il menu si vede solo sotto i 900 px */
 .close-button {
-  min-width: 2rem;
-  min-height: 2rem;
-  padding: 0 var(--space-2);
+  min-width: 2.5rem;
+  padding-inline: var(--space-2);
+  border-color: transparent;
+  color: var(--text);
 }

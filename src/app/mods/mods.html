@@ -1,21 +1,74 @@
 <!-- Titolo e <main> stanno nella shell (topbar e area dei contenuti) -->
-@if (analysis(); as current) {
-<p class="analysis-info">{{ analyzedLabel() }}</p>
-<app-mod-issues [analysis]="current" />
-<app-mod-conflicts [analysis]="current" />
-<app-mod-discarded [analysis]="current" />
-} @else {
-<!-- Senza analisi non c'è nulla da elencare: come la pagina Log, rimanda alla Home dove sta il pulsante (D-82, D-83) -->
-<app-panel heading="Problemi, conflitti e mod non aggiunte">
+<app-mod-tabs #tabBar [tabs]="tabs()" [selected]="tab()" (selectedChange)="selectTab($event)" />
+
+<!-- Le quattro sezioni restano nella pagina anche quando sono nascoste: cambiando scheda non si perdono
+     ricerche e filtri. Quale si vede lo decide TabPager, che le fa scorrere affiancate (D-103) -->
+<div
+  class="pager"
+  [appTabPager]="tab()"
+  [order]="order"
+  (swiped)="selectTab($event)"
+  (moved)="tabBar.showMotion($event)"
+>
+  <div id="mod-panel-elenco" role="tabpanel" aria-labelledby="mod-tab-elenco" tabindex="0">
+    <app-mod-table
+      [mods]="mods()"
+      [analysis]="analysis()"
+      [error]="error()"
+      [loading]="loading()"
+      (retry)="load()"
+    />
+  </div>
+
+  <div id="mod-panel-problemi" role="tabpanel" aria-labelledby="mod-tab-problemi" tabindex="0">
+    <ng-container [ngTemplateOutlet]="info" />
+    @if (analysis(); as current) {
+    <app-mod-issues [analysis]="current" />
+    } @else {
+    <app-panel heading="Mod con problemi">
+      <ng-container [ngTemplateOutlet]="missing" />
+    </app-panel>
+    }
+  </div>
+
+  <div id="mod-panel-conflitti" role="tabpanel" aria-labelledby="mod-tab-conflitti" tabindex="0">
+    <ng-container [ngTemplateOutlet]="info" />
+    @if (analysis(); as current) {
+    <app-mod-conflicts [analysis]="current" />
+    } @else {
+    <app-panel heading="Possibili conflitti">
+      <ng-container [ngTemplateOutlet]="missing" />
+    </app-panel>
+    }
+  </div>
+
+  <div
+    id="mod-panel-non-aggiunte"
+    role="tabpanel"
+    aria-labelledby="mod-tab-non-aggiunte"
+    tabindex="0"
+  >
+    <ng-container [ngTemplateOutlet]="info" />
+    @if (analysis(); as current) {
+    <app-mod-discarded [analysis]="current" />
+    } @else {
+    <app-panel heading="Mod non aggiunte alla partita">
+      <ng-container [ngTemplateOutlet]="missing" />
+    </app-panel>
+    }
+  </div>
+</div>
+
+<!-- Ora e file dell'analisi in cima a ognuna delle sue tre schede, così scorrono con loro -->
+<ng-template #info>
+  @if (analyzedLabel(); as label) {
+  <p class="analysis-info">{{ label }}</p>
+  }
+</ng-template>
+
+<!-- Senza analisi non c'è nulla da elencare: come la pagina Log, si rimanda alla Home dove sta il
+     pulsante (D-82, D-83) -->
+<ng-template #missing>
   <p class="empty">{{ noAnalysis }}</p>
   <a class="btn" routerLink="/">Vai alla Home</a>
-</app-panel>
-}
-
-<app-mod-table
-  [mods]="mods()"
-  [analysis]="analysis()"
-  [error]="error()"
-  [loading]="loading()"
-  (retry)="load()"
-/>
+</ng-template>

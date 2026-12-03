@@ -3,8 +3,7 @@
     <h1>FS25 Monitor</h1>
     <p class="intro">Accedi per vedere lo stato del server.</p>
 
-    <div class="field">
-      <label for="username">Utente</label>
+    <div class="text-field">
       <input
         id="username"
         name="username"
@@ -12,21 +11,24 @@
         autocomplete="username"
         autocapitalize="none"
         spellcheck="false"
+        placeholder=" "
         [value]="username()"
         (input)="username.set(inputValue($event))"
       />
+      <label for="username">Utente</label>
     </div>
 
-    <div class="field">
-      <label for="password">Password</label>
+    <div class="text-field">
       <input
         id="password"
         name="password"
         type="password"
         autocomplete="current-password"
+        placeholder=" "
         [value]="password()"
         (input)="password.set(inputValue($event))"
       />
+      <label for="password">Password</label>
     </div>
 
     @if (error(); as message) {

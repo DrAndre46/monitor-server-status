@@ -1,8 +1,31 @@
 <app-kpi-card label="Stato" [icon]="view()?.icon ?? null" [support]="support()">
   @if (view(); as state) {
   <span class="state">
-    <span class="dot" aria-hidden="true"></span>
+    <span class="dot" [class.live]="playing()" aria-hidden="true"></span>
     <span>{{ state.label }}</span>
   </span>
-  } @else { — }
+  } @else { — } @if (playing()) {
+  <app-tractor card-footer />
+  }
 </app-kpi-card>
+
+<!-- J: il pulsante copre tutta la scheda; «Dettagli» dice a chi guarda che si può toccare -->
+@if (status(); as current) { @if (view(); as state) {
+<button
+  #opener
+  class="open"
+  type="button"
+  aria-haspopup="dialog"
+  aria-label="Dettagli dello stato"
+  (click)="details.open(opener)"
+>
+  <span class="more" aria-hidden="true">Dettagli ›</span>
+</button>
+<app-status-details
+  #details
+  [status]="current"
+  [label]="state.label"
+  [support]="support()"
+  [stale]="stale()"
+/>
+} }

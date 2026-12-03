@@ -5,7 +5,7 @@
   gap: var(--space-2);
   min-width: 0;
   color: var(--text-muted);
-  font-size: 0.875rem;
+  font: var(--type-support);
   font-variant-numeric: tabular-nums;
 }
 

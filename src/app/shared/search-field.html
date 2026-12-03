@@ -1,0 +1,11 @@
+<input
+  [id]="fieldId()"
+  type="search"
+  autocomplete="off"
+  autocapitalize="none"
+  spellcheck="false"
+  placeholder=" "
+  [value]="value()"
+  (input)="onInput($event)"
+/>
+<label [for]="fieldId()">{{ label() }}</label>

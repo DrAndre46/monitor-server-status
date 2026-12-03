@@ -1,0 +1,74 @@
+:host {
+  display: block;
+  min-width: 0;
+}
+
+/* min-width: 0 perché un fieldset, di suo, non si stringe sotto il contenuto (scroll orizzontale) */
+fieldset {
+  min-width: 0;
+  padding: 0;
+  border: 0;
+}
+
+legend {
+  margin-bottom: var(--space-1);
+  padding: 0;
+  color: var(--text-muted);
+  font: var(--type-label);
+}
+
+/* I chip vanno a capo se non c'è posto: a 360 px nessuno esce dal pannello (R-06) */
+.options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+/* Chip di Material 3 (D-99): angoli 8 px, contorno; il radio vero sta sopra, invisibile ma cliccabile
+   e raggiungibile da tastiera */
+.option {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: 2.25rem;
+  padding: var(--space-1) var(--space-3);
+  border: 1px solid var(--outline);
+  border-radius: var(--radius-sm);
+  font: var(--type-label);
+  cursor: pointer;
+}
+
+/* L'area di tocco sporge di 4 px sopra e sotto il chip: 44 px, senza sovrapporsi alla riga vicina. Le
+   percentuali partono da dentro il contorno, quindi si aggiunge il suo pixel su ogni lato */
+.option input {
+  position: absolute;
+  top: calc((var(--space-1) + 1px) * -1);
+  left: -1px;
+  width: calc(100% + 2px);
+  height: calc(100% + var(--space-2) + 2px);
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.option:hover {
+  background: var(--surface-raised);
+}
+
+/* Il chip scelto è pieno e senza contorno: si distingue per il riempimento, non per il solo colore (P-08) */
+.option:has(input:checked) {
+  background: var(--secondary-container);
+  border-color: transparent;
+  color: var(--on-secondary-container);
+}
+
+/* Il focus da tastiera resta visibile anche con il radio trasparente (P-08) */
+.option:has(input:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.count {
+  font-variant-numeric: tabular-nums;
+}

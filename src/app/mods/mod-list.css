@@ -14,14 +14,13 @@ ul {
 /* Il conteggio nell'intestazione del pannello, a destra del titolo */
 .count {
   color: var(--text-muted);
-  font-size: 0.875rem;
-  font-weight: 400;
+  font: var(--type-support);
   font-variant-numeric: tabular-nums;
 }
 
 .hint {
   color: var(--text-muted);
-  font-size: 0.875rem;
+  font: var(--type-support);
 }
 
 .empty {
@@ -72,13 +71,13 @@ ul {
 
 .name {
   min-width: 0;
-  font-weight: 600;
+  font: var(--type-item);
   overflow-wrap: anywhere;
 }
 
 .sub {
   color: var(--text-muted);
-  font-size: 0.875rem;
+  font: var(--type-support);
   overflow-wrap: anywhere;
 }
 
@@ -107,5 +106,5 @@ ul {
 }
 
 .link {
-  font-size: 0.875rem;
+  font: var(--type-support);
 }

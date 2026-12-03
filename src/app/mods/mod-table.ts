@@ -1,8 +1,11 @@
 import { ChangeDetectionStrategy, Component, computed, input, output, signal } from '@angular/core';
 import type { LogAnalysis, ModReport, ModsResponse } from '../../../shared/api-types';
+import { FilterChips, type ChipOption } from '../shared/filter-chips';
 import { normalizeSearch } from '../shared/format';
 import { Icon } from '../shared/icon';
 import { Panel } from '../shared/panel';
+import { SearchField } from '../shared/search-field';
+import { searchRows } from './mod-view';
 
 /** Stati del filtro (R-30): le attive vengono dal feed, le altre due dall'analisi del log (R-32). */
 export type ModStatusFilter = 'attive' | 'non-caricate' | 'scartate';
@@ -64,7 +67,7 @@ function reportRows(analysis: LogAnalysis | null, status: ModReport['status']): 
  */
 @Component({
   selector: 'app-mod-table',
-  imports: [Icon, Panel],
+  imports: [FilterChips, Icon, Panel, SearchField],
   templateUrl: './mod-table.html',
   styleUrl: './mod-table.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -80,7 +83,6 @@ export class ModTable {
   /** Emesso da «Riprova». */
   readonly retry = output();
 
-  protected readonly filters = FILTERS;
   protected readonly filter = signal<ModStatusFilter>('attive');
   protected readonly query = signal('');
 
@@ -94,11 +96,7 @@ export class ModTable {
   // Righe dello stato scelto, prima della ricerca; null = il dato non c'è ancora
   private readonly rows = computed<ModRow[] | null>(() => this.rowsOf(this.filter()));
 
-  protected readonly visibleRows = computed<ModRow[]>(() => {
-    const rows = this.rows() ?? [];
-    const query = normalizeSearch(this.query().trim());
-    return query === '' ? rows : rows.filter((r) => r.searchText.includes(query));
-  });
+  protected readonly visibleRows = computed(() => searchRows(this.rows() ?? [], this.query()));
 
   /** Testo al posto della tabella; null quando ci sono righe da mostrare. */
   protected readonly message = computed<string | null>(() => {
@@ -117,23 +115,28 @@ export class ModTable {
 
   protected readonly readAt = computed(() => {
     const mods = this.mods();
-    return mods === null ? null : `Elenco letto alle ${TIME.format(new Date(mods.checkedAt))}`;
+    return mods === null ? null : `Letto alle ${TIME.format(new Date(mods.checkedAt))}`;
   });
 
   protected readonly tableLabel = computed(
     () => `Mod ${FILTERS.find((f) => f.id === this.filter())?.label.toLowerCase() ?? ''}`,
   );
 
-  /** Numero di mod per stato; null = non si sa ancora (si mostra «—»). */
-  protected readonly counts = computed<Readonly<Record<ModStatusFilter, number | null>>>(() => ({
-    attive: this.active()?.length ?? null,
-    'non-caricate': this.notLoaded()?.length ?? null,
-    scartate: this.discarded()?.length ?? null,
-  }));
-
-  protected onSearch(event: Event): void {
-    this.query.set(event.target instanceof HTMLInputElement ? event.target.value : '');
-  }
+  /**
+   * Numero di mod per stato che corrispondono alla ricerca (D-99). Le attive sono null finché il feed non
+   * risponde (si mostra «—»); non caricate e scartate prima di un'analisi mostrano 0, con la riga che dice
+   * che si contano con l'analisi (D-95).
+   */
+  protected readonly filterOptions = computed<readonly ChipOption<ModStatusFilter>[]>(() => {
+    const query = this.query();
+    const active = this.active();
+    const counts: Readonly<Record<ModStatusFilter, number | null>> = {
+      attive: active === null ? null : searchRows(active, query).length,
+      'non-caricate': searchRows(this.notLoaded() ?? [], query).length,
+      scartate: searchRows(this.discarded() ?? [], query).length,
+    };
+    return FILTERS.map(({ id, label }) => ({ id, label, count: counts[id] }));
+  });
 
   private rowsOf(filter: ModStatusFilter): ModRow[] | null {
     if (filter === 'attive') return this.active();

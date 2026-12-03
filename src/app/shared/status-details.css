@@ -1,0 +1,115 @@
+/* A tutto schermo, come il dialog di M3 sul telefono */
+.details {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  max-width: none;
+  height: 100%;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: var(--surface-raised);
+  color: var(--text);
+}
+
+.details::backdrop {
+  background: transparent;
+}
+
+/* J: il ritaglio parte dal riquadro della scheda (variabili messe da StatusDetails) e arriva ai bordi */
+.details[open] {
+  animation: expand var(--spring-slow-duration) var(--spring-smooth) both;
+}
+
+.details.closing {
+  animation: collapse var(--motion-short4) var(--ease-emphasized-accelerate) both;
+}
+
+.page {
+  display: grid;
+  gap: var(--space-4);
+  max-width: 30rem;
+  margin-inline: auto;
+  padding: var(--space-4);
+  animation: appear var(--motion-medium2) var(--ease-emphasized-decelerate) 150ms both;
+}
+
+.top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.title {
+  font: var(--type-page-title);
+}
+
+.close {
+  min-width: 2.5rem;
+  padding-inline: var(--space-2);
+  border-color: transparent;
+  color: var(--text);
+}
+
+.state {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font: var(--type-number);
+}
+
+.dot {
+  flex: none;
+  width: 0.75rem;
+  height: 0.75rem;
+  border-radius: 50%;
+  background: var(--kpi-accent, var(--text-muted));
+}
+
+/* minmax(0, 1fr) lascia andare a capo i nomi lunghi: niente scroll orizzontale a 360 px (R-06) */
+.facts {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--space-3) var(--space-4);
+}
+
+.facts dd {
+  overflow-wrap: anywhere;
+}
+
+dt,
+.muted {
+  color: var(--text-muted);
+}
+
+@keyframes expand {
+  from {
+    clip-path: inset(
+      var(--from-top) var(--from-right) var(--from-bottom) var(--from-left) round var(--radius)
+    );
+  }
+
+  to {
+    clip-path: inset(0 0 0 0 round 0);
+  }
+}
+
+@keyframes collapse {
+  from {
+    clip-path: inset(0 0 0 0 round 0);
+  }
+
+  to {
+    clip-path: inset(
+      var(--from-top) var(--from-right) var(--from-bottom) var(--from-left) round var(--radius)
+    );
+  }
+}
+
+@keyframes appear {
+  from {
+    opacity: 0;
+  }
+}

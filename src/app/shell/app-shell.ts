@@ -33,6 +33,9 @@ const DESKTOP_MIN_WIDTH = 900;
 export class AppShell {
   private readonly router = inject(Router);
   private readonly menu = viewChild.required<ElementRef<HTMLDialogElement>>('menu');
+  private readonly menuPanel = viewChild.required('menuPanel', {
+    read: ElementRef<HTMLElement>,
+  });
 
   // isActive() dà un signal che segue il router: il titolo cambia da solo a ogni navigazione
   private readonly navigation = NAV_ITEMS.map((item) => ({
@@ -48,10 +51,17 @@ export class AppShell {
   // showModal() e non show(): il dialog modale blocca il resto della pagina e chiude con Esc
   protected openMenu(): void {
     this.menu().nativeElement.showModal();
+    // showModal() metterebbe il focus sul ✕, che su iPhone resta cerchiato: va al pannello (D-102)
+    this.menuPanel().nativeElement.focus();
   }
 
   protected closeMenu(): void {
     this.menu().nativeElement.close();
+  }
+
+  // Il pannello riempie il <dialog>: un tocco che arriva al dialog stesso è sul velo accanto (D-102)
+  protected closeOnBackdrop(event: Event): void {
+    if (event.target === this.menu().nativeElement) this.closeMenu();
   }
 
   // Se la finestra si allarga a menu aperto (es. si ruota un tablet) la sidebar fissa torna visibile:

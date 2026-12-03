@@ -59,7 +59,7 @@ export function buildDoughnutConfig(spec: DoughnutSpec, theme: ChartTheme): Doug
       maintainAspectRatio: false,
       cutout: '72%',
       locale: 'it-IT',
-      ...motionOf(theme),
+      ...doughnutMotionOf(theme),
       plugins: {
         tooltip: {
           ...tooltipOf(theme),
@@ -132,6 +132,17 @@ function barScales(labels: readonly string[], theme: ChartTheme): BarScales {
       },
     },
   };
+}
+
+/** Durata dell'anello che si chiude, la stessa dei numeri che salgono (G, D-94). */
+export const DOUGHNUT_ANIMATION_MS = 900;
+
+// G: l'anello si chiude e rimbalza appena oltre il punto d'arrivo; con meno movimento niente (D-63, D-94)
+function doughnutMotionOf(theme: ChartTheme): {
+  animation: false | { duration: number; easing: 'easeOutBack' };
+} {
+  if (theme.reducedMotion) return { animation: false };
+  return { animation: { duration: DOUGHNUT_ANIMATION_MS, easing: 'easeOutBack' } };
 }
 
 // Con meno movimento si spegne l'animazione; altrimenti resta quella predefinita (D-63)

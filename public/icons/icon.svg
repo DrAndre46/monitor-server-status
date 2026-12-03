@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+  <!-- Icona di FS25 Monitor: un battito verde su fondo scuro. I colori sono i token bg e accent di src/styles/tokens.css.
+       I PNG in questa cartella si ricavano da questo file e da icon-maskable.svg (D-93). -->
+  <rect width="512" height="512" rx="112" fill="#101510" />
+  <path
+    d="M72 276H176L224 152L296 372L344 236L368 276H440"
+    fill="none"
+    stroke="#99d4a3"
+    stroke-width="40"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+  />
+</svg>
