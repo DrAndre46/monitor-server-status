@@ -22,7 +22,18 @@
   height: var(--chart-size, 7rem);
 }
 
-/* Testo sopra il buco della ciambella; pointer-events: none lascia arrivare il mouse al tooltip */
+/* Il fumetto dei dati è disegnato nel canvas: il canvas sta davanti al testo del centro, che si vede
+   attraverso il buco trasparente; al passaggio il testo sbiadisce, così il fumetto si legge */
+.frame canvas {
+  position: relative;
+  z-index: 1;
+}
+
+.frame:hover .center {
+  opacity: 0.15;
+}
+
+/* Testo nel buco della ciambella; pointer-events: none lascia arrivare il mouse al grafico */
 .center {
   position: absolute;
   inset: 0;
@@ -32,6 +43,8 @@
   font-weight: 600;
   font-variant-numeric: tabular-nums;
   pointer-events: none;
+  z-index: 0;
+  transition: opacity var(--motion-short4) var(--ease-emphasized);
 }
 
 .legend {

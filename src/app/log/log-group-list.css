@@ -16,7 +16,9 @@ ol {
   gap: var(--space-3);
 }
 
+/* overflow: lo sfondo al passaggio del mouse segue gli angoli arrotondati invece di sporgere */
 .mod {
+  overflow: hidden;
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius);
@@ -53,6 +55,11 @@ details[open] > .head::before {
 
 .head:hover {
   background: var(--surface-raised);
+}
+
+/* Il contorno del focus sta dentro, altrimenti la card lo taglierebbe (P-08) */
+.head:focus-visible {
+  outline-offset: -2px;
 }
 
 .content {
