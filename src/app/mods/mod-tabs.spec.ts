@@ -45,6 +45,19 @@ describe('ModTabs (D-99)', () => {
     expect(tabs(fixture)[0]?.querySelector('.count')?.getAttribute('aria-hidden')).toBe('true');
   });
 
+  it('con un nome per gli schermi stretti scrive tutti e due: il CSS ne mostra uno (D-101)', async () => {
+    const { fixture } = await render();
+    fixture.componentRef.setInput('tabs', [
+      { id: 'non-aggiunte', label: 'Non aggiunte', compactLabel: 'Escluse', count: 14 },
+    ]);
+    await fixture.whenStable();
+    const [tab] = tabs(fixture);
+
+    expect(tab?.querySelector('.label-wide')?.textContent).toBe('Non aggiunte');
+    expect(tab?.querySelector('.label-compact')?.textContent).toBe('Escluse');
+    expect(tab?.querySelector('.count')?.textContent?.trim()).toBe('14');
+  });
+
   it('dice quale è aperta e quale pannello comanda; Tab raggiunge solo quella', async () => {
     const { fixture } = await render('conflitti');
     const state = tabs(fixture).map((tab) => [

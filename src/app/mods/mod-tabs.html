@@ -12,11 +12,20 @@
     (click)="selectedChange.emit(tab.id)"
     (keydown)="onKeydown($event, index)"
   >
-    <span>{{ tab.label }}</span>&ngsp; @if (tab.count !== null) {
-    <span class="count">{{ tab.count }}</span>
-    } @else {
-    <span class="count" aria-hidden="true">—</span>
-    }
+    <span class="content">
+      <span class="name">
+        @if (tab.compactLabel) {
+        <span class="label-wide">{{ tab.label }}</span>
+        <span class="label-compact">{{ tab.compactLabel }}</span>
+        } @else {
+        <span>{{ tab.label }}</span>
+        } </span
+      >&ngsp; @if (tab.count !== null) {
+      <span class="count">{{ tab.count }}</span>
+      } @else {
+      <span class="count" aria-hidden="true">—</span>
+      }
+    </span>
   </button>
   }
 </div>

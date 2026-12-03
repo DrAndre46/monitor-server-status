@@ -107,7 +107,12 @@ export class Mods {
       { id: 'elenco', label: 'Elenco', count: this.mods()?.active.length ?? null },
       { id: 'problemi', label: 'Problemi', count: analysis ? issueRows(analysis).length : 0 },
       { id: 'conflitti', label: 'Conflitti', count: analysis?.conflicts.length ?? 0 },
-      { id: 'non-aggiunte', label: 'Non aggiunte', count: notAdded?.length ?? 0 },
+      {
+        id: 'non-aggiunte',
+        label: 'Non aggiunte',
+        compactLabel: 'Escluse',
+        count: notAdded?.length ?? 0,
+      },
     ];
   });
 

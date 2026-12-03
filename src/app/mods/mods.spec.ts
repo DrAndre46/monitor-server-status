@@ -121,10 +121,13 @@ describe('Mods', () => {
     const tab = (fixture: ComponentFixture<Mods>, id: string): HTMLButtonElement =>
       root(fixture).querySelector(`#mod-tab-${id}`) as HTMLButtonElement;
 
+    // Come si leggono da 600 px: il nome corto dei telefoni (D-101) non si conta
     const tabTexts = (fixture: ComponentFixture<Mods>): string[] =>
-      Array.from(root(fixture).querySelectorAll('[role="tab"]')).map(
-        (element) => element.textContent?.replace(/\s+/g, ' ').trim() ?? '',
-      );
+      Array.from(root(fixture).querySelectorAll('[role="tab"]')).map((element) => {
+        const copy = element.cloneNode(true) as Element;
+        copy.querySelector('.label-compact')?.remove();
+        return copy.textContent?.replace(/\s+/g, ' ').trim() ?? '';
+      });
 
     const openPanels = (fixture: ComponentFixture<Mods>): string[] =>
       Array.from(root(fixture).querySelectorAll<HTMLElement>('[role="tabpanel"]'))
@@ -176,6 +179,9 @@ describe('Mods', () => {
         'Conflitti 1',
         'Non aggiunte 2',
       ]);
+      expect(tab(fixture, 'non-aggiunte').querySelector('.label-compact')?.textContent).toBe(
+        'Escluse',
+      );
     });
 
     it('prima del feed «Elenco» mostra «—» e, senza analisi, le altre schede 0 (D-95)', async () => {
