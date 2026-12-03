@@ -6,10 +6,12 @@ import {
   DOCUMENT,
   DestroyRef,
   computed,
+  effect,
   inject,
   signal,
 } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { TimeoutError, timeout, type Subscription } from 'rxjs';
 import type { ModsResponse } from '../../../shared/api-types';
 import { AnalysisStore } from '../core/analysis-store';
@@ -32,6 +34,10 @@ const NETWORK_ERROR = 'Impossibile contattare il sito: controlla la connessione.
 const TIMEOUT_ERROR = 'Il sito non ha risposto in tempo.';
 const GENERIC_ERROR = 'Elenco delle mod non disponibile.';
 
+// Nell'indirizzo la scheda si chiama `scheda`; senza, o con un valore sconosciuto, è «Elenco» (D-100)
+const TAB_PARAM = 'scheda';
+const LINKED_TABS: readonly ModsTab[] = ['problemi', 'conflitti', 'non-aggiunte'];
+
 // TimeoutError = annullata dopo 15 s; status 0 = nessuna risposta. Il resto ha il messaggio dell'API
 function errorMessage(error: unknown): string {
   if (error instanceof TimeoutError) return TIMEOUT_ERROR;
@@ -42,7 +48,8 @@ function errorMessage(error: unknown): string {
 /**
  * Pagina Mod (R-30…R-33, 02-design.md §9.1) a schede (D-99): la tabella delle mod con ricerca e stato, e le tre
  * liste dell'ultima analisi del log (mod con problemi, possibili conflitti, mod non aggiunte). Senza analisi le
- * tre schede rimandano alla Home.
+ * tre schede rimandano alla Home. La scheda aperta sta nell'indirizzo (`/mod?scheda=problemi`, D-100): tornando
+ * indietro o ricaricando si resta lì, mentre dal menu si apre «Elenco».
  * Chiede `/api/mods` una volta all'apertura, solo con la scheda visibile, senza polling: le mod cambiano
  * solo al riavvio del server (D-77, R-04). Le liste leggono l'analisi dallo store e non fanno richieste (D-82).
  */
@@ -65,6 +72,8 @@ function errorMessage(error: unknown): string {
 export class Mods {
   private readonly http = inject(HttpClient);
   private readonly document = inject(DOCUMENT);
+  private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
 
   protected readonly mods = signal<ModsResponse | null>(null);
   protected readonly error = signal<string | null>(null);
@@ -81,7 +90,14 @@ export class Mods {
     return `Analisi del log${time === null ? '' : ` delle ${time}`} · ${analysis.file.name}`;
   });
 
-  protected readonly tab = signal<ModsTab>('elenco');
+  // L'indirizzo è la fonte della scheda aperta, come il filtro per mod nella pagina Log (D-83)
+  private readonly queryParams = toSignal(this.route.queryParamMap, {
+    initialValue: this.route.snapshot.queryParamMap,
+  });
+  protected readonly tab = computed<ModsTab>(() => {
+    const value = this.queryParams().get(TAB_PARAM);
+    return LINKED_TABS.find((tab) => tab === value) ?? 'elenco';
+  });
 
   // Prima di un'analisi le sue tre schede mostrano 0, con la spiegazione dentro e sotto i filtri (D-95, D-99)
   protected readonly tabs = computed<readonly TabItem[]>(() => {
@@ -111,6 +127,14 @@ export class Mods {
     });
     if (this.isVisible()) this.load();
     else this.document.addEventListener('visibilitychange', onVisibilityChange);
+
+    // Cambiando scheda, anche dal menu, la nuova si legge dall'inizio (D-99, D-100)
+    let shown: ModsTab | undefined;
+    effect(() => {
+      const tab = this.tab();
+      if (shown !== undefined && shown !== tab) this.scrollToTop();
+      shown = tab;
+    });
   }
 
   /** Prima lettura e «Riprova». L'errore precedente resta finché una lettura non riesce. */
@@ -136,9 +160,17 @@ export class Mods {
       });
   }
 
-  /** Apre una scheda. Se la pagina era scorsa torna in cima: la scheda nuova si legge dall'inizio. */
+  /** Apre una scheda scrivendola nell'indirizzo, senza aggiungere voci alla cronologia. */
   protected selectTab(tab: ModsTab): void {
-    this.tab.set(tab);
+    void this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: { [TAB_PARAM]: tab === 'elenco' ? null : tab },
+      queryParamsHandling: 'merge',
+      replaceUrl: true,
+    });
+  }
+
+  private scrollToTop(): void {
     const view = this.document.defaultView;
     if (view && view.scrollY > 0) view.scrollTo({ top: 0 });
   }

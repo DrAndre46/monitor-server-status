@@ -2,7 +2,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { signal } from '@angular/core';
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { Router, provideRouter } from '@angular/router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { LogAnalysis, ModsResponse } from '../../../shared/api-types';
 import { AnalysisStore } from '../core/analysis-store';
@@ -229,14 +229,58 @@ describe('Mods', () => {
       const scrollTo = vi.spyOn(window, 'scrollTo').mockImplementation(() => undefined);
 
       tab(fixture, 'problemi').click();
+      await fixture.whenStable();
+      expect(openPanels(fixture)).toEqual(['mod-panel-problemi']);
       expect(scrollTo).not.toHaveBeenCalled();
 
       Object.defineProperty(window, 'scrollY', { configurable: true, value: 900 });
       tab(fixture, 'elenco').click();
-      expect(scrollTo).toHaveBeenCalledWith({ top: 0 });
+      await fixture.whenStable();
+      expect(scrollTo).toHaveBeenCalledExactlyOnceWith({ top: 0 });
 
       Object.defineProperty(window, 'scrollY', { configurable: true, value: 0 });
       scrollTo.mockRestore();
+    });
+
+    it('la scheda aperta sta nell’indirizzo, senza voci di cronologia in più (D-100)', async () => {
+      const fixture = await openPage();
+      const router = TestBed.inject(Router);
+      const length = window.history.length;
+
+      tab(fixture, 'conflitti').click();
+      await fixture.whenStable();
+      expect(router.url).toBe('/?scheda=conflitti');
+
+      tab(fixture, 'elenco').click();
+      await fixture.whenStable();
+      expect(router.url).toBe('/');
+      expect(window.history.length).toBe(length);
+    });
+
+    it('si apre sulla scheda scritta nell’indirizzo, come tornando dal Log (D-100)', async () => {
+      await TestBed.inject(Router).navigateByUrl('/?scheda=non-aggiunte');
+      const fixture = await openPage();
+
+      expect(openPanels(fixture)).toEqual(['mod-panel-non-aggiunte']);
+      expect(tab(fixture, 'non-aggiunte').getAttribute('aria-selected')).toBe('true');
+    });
+
+    it('con una scheda sconosciuta nell’indirizzo si apre «Elenco»', async () => {
+      await TestBed.inject(Router).navigateByUrl('/?scheda=altro');
+      const fixture = await openPage();
+
+      expect(openPanels(fixture)).toEqual(['mod-panel-elenco']);
+    });
+
+    it('«Mod» nel menu (indirizzo senza parametro) riporta a «Elenco» (D-100)', async () => {
+      const router = TestBed.inject(Router);
+      await router.navigateByUrl('/?scheda=problemi');
+      const fixture = await openPage();
+
+      await router.navigateByUrl('/');
+      await fixture.whenStable();
+
+      expect(openPanels(fixture)).toEqual(['mod-panel-elenco']);
     });
 
     it('nelle schede dell’analisi dice da quale analisi vengono le liste: ora e file (R-05)', async () => {

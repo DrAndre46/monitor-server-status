@@ -2,11 +2,6 @@
   <!-- «status»: chi usa uno screen reader sente quante mod restano dopo la ricerca -->
   <span panel-actions class="count" role="status">{{ summary() }}</span>
 
-  <p class="hint">
-    Prima chi ha più messaggi ad alto impatto, poi medio e basso. Ci sono anche le mod con soli
-    avvisi a basso impatto.
-  </p>
-
   @if (rows().length > 0) {
   <app-search-field
     fieldId="issue-search"
