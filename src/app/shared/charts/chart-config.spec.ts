@@ -65,10 +65,10 @@ describe('buildDoughnutConfig', () => {
     expect(callbacks?.label?.call(model, item)).toBe('Occupati 5');
   });
 
-  it("lascia l'animazione predefinita e la spegne se il sistema chiede meno movimento", () => {
+  it("anima l'anello con un rimbalzo e non anima se il sistema chiede meno movimento", () => {
     const still = buildDoughnutConfig(sampleDoughnut(5, 8), { ...THEME, reducedMotion: true });
 
-    expect(config.options).not.toHaveProperty('animation');
+    expect(config.options?.animation).toEqual({ duration: 900, easing: 'easeOutBack' });
     expect(still.options?.animation).toBe(false);
   });
 });

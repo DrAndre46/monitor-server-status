@@ -16,6 +16,44 @@
   margin-top: calc(var(--space-2) * -1);
 }
 
+/* E: un tratto che corre su un binario, come l'avanzamento continuo di M3 */
+.progress {
+  position: relative;
+  flex: none;
+  height: 0.25rem;
+  overflow: hidden;
+  border-radius: var(--radius-sm);
+  background: var(--secondary-container);
+}
+
+.progress::after {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 40%;
+  border-radius: inherit;
+  background: var(--accent);
+  animation: run 1.4s var(--ease-emphasized) infinite;
+}
+
+@keyframes run {
+  from {
+    transform: translateX(-100%);
+  }
+
+  to {
+    transform: translateX(250%);
+  }
+}
+
+/* Con «Riduci movimento» la barra resta piena e ferma: l'avanzamento lo dice anche il pulsante */
+@media (prefers-reduced-motion: reduce) {
+  .progress::after {
+    width: 100%;
+    animation: none;
+  }
+}
+
 .empty {
   font-size: 1rem;
 }

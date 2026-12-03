@@ -208,3 +208,95 @@ describe('StatusKpi, avvio dall’analisi del log', () => {
     expect(support(element)).toBe('');
   });
 });
+
+describe('StatusKpi: animazioni di «In gioco» (F, K, D-94)', () => {
+  it('con il server in gioco il pallino pulsa e entra il trattore, nascosto agli screen reader', async () => {
+    const element = await render(status('IN_GIOCO'));
+
+    expect(element.querySelector('.dot')?.classList.contains('live')).toBe(true);
+    expect(element.querySelector('app-tractor')?.getAttribute('aria-hidden')).toBe('true');
+  });
+
+  it.each([
+    ['in attesa', status('IN_ATTESA'), false],
+    ['irraggiungibile', status('IRRAGGIUNGIBILE'), false],
+    ['in gioco ma con un dato vecchio', status('IN_GIOCO'), true],
+  ] as const)('%s: niente pulsazione né trattore', async (_label, value, stale) => {
+    const element = await render(value, stale);
+
+    expect(element.querySelector('.dot.live')).toBeNull();
+    expect(element.querySelector('app-tractor')).toBeNull();
+  });
+});
+
+describe('StatusKpi: dettagli a tutto schermo (J, D-94)', () => {
+  // jsdom non implementa showModal() e close() di <dialog>: li si imita come fa il browser
+  async function openDetails(value: StatusResponse, stale = false): Promise<HTMLElement> {
+    const element = await render(value, stale);
+    const dialog = element.querySelector('dialog') as HTMLDialogElement;
+    dialog.showModal = () => {
+      dialog.open = true;
+    };
+    dialog.close = () => {
+      dialog.open = false;
+    };
+    (element.querySelector('button.open') as HTMLButtonElement).click();
+    return element;
+  }
+
+  it('toccando la scheda si aprono con i dati dello stato, senza i nomi dei giocatori', async () => {
+    const element = await openDetails(
+      status('IN_GIOCO', {
+        server: { ...SERVER, slotsUsed: 5 },
+        activeModCount: 981,
+        ping: { ms: 33.6, method: 'tcp' },
+        players: [{ name: 'Nome Giocatore', isAdmin: false, connectedMinutes: 3, vehicle: null }],
+      }),
+    );
+
+    const dialog = element.querySelector('dialog') as HTMLDialogElement;
+    expect(dialog.open).toBe(true);
+    const values = Array.from(dialog.querySelectorAll('dd')).map((dd) => text(dd));
+    expect(values).toEqual(['5 / 8', '34 ms TCP', '981', 'Partita', 'Illschwang', '1.0']);
+    expect(text(dialog)).toContain('In gioco');
+    expect(text(dialog)).toContain('Ultimo controllo alle 21:22');
+    expect(text(dialog)).not.toContain('non aggiornato');
+    expect(text(dialog)).not.toContain('Nome Giocatore');
+  });
+
+  it('un dato vecchio è segnato «non aggiornato» e senza partita restano i trattini', async () => {
+    const element = await openDetails(status('IRRAGGIUNGIBILE'), true);
+
+    const dialog = element.querySelector('dialog') as HTMLDialogElement;
+    expect(text(dialog)).toContain('non aggiornato');
+    expect(Array.from(dialog.querySelectorAll('dd')).map((dd) => text(dd))).toEqual([
+      '—',
+      '—',
+      '—',
+      '—',
+      '—',
+      '—',
+    ]);
+  });
+
+  it('si chiudono con ✕ e con Esc', async () => {
+    const element = await openDetails(status('IN_GIOCO'));
+    const dialog = element.querySelector('dialog') as HTMLDialogElement;
+
+    (dialog.querySelector('button[aria-label="Chiudi i dettagli"]') as HTMLButtonElement).click();
+    expect(dialog.open).toBe(false);
+
+    (element.querySelector('button.open') as HTMLButtonElement).click();
+    const cancel = new Event('cancel', { cancelable: true });
+    dialog.dispatchEvent(cancel);
+    expect(cancel.defaultPrevented).toBe(true);
+    expect(dialog.open).toBe(false);
+  });
+
+  it('prima del primo dato non c’è nulla da aprire', async () => {
+    const element = await render(null);
+
+    expect(element.querySelector('button.open')).toBeNull();
+    expect(element.querySelector('dialog')).toBeNull();
+  });
+});

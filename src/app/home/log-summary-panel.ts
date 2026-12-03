@@ -6,6 +6,7 @@ import { ChartCanvas } from '../shared/chart-canvas';
 import { buildImpactChart, impactTotal } from '../shared/charts/impact-chart';
 import { IMPACTS } from '../shared/charts/impact';
 import { buildTopModsChart } from '../shared/charts/top-mods-chart';
+import { CountUp } from '../shared/count-up';
 import { formatSize, formatTime } from '../shared/format';
 import { Icon } from '../shared/icon';
 import { Panel } from '../shared/panel';
@@ -24,7 +25,7 @@ const IMPACT_VIEW = Object.fromEntries(IMPACTS.map((entry) => [entry.impact, ent
  */
 @Component({
   selector: 'app-log-summary-panel',
-  imports: [Panel, AnalyzeButton, ChartCanvas, Icon, RouterLink],
+  imports: [Panel, AnalyzeButton, ChartCanvas, CountUp, Icon, RouterLink],
   templateUrl: './log-summary-panel.html',
   styleUrl: './log-summary-panel.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -41,7 +42,7 @@ export class LogSummaryPanel {
       size: formatSize(analysis.file.sizeBytes),
       lastSave: formatTime(analysis.session.lastSaveAt),
       impactChart: buildImpactChart(analysis.totals),
-      total: impactTotal(analysis.totals),
+      total: String(impactTotal(analysis.totals)),
       modsChart: buildTopModsChart(analysis.mods.reports),
       problems: topProblems(analysis.groups).map((problem) => {
         const impact = IMPACT_VIEW[problem.rule.impact];

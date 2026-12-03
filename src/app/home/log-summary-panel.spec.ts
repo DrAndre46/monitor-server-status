@@ -275,6 +275,17 @@ describe('LogSummaryPanel', () => {
       expect(analyze).toHaveBeenCalledTimes(1);
     });
 
+    it('mostra la barra di avanzamento solo durante la richiesta (E, D-94)', async () => {
+      const element = await render(null);
+      expect(element.querySelector('[role="progressbar"]')).toBeNull();
+
+      loading.set(true);
+      const busy = await render(null);
+      expect(busy.querySelector('[role="progressbar"]')?.getAttribute('aria-label')).toBe(
+        'Analisi del log in corso',
+      );
+    });
+
     it('durante la richiesta mostra l’avanzamento e il pulsante è spento', async () => {
       loading.set(true);
       const element = await render(null);

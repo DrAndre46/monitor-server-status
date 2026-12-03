@@ -9,4 +9,5 @@
   @if (support(); as text) {
   <p class="support">{{ text }}</p>
   }
+  <ng-content select="[card-footer]" />
 </section>

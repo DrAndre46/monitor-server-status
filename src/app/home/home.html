@@ -7,17 +7,17 @@
     [startFromAnalysis]="startFromAnalysis()"
   />
   <app-kpi-card label="Giocatori" icon="users" [support]="players().support">
-    {{ players().value }}
+    <app-count-up [value]="players().value" />
   </app-kpi-card>
   <app-kpi-card label="Ping" icon="activity" support="dal server del sito">
     <app-ping-badge [ping]="ping()" />
   </app-kpi-card>
   <app-kpi-card label="Mod attive" icon="mods" support="nel salvataggio">
-    {{ modCount() }}
+    <app-count-up [value]="modCount()" />
   </app-kpi-card>
   <!-- Messaggi ad alto impatto dell'ultima analisi (D-69); il pulsante «Analizza log» è nel pannello Ultimo log -->
   <app-kpi-card label="Errori nel log" icon="alert" [support]="errors().support">
-    {{ errors().value }}
+    <app-count-up [value]="errors().value" />
   </app-kpi-card>
 </section>
 

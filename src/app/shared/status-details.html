@@ -1,0 +1,36 @@
+<dialog #dialog class="details" aria-labelledby="status-details-title" (cancel)="onCancel($event)">
+  <div class="page">
+    <header class="top">
+      <h2 id="status-details-title" class="title">Stato del server</h2>
+      <button class="btn close" type="button" aria-label="Chiudi i dettagli" (click)="close()">
+        <app-icon name="close" />
+      </button>
+    </header>
+
+    <div class="card">
+      <p class="state"><span class="dot" aria-hidden="true"></span>{{ label() }}</p>
+      @if (support(); as text) {
+      <p class="muted">{{ text }}</p>
+      }
+    </div>
+
+    <dl class="card facts">
+      <dt>Giocatori</dt>
+      <dd>{{ facts().players }}</dd>
+      <dt>Ping</dt>
+      <dd><app-ping-badge [ping]="status().ping" /></dd>
+      <dt>Mod attive</dt>
+      <dd>{{ facts().mods }}</dd>
+      <dt>Partita</dt>
+      <dd>{{ facts().game }}</dd>
+      <dt>Mappa</dt>
+      <dd>{{ facts().map }}</dd>
+      <dt>Versione</dt>
+      <dd>{{ facts().version }}</dd>
+    </dl>
+
+    <p class="muted">
+      Ultimo controllo alle {{ facts().checkedAt }}@if (stale()) { · non aggiornato }
+    </p>
+  </div>
+</dialog>

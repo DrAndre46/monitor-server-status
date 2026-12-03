@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/c
 import type { LogAnalysis, StatusResponse } from '../../../shared/api-types';
 import { AnalysisStore } from '../core/analysis-store';
 import { StatusStore } from '../core/status-store';
+import { CountUp } from '../shared/count-up';
 import { formatTime } from '../shared/format';
 import { KpiCard } from '../shared/kpi-card';
 import { PingBadge } from '../shared/ping-badge';
@@ -44,7 +45,7 @@ function errorsKpi(analysis: LogAnalysis | null): KpiText {
  */
 @Component({
   selector: 'app-home',
-  imports: [StatusKpi, KpiCard, PingBadge, StartupPanel, LogSummaryPanel, ServerSummary],
+  imports: [StatusKpi, KpiCard, CountUp, PingBadge, StartupPanel, LogSummaryPanel, ServerSummary],
   templateUrl: './home.html',
   styleUrl: './home.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
