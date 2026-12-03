@@ -683,7 +683,7 @@ Regole:
 - **Area dei contenuti**: larghezza massima 1280 px, margine di 24 px (16 su telefono). Nessuno scroll orizzontale a 360 px [R-06].
 - **Riga degli indicatori**: sotto i 900 px due colonne, con l'indicatore dello stato su tutta la riga, come nello schema del telefono; da 900 px CSS Grid `repeat(auto-fit, minmax(180px, 1fr))` (D-57). A 360 px restano 328 px utili, quindi `minmax(180px, 1fr)` darebbe una sola colonna.
 - **Pannelli** [D-67]: da 900 px CSS Grid a due colonne uguali, "Ultimo log" a sinistra e "Mappa" a destra; sotto i 900 px una colonna, con "Ultimo log" prima della Mappa. In M1 c'è solo la Mappa, nella colonna di destra, e quella di sinistra resta vuota (D-67, punto 5); sul telefono la Mappa occupa tutta la larghezza.
-- **Altre pagine**: stesso guscio. Utenti online = un pannello con l'elenco dei giocatori, ognuno con tutti i dati del feed tranne la posizione (veicolo, livelli, AI; D-68): è l'unico posto dove compare l'elenco. Mod = tre indicatori (presenti, attive, scartate), tabella e liste di problemi e conflitti. Log = filtri e gruppi espandibili.
+- **Altre pagine**: stesso guscio. Utenti online = un pannello con l'elenco dei giocatori, ognuno con tutti i dati del feed tranne la posizione (veicolo, livelli, AI; D-68): è l'unico posto dove compare l'elenco. Mod = tre indicatori (presenti, attive, scartate), tabella e liste di problemi e conflitti: la tabella in cima e le liste sotto, con un pulsante per arrivarci (D-96). Log = filtri e gruppi espandibili.
 
 Indicatori della Home:
 
