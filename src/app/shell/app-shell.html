@@ -10,8 +10,11 @@
 </div>
 
 <!-- Menu dei telefoni: il <dialog> nativo gestisce già focus e tasto Esc (02-design.md §9.6) -->
-<dialog #menu class="menu" aria-label="Menu">
-  <app-sidebar (itemSelected)="closeMenu()">
+<!-- Il clic serve solo al tocco sul velo: da tastiera c'è già Esc -->
+<!-- eslint-disable-next-line @angular-eslint/template/click-events-have-key-events, @angular-eslint/template/interactive-supports-focus -->
+<dialog #menu class="menu" aria-label="Menu" (click)="closeOnBackdrop($event)">
+  <!-- tabindex="-1": il pannello può ricevere il focus all'apertura, ma Tab non ci si ferma (D-102) -->
+  <app-sidebar #menuPanel class="menu-panel" tabindex="-1" (itemSelected)="closeMenu()">
     <button
       class="btn close-button"
       type="button"

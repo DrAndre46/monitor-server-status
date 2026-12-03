@@ -253,6 +253,31 @@ describe('AppShell', () => {
     expect(dialog.close).not.toHaveBeenCalled();
   });
 
+  it('toccando il velo accanto il menu si chiude (D-102)', async () => {
+    await openMenu();
+    // Il velo non è un elemento: un tocco lì arriva al <dialog> stesso
+    dialog.click();
+
+    expect(dialog.open).toBe(false);
+  });
+
+  it('toccando dentro il menu, fuori dalle voci, resta aperto', async () => {
+    await openMenu();
+    dialog.querySelector<HTMLElement>('app-sidebar')?.click();
+    dialog.querySelector<HTMLElement>('.brand')?.click();
+
+    expect(dialog.open).toBe(true);
+    expect(dialog.close).not.toHaveBeenCalled();
+  });
+
+  it('aprendo il menu il focus va al pannello e non al ✕ (D-102)', async () => {
+    await openMenu();
+    const panel = dialog.querySelector('app-sidebar');
+
+    expect(document.activeElement).toBe(panel);
+    expect(panel?.getAttribute('tabindex')).toBe('-1');
+  });
+
   it('il menu si chiude con il pulsante ✕', async () => {
     await openMenu();
 

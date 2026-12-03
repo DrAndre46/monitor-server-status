@@ -80,6 +80,16 @@
     display var(--motion-medium4) allow-discrete;
 }
 
+/* Il pannello riempie tutto il menu, così un tocco sul <dialog> stesso è per forza sul velo. Riceve il
+   focus all'apertura solo per non lasciarlo sul ✕: non è un comando, quindi non si cerchia (D-102) */
+.menu-panel {
+  min-height: 100%;
+}
+
+.menu-panel:focus {
+  outline: none;
+}
+
 /* Dietro il menu la pagina resta visibile ma velata, con il velo di M3 */
 .menu::backdrop {
   background: var(--scrim);
