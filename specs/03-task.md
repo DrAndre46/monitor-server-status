@@ -323,15 +323,15 @@ Regole:
   - Dipende da: T-29
 
 - [ ] **T-42 · Gerarchia dei testi secondo uno standard**
-  - Requisiti: P-08, R-06, D-94
+  - Requisiti: P-08, R-06, D-94, D-99
   - File: `src/styles/tokens.css`, `src/styles/base.css`, i CSS dei componenti di tutte le pagine, `02-design.md` §9.5
   - Completato quando: una scala dei testi con nomi (titolo di pagina, titolo di sezione, nome di un elemento, testo, etichetta, secondario, nota), presa dallo standard scelto, sta in token; in tutte le pagine i titoli di sezione si distinguono chiaramente da etichette e testi; i campi di testo restano almeno 16 px (su iPhone un campo più piccolo ingrandisce la pagina); nessuno scorrimento orizzontale a 360 px.
   - Test: controllo che i componenti non scrivano misure dei testi a mano; prova nel browser a 360 e 1280 px, chiaro e scuro.
   - Dipende da: T-41
-  - Da decidere prima di iniziare: lo standard (proposti: scala di Material Design 3, stili di testo di Apple, scala modulare 1,25).
+  - Deciso (D-99): scala di Material Design 3; filtri a chip; «Letto alle HH:mm» sotto il titolo «Elenco delle mod».
 
 - [ ] **T-43 · I numeri dei filtri seguono la ricerca**
-  - Requisiti: R-30, R-41, R-42, R-43, D-95
+  - Requisiti: R-30, R-41, R-42, R-43, D-95, D-99
   - File: `src/app/mods/mod-table.*`, `src/app/log/log-view.ts`, `src/app/log/log.ts`, `src/app/log/log-filters.*`
   - Completato quando: nella pagina Mod i numeri di «Attive», «Non caricate» e «Scartate» contano solo le mod che corrispondono alla ricerca; nella pagina Log i numeri del filtro «Impatto» seguono ricerca, mod e livello; i riepiloghi restano coerenti; senza ricerca né filtri i numeri sono quelli di oggi.
   - Test: componenti (Mod e Log).
@@ -339,12 +339,12 @@ Regole:
   - Nota: la pagina Log ha lo stesso difetto, trovato aprendo questo task.
 
 - [ ] **T-44 · «Mod con problemi»: ricerca, filtri e sezione che si trova**
-  - Requisiti: R-31, R-32, R-33, D-10, D-86, D-96, D-97
+  - Requisiti: R-31, R-32, R-33, D-10, D-86, D-99
   - File: `src/app/mods/*`
   - Completato quando: «Mod con problemi» ha una ricerca per titolo o nome tecnico e i filtri scelti, con numeri che seguono la ricerca; la sezione si raggiunge senza cercarla scorrendo; l'elenco resta completo (D-10); i titoli seguono T-42; nessuno scorrimento orizzontale a 360 px.
   - Test: componente.
   - Dipende da: T-42, T-43
-  - Da decidere prima di iniziare: schede o pagina lunga; quali filtri; se la ricerca vale anche per «Possibili conflitti» e «Mod non aggiunte».
+  - Deciso (D-99): schede; ricerca e filtro «Impatto»; ricerca anche in «Possibili conflitti» e «Mod non aggiunte».
 
 - [x] **T-40 · Rilascio v1: V-9 sulla Preview, PR verso `main` e smoke test** 🔒 👤
   - Esito (2026-11-17): V-9 provata da Andrea sulla Preview di `dev` e chiusa (la CSP è attiva, i grafici si disegnano, in Console solo il blocco della barra `vercel.live`, che esiste solo sulle Preview). Il branch `release/v1` (`dbcb3c2`: `dev` a `f617a8b` più un commit che toglie `specs/`, `tests/`, `scripts/` e `.github/` e aggiorna il `CLAUDE.md` di pubblicazione, D-64, D-73) è stato pushato dopo il via di Andrea; provato su una copia estratta (`typecheck`, `lint`, `format:check`, `build`). La PR `release/v1` → `main` l'ha aperta e unita Andrea con un merge commit: **`main` = `9664060`** (genitori `e36f9b8` e `dbcb3c2`, albero uguale a `release/v1`). Smoke test in produzione fatto da Andrea (deploy pronto, accesso, Home con «Analizza log», Utenti online, Mod, Log, «Esci», header CSP e Console): tutti i punti passati. Su `dev` `main` è registrato con `git merge -s ours origin/main` (`1bf20a0`, nessun file cambiato). Rilascio senza T-28 (D-91): gli stati «In avvio» e «Partita ferma» restano provvisori. Confermato da Andrea il 2026-11-17.
