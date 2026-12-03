@@ -8,7 +8,7 @@
   align-items: center;
   justify-content: space-between;
   gap: var(--space-2);
-  /* 44 px: la riga non cambia altezza quando compare il pulsante ✕ del menu mobile (32 px, D-61) */
+  /* 44 px: la riga non cambia altezza quando compare il pulsante ✕ del menu mobile */
   min-height: 2.75rem;
   margin-bottom: var(--space-4);
   padding-inline: var(--space-2);
@@ -16,7 +16,7 @@
 
 .brand {
   font-size: 1.0625rem;
-  font-weight: 600;
+  font-weight: 500;
 }
 
 ul {
@@ -26,14 +26,14 @@ ul {
   list-style: none;
 }
 
-/* Altezza minima di 44 px: la voce si tocca comodamente anche da telefono */
+/* Voci del menu di M3: a pillola, alte 48 px, comode da toccare anche sul telefono */
 a {
   display: flex;
   align-items: center;
   gap: var(--space-3);
-  min-height: 2.75rem;
-  padding: var(--space-2) var(--space-3);
-  border-radius: var(--radius-sm);
+  min-height: 3rem;
+  padding: var(--space-2) var(--space-4);
+  border-radius: 9999px;
   color: var(--text-muted);
   text-decoration: none;
 }
@@ -43,10 +43,9 @@ a:hover {
   color: var(--text);
 }
 
-/* Voce attiva: accento, barra a sinistra e grassetto, così il colore non è l'unico indicatore (P-08) */
+/* Voce attiva: pillola colorata e grassetto, così il colore non è l'unico indicatore (P-08) */
 a.active {
-  background: var(--surface-raised);
-  box-shadow: inset 3px 0 0 var(--accent);
-  color: var(--accent);
-  font-weight: 600;
+  background: var(--secondary-container);
+  color: var(--on-secondary-container);
+  font-weight: 700;
 }

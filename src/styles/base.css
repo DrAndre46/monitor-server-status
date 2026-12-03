@@ -1,4 +1,4 @@
-/* Stile di base: reset, tipografia e classi comuni .card, .badge, .btn (02-design.md §9.5). */
+/* Stile di base: reset, tipografia e classi comuni .card, .badge, .btn (02-design.md §9.5, D-94). */
 @import './tokens.css';
 
 /* Reset minimo */
@@ -40,16 +40,17 @@ textarea {
   color: inherit;
 }
 
-/* Tipografia */
+/* Tipografia: i titoli di M3 sono leggeri */
 h1,
 h2,
 h3 {
   line-height: 1.25;
-  font-weight: 600;
+  font-weight: 500;
 }
 
 h1 {
   font-size: 1.5rem;
+  font-weight: 400;
 }
 
 h2 {
@@ -70,7 +71,7 @@ a {
   outline-offset: 2px;
 }
 
-/* Card: bordo di 1 px, nessuna ombra pesante (D-32) */
+/* Card con contorno di M3: bordo di 1 px, nessuna ombra */
 .card {
   background: var(--surface);
   border: 1px solid var(--border);
@@ -84,42 +85,84 @@ a {
   align-items: center;
   gap: var(--space-1);
   padding: 0.125rem var(--space-2);
-  background: var(--surface-raised);
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
   color: var(--text);
   font-size: 0.8125rem;
+  font-weight: 500;
   line-height: 1.5;
   white-space: nowrap;
 }
 
-/* Pulsante: bordo con --text-muted, per distinguerlo dallo sfondo (contrasto dei controlli) */
+/* Pulsante di M3: contorno, a pillola, alto 40 px. Il bordo --outline lo distingue dallo sfondo */
 .btn {
+  position: relative;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: var(--space-2);
   min-height: 2.5rem;
-  padding: var(--space-2) var(--space-4);
-  background: var(--surface-raised);
-  border: 1px solid var(--text-muted);
-  border-radius: var(--radius-sm);
-  color: var(--text);
+  padding: var(--space-2) var(--space-5);
+  background: transparent;
+  border: 1px solid var(--outline);
+  border-radius: 9999px;
+  color: var(--accent);
+  font-size: 0.875rem;
+  font-weight: 500;
+  line-height: 1.25rem;
   cursor: pointer;
   text-decoration: none;
+  -webkit-tap-highlight-color: transparent;
+  /* H: quando si rilascia torna a pillola rimbalzando */
+  transition:
+    border-radius var(--spring-fast-duration) var(--spring-fast),
+    transform var(--spring-fast-duration) var(--spring-fast);
+}
+
+/* Strato di stato di M3: un velo del colore del testo */
+.btn::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: currentColor;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--motion-short4) var(--ease-emphasized);
+}
+
+/* Area di tocco di 48 px anche se il pulsante è alto 40 (l'1 px in più copre il bordo) */
+.btn::after {
+  content: '';
+  position: absolute;
+  inset: -5px -1px;
+}
+
+.btn:hover:not(:disabled, [aria-disabled='true'])::before {
+  opacity: var(--state-hover);
+}
+
+.btn:active:not(:disabled, [aria-disabled='true'])::before,
+.btn.pressed::before {
+  opacity: var(--state-pressed);
+}
+
+/* H: premuto si squadra. La classe `pressed` la mette core/press-effects, che la tiene anche dopo un tocco rapido */
+.btn:active:not(:disabled, [aria-disabled='true']),
+.btn.pressed {
+  border-radius: var(--radius);
+  transform: scale(0.94);
 }
 
 /* Spento = `disabled` oppure `aria-disabled="true"`. Il secondo resta raggiungibile con Tab: i pulsanti con
-   conto alla rovescia lo usano, così premendoli da tastiera il focus non cade su <body> (D-89) */
-.btn:hover:not(:disabled, [aria-disabled='true']) {
-  border-color: var(--text);
-}
-
-/* Opacità 0,7: con 0,6 il testo scendeva a 4,2:1 nel tema chiaro, e il conto alla rovescia dà un'informazione */
+   conto alla rovescia lo usano, così premendoli da tastiera il focus non cade su <body> (D-89).
+   Testo secondario e bordo tenue: il conto alla rovescia è un'informazione e resta leggibile (D-94) */
 .btn:disabled,
 .btn[aria-disabled='true'] {
+  background: transparent;
+  border-color: var(--border);
+  color: var(--text-muted);
   cursor: not-allowed;
-  opacity: 0.7;
 }
 
 .btn-primary {
@@ -128,6 +171,80 @@ a {
   color: var(--accent-on);
 }
 
-.btn-primary:hover:not(:disabled, [aria-disabled='true']) {
-  border-color: var(--text);
+.btn-primary:disabled,
+.btn-primary[aria-disabled='true'] {
+  background: var(--surface-raised);
+  border-color: var(--surface-raised);
+  color: var(--text-muted);
+}
+
+/* A: onda dal punto toccato. Sta qui perché l'elemento lo crea il codice, senza attributo di componente */
+.ripple-box {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: inherit;
+  pointer-events: none;
+}
+
+.ripple {
+  position: absolute;
+  border-radius: 50%;
+  background: currentColor;
+  opacity: 0.18;
+  transform: scale(0);
+  animation: ripple var(--motion-long2) var(--ease-emphasized) forwards;
+}
+
+@keyframes ripple {
+  70% {
+    opacity: 0.14;
+  }
+
+  to {
+    opacity: 0;
+    transform: scale(1);
+  }
+}
+
+/* C: nel cambio pagina si dissolve solo il contenuto (view-transition-name in app-shell.css) */
+::view-transition-old(content) {
+  animation: page-out var(--motion-short2) var(--ease-emphasized-accelerate) both;
+}
+
+::view-transition-new(content) {
+  animation: page-in var(--motion-medium2) var(--ease-emphasized-decelerate) var(--motion-short2)
+    both;
+}
+
+@keyframes page-out {
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes page-in {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+}
+
+/* Con «Riduci movimento» tutto resta fermo (D-94): le animazioni saltano subito al risultato */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-delay: 0ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    transition-delay: 0ms !important;
+  }
+
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
+  }
 }

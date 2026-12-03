@@ -185,9 +185,9 @@ describe('AppShell', () => {
     expect(style.overflowWrap).toBe('anywhere');
   });
 
-  // jsdom ignora le media query: vede le regole del telefono, che sono quelle di base (D-61).
-  // Prima i pulsanti erano da 44 px e sul telefono risultavano enormi rispetto allo schermo
-  it('sul telefono i pulsanti della topbar e il ✕ del menu sono da 32 px (D-61)', () => {
+  // jsdom ignora le media query: vede le regole del telefono, che sono quelle di base. Altezza e area di
+  // tocco vengono da .btn in base.css, che qui non si carica: si controllano nel browser (D-94)
+  it('sul telefono i pulsanti a icona sono larghi 40 px ed «Esci» mostra solo l’icona, ma tiene il nome (D-94)', () => {
     const buttons = [
       element.querySelector('.menu-button'),
       element.querySelector('.refresh'),
@@ -197,8 +197,11 @@ describe('AppShell', () => {
 
     for (const button of buttons) {
       expect(button).not.toBeNull();
-      expect(getComputedStyle(button as Element).minHeight).toBe('32px');
+      expect(getComputedStyle(button as Element).minWidth).toBe('40px');
     }
+    const label = element.querySelector('.logout-label') as Element;
+    expect(label.textContent?.trim()).toBe('Esci');
+    expect(getComputedStyle(label).position).toBe('absolute');
   });
 
   it('il pulsante ☰ apre il menu mobile, modale, con le stesse voci', async () => {

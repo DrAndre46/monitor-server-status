@@ -70,10 +70,17 @@ describe.each([
     );
   });
 
-  it('il bordo dei controlli (--text-muted) ha almeno 3:1 sulla card', () => {
+  it.each(['outline', 'text-muted'])(
+    'il bordo dei controlli (--%s) ha almeno 3:1 sulla card',
+    (color) => {
+      expect(contrast(resolve(theme, color), resolve(theme, 'surface'))).toBeGreaterThanOrEqual(3);
+    },
+  );
+
+  it('la voce attiva del menu ha almeno 4,5:1 (testo su --secondary-container)', () => {
     expect(
-      contrast(resolve(theme, 'text-muted'), resolve(theme, 'surface')),
-    ).toBeGreaterThanOrEqual(3);
+      contrast(resolve(theme, 'on-secondary-container'), resolve(theme, 'secondary-container')),
+    ).toBeGreaterThanOrEqual(4.5);
   });
 });
 

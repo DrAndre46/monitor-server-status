@@ -25,14 +25,14 @@ label {
   font-weight: 500;
 }
 
-/* Bordo con --text-muted: il campo si distingue dalla card anche con poco contrasto (P-08) */
+/* Campo con contorno di M3: alto 56 px, bordo --outline che lo distingue dalla card (P-08, D-94) */
 input {
   width: 100%;
-  min-height: 2.5rem;
-  padding: var(--space-2) var(--space-3);
+  min-height: var(--field-height);
+  padding: var(--space-2) var(--space-4);
   background: var(--bg);
-  border: 1px solid var(--text-muted);
-  border-radius: var(--radius-sm);
+  border: 1px solid var(--outline);
+  border-radius: var(--radius-field);
 }
 
 /* L'errore ha icona e testo: il colore non è l'unico indicatore (P-08) */

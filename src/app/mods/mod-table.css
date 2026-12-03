@@ -50,14 +50,14 @@ legend {
   font-weight: 500;
 }
 
-/* Bordo con --text-muted: il campo si distingue dalla card anche con poco contrasto, come nel login */
+/* Campo con contorno di M3, come nel login e nei filtri del log (D-94) */
 input[type='search'] {
   width: 100%;
-  min-height: 2.5rem;
-  padding: var(--space-2) var(--space-3);
+  min-height: var(--field-height);
+  padding: var(--space-2) var(--space-4);
   background: var(--bg);
-  border: 1px solid var(--text-muted);
-  border-radius: var(--radius-sm);
+  border: 1px solid var(--outline);
+  border-radius: var(--radius-field);
 }
 
 /* min-width: 0 perché un fieldset, di suo, non si stringe sotto il contenuto (scroll orizzontale) */
@@ -88,7 +88,7 @@ input[type='search'] {
   min-height: 2.5rem;
   padding: var(--space-2) var(--space-3);
   background: var(--surface-raised);
-  border: 1px solid var(--text-muted);
+  border: 1px solid var(--outline);
   border-radius: var(--radius-sm);
   cursor: pointer;
 }

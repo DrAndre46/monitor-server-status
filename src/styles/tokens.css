@@ -1,28 +1,33 @@
 /*
- * Token di design (02-design.md §9.5, D-11, D-32).
- * Il tema scuro è la base in :root; il chiaro ridefinisce solo i colori che cambiano.
- * Nei componenti non si scrive mai un colore: solo var(--…).
+ * Token di design (02-design.md §9.5 e §9.8, D-11, D-94): ruoli di Material Design 3.
+ * I colori vengono dall'esportazione di Material Theme Builder (sorgente #166534); blu e giallo dalle
+ * tavolozze di @angular/material 22.3.2. Il tema scuro è la base in :root; il chiaro ridefinisce solo
+ * i colori che cambiano. Nei componenti non si scrive mai un colore: solo var(--…).
  */
 :root {
   /* Il browser sceglie lo schema del sistema anche per scrollbar e campi nativi */
   color-scheme: dark light;
 
   /* Colori (scuro) */
-  --bg: #0d1210;
-  --surface: #141b17;
-  --surface-raised: #1b2520;
-  --border: #2a3730;
-  --text: #e8efe9;
-  --text-muted: #9fb0a5;
-  --accent: #4ade80;
-  --accent-on: #052e16;
+  --bg: #101510;
+  --surface: #101510;
+  --surface-raised: #1c211c;
+  --border: #414941;
+  --outline: #8b938a;
+  --text: #dfe4dc;
+  --text-muted: #c1c9be;
+  --accent: #99d4a3;
+  --accent-on: #003918;
+  --secondary-container: #394b3b;
+  --on-secondary-container: #d3e8d2;
+  --scrim: #000000;
 
   /* Stati del server */
-  --status-playing: #4ade80;
-  --status-waiting: #60a5fa;
-  --status-starting: #fbbf24;
-  --status-stopped: #9fb0a5;
-  --status-unreachable: #f87171;
+  --status-playing: var(--accent);
+  --status-waiting: #bec2ff;
+  --status-starting: #cdcd00;
+  --status-stopped: var(--text-muted);
+  --status-unreachable: #ffb4ab;
 
   /* Impatto dei messaggi del log: riusa i colori di stato, quindi segue il tema da solo */
   --impact-high: var(--status-unreachable);
@@ -37,29 +42,122 @@
   --space-5: 1.5rem;
   --space-6: 2rem;
 
-  /* Forme */
-  --radius: 10px;
-  --radius-sm: 6px;
+  /* Forme: card, badge e campi di testo */
+  --radius: 12px;
+  --radius-sm: 8px;
+  --radius-field: 4px;
+  --field-height: 3.5rem;
 
-  /* Tipografia: font di sistema, nessun file da scaricare */
-  --font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  /* Tipografia: Roboto se il dispositivo lo ha, altrimenti quello di sistema; nessun file da scaricare */
+  --font-family: Roboto, system-ui, -apple-system, 'Segoe UI', sans-serif;
+
+  /* Strati di stato di M3 sopra un pulsante */
+  --state-hover: 0.08;
+  --state-pressed: 0.12;
+
+  /* Movimento di M3: durate e curve */
+  --motion-short2: 100ms;
+  --motion-short4: 200ms;
+  --motion-medium2: 300ms;
+  --motion-medium4: 400ms;
+  --motion-long2: 500ms;
+  --ease-emphasized: cubic-bezier(0.2, 0, 0, 1);
+  --ease-emphasized-decelerate: cubic-bezier(0.05, 0.7, 0.1, 1);
+  --ease-emphasized-accelerate: cubic-bezier(0.3, 0, 0.8, 0.15);
+
+  /* Molle di M3 Expressive, scritte come curve: veloce (smorzamento 0,6, rigidezza 800), normale
+     (0,8, 380) e lenta (0,8, 200); le ultime due hanno la stessa forma e durate diverse */
+  --spring-fast: linear(
+    0,
+    0.037,
+    0.13,
+    0.256,
+    0.397,
+    0.539,
+    0.671,
+    0.788,
+    0.885,
+    0.962,
+    1.019,
+    1.058,
+    1.082,
+    1.093,
+    1.094,
+    1.089,
+    1.079,
+    1.066,
+    1.052,
+    1.039,
+    1.027,
+    1.017,
+    1.008,
+    1.002,
+    0.997,
+    0.994,
+    0.992,
+    0.991,
+    0.991,
+    0.992,
+    0.993,
+    0.994,
+    1
+  );
+  --spring-smooth: linear(
+    0,
+    0.021,
+    0.074,
+    0.148,
+    0.233,
+    0.324,
+    0.415,
+    0.502,
+    0.583,
+    0.657,
+    0.723,
+    0.78,
+    0.83,
+    0.871,
+    0.906,
+    0.934,
+    0.956,
+    0.974,
+    0.987,
+    0.998,
+    1.005,
+    1.01,
+    1.013,
+    1.014,
+    1.015,
+    1.015,
+    1.014,
+    1.013,
+    1.012,
+    1.011,
+    1.009,
+    1.008,
+    1
+  );
+  --spring-fast-duration: 325ms;
+  --spring-default-duration: 354ms;
+  --spring-slow-duration: 488ms;
 }
 
 @media (prefers-color-scheme: light) {
   :root {
-    --bg: #f4f7f5;
-    --surface: #ffffff;
-    --surface-raised: #eef2ef;
-    --border: #d5ded8;
-    --text: #14201a;
-    --text-muted: #4f6057;
-    --accent: #166534;
+    --bg: #f6fbf3;
+    --surface: #f6fbf3;
+    --surface-raised: #ebefe7;
+    --border: #c1c9be;
+    --outline: #717970;
+    --text: #181d18;
+    --text-muted: #414941;
+    --accent: #326941;
     --accent-on: #ffffff;
+    --secondary-container: #d3e8d2;
+    --on-secondary-container: #394b3b;
 
-    --status-playing: #166534;
-    --status-waiting: #1d4ed8;
-    --status-starting: #9a5b00;
-    --status-stopped: #4f6057;
-    --status-unreachable: #b91c1c;
+    --status-waiting: #343dff;
+    --status-starting: #626200;
+    --status-unreachable: #ba1a1a;
   }
 }
