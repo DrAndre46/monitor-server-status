@@ -66,6 +66,78 @@ a {
   outline-offset: 2px;
 }
 
+/* Campo a contorno di Material 3 (D-100): prima il campo, poi la sua etichetta. Vuoto e senza focus
+   l'etichetta sta dentro; con il focus o con un valore sale sul bordo, e nei menu ci sta sempre. Gli
+   input vogliono `placeholder=" "`, che dice al CSS quando sono vuoti. L'etichetta alzata copre il bordo
+   con il colore di ciò che sta dietro: --field-surface, di solito quello di card e pannelli */
+.text-field {
+  position: relative;
+  display: block;
+  min-width: 0;
+  /* Posto per la metà dell'etichetta che sporge sopra il bordo */
+  padding-top: var(--space-2);
+}
+
+.text-field > input,
+.text-field > select {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  min-height: var(--field-height);
+  padding: var(--space-2) var(--space-3);
+  background: var(--field-surface, var(--surface));
+  border: 1px solid var(--outline);
+  border-radius: var(--radius-field);
+  text-overflow: ellipsis;
+}
+
+/* Il menu del browser aggiunge già 4 px prima del testo: così il valore sta in linea con l'etichetta */
+.text-field > select {
+  padding-inline-start: var(--space-2);
+}
+
+.text-field > label {
+  position: absolute;
+  top: calc(var(--space-2) + var(--field-height) / 2);
+  left: var(--space-2);
+  max-width: calc(100% - var(--space-4));
+  padding: 0 var(--space-1);
+  overflow: hidden;
+  color: var(--text-muted);
+  font: var(--type-body);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  pointer-events: none;
+  transform: translateY(-50%);
+  transition:
+    top var(--motion-short4) var(--ease-emphasized),
+    font var(--motion-short4) var(--ease-emphasized);
+}
+
+.text-field > input:focus ~ label,
+.text-field > input:not(:placeholder-shown) ~ label,
+.text-field > input:autofill ~ label,
+.text-field > select ~ label {
+  top: var(--space-2);
+  background: var(--field-surface, var(--surface));
+  font: var(--type-field-label);
+}
+
+/* Focus di M3: bordo ed etichetta del colore principale, bordo di 2 px (P-08). L'outline trasparente
+   torna visibile con i colori forzati del sistema */
+.text-field > input:focus,
+.text-field > select:focus {
+  border-color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent);
+  outline: 2px solid transparent;
+  outline-offset: -2px;
+}
+
+.text-field > input:focus ~ label,
+.text-field > select:focus ~ label {
+  color: var(--accent);
+}
+
 /* Card con contorno di M3: bordo di 1 px, nessuna ombra */
 .card {
   background: var(--surface);

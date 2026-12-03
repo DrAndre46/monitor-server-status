@@ -31,23 +31,6 @@
   min-width: 0;
 }
 
-label[for] {
-  color: var(--text-muted);
-  font: var(--type-label);
-}
-
-/* Campo con contorno di M3, come nel login e nella pagina Mod (D-94) */
-input[type='search'],
-select {
-  width: 100%;
-  min-width: 0;
-  min-height: var(--field-height);
-  padding: var(--space-2) var(--space-3);
-  background: var(--bg);
-  border: 1px solid var(--outline);
-  border-radius: var(--radius-field);
-}
-
 .hint {
   color: var(--text-muted);
   font: var(--type-support);

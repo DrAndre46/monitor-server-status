@@ -16,27 +16,6 @@
   color: var(--text-muted);
 }
 
-.field {
-  display: grid;
-  gap: var(--space-1);
-}
-
-/* Etichetta più piccola e tenue del titolo (D-99) */
-label {
-  color: var(--text-muted);
-  font: var(--type-label);
-}
-
-/* Campo con contorno di M3: alto 44 px, bordo --outline che lo distingue dalla card (P-08, D-95) */
-input {
-  width: 100%;
-  min-height: var(--field-height);
-  padding: var(--space-2) var(--space-3);
-  background: var(--bg);
-  border: 1px solid var(--outline);
-  border-radius: var(--radius-field);
-}
-
 /* L'errore ha icona e testo: il colore non è l'unico indicatore (P-08) */
 .error {
   display: flex;

@@ -1,24 +1,26 @@
 <div class="filters">
   <div class="field search">
-    <label for="log-search">Cerca nei messaggi</label>
-    <input
-      id="log-search"
-      type="search"
-      autocomplete="off"
-      autocapitalize="none"
-      spellcheck="false"
-      aria-describedby="log-search-hint"
-      [value]="filters().query"
-      (input)="onSearch($event)"
-    />
+    <div class="text-field">
+      <input
+        id="log-search"
+        type="search"
+        autocomplete="off"
+        autocapitalize="none"
+        spellcheck="false"
+        placeholder=" "
+        aria-describedby="log-search-hint"
+        [value]="filters().query"
+        (input)="onSearch($event)"
+      />
+      <label for="log-search">Cerca nei messaggi</label>
+    </div>
     <!-- L'API tiene al più 3 esempi per gruppo: la ricerca non vede gli altri messaggi (D-83, P-09) -->
     <p id="log-search-hint" class="hint">
       Cerca in titolo, spiegazione, mod ed esempi mostrati (al massimo 3 per gruppo).
     </p>
   </div>
 
-  <div class="field">
-    <label for="log-mod">Mod</label>
+  <div class="text-field">
     <select id="log-mod" (change)="onMod($event)">
       <option value="" [selected]="filters().mod === null">Tutte le mod</option>
       @for (option of mods(); track option.name) {
@@ -27,16 +29,17 @@
       </option>
       }
     </select>
+    <label for="log-mod">Mod</label>
   </div>
 
-  <div class="field">
-    <label for="log-level">Livello</label>
+  <div class="text-field">
     <select id="log-level" (change)="onLevel($event)">
       <option value="" [selected]="filters().level === null">Tutti i livelli</option>
       @for (level of levels(); track level) {
       <option [value]="level" [selected]="filters().level === level">{{ level }}</option>
       }
     </select>
+    <label for="log-level">Livello</label>
   </div>
 
   <app-filter-chips

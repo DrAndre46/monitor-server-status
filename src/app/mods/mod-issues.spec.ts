@@ -143,7 +143,7 @@ describe('ModIssues · ricerca e filtro «Impatto» (D-99)', () => {
     expect(names(page)).toHaveLength(3);
     expect(chips(page)).toEqual(['Tutte 3', 'Alto 1', 'Medio 1', 'Basso 2']);
     expect(total(page)).toBe('3 mod');
-    expect(page.querySelector<HTMLInputElement>('input[type="search"]')?.placeholder).toBe(
+    expect(text(page.querySelector('app-search-field label'))).toBe(
       'Cerca per titolo o nome tecnico',
     );
   });
