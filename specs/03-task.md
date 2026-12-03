@@ -337,6 +337,7 @@ Regole:
   - Test: componenti (Mod e Log).
   - Dipende da: T-41
   - Nota: la pagina Log ha lo stesso difetto, trovato aprendo questo task.
+  - Deciso (D-100): anche i numeri del menu «Mod» del Log seguono ricerca, impatto e livello.
 
 - [ ] **T-44 · «Mod con problemi»: ricerca, filtri e sezione che si trova**
   - Requisiti: R-31, R-32, R-33, D-10, D-86, D-99
@@ -345,6 +346,14 @@ Regole:
   - Test: componente.
   - Dipende da: T-42, T-43
   - Deciso (D-99): schede; ricerca e filtro «Impatto»; ricerca anche in «Possibili conflitti» e «Mod non aggiunte».
+  - Deciso (D-100): niente frase sull'ordine in «Mod con problemi»; la scheda aperta sta nell'indirizzo. Le scritte delle quattro schede sono da scegliere.
+
+- [ ] **T-45 · Campi di testo di Material 3 con l'etichetta che sale**
+  - Requisiti: P-08, R-01, R-06, R-30, R-43, D-95, D-100
+  - File: `src/styles/tokens.css`, `src/styles/base.css`, `src/app/login/login.*`, `src/app/shared/search-field.*`, `src/app/log/log-filters.*`, `02-design.md` §9.5
+  - Completato quando: login, ricerche della pagina Mod, ricerca e menu del Log hanno il campo a contorno di Material 3; l'etichetta sta dentro il campo vuoto e sale sul bordo con il focus o con un valore (anche con il riempimento automatico del browser); i campi sono alti 44 px con testo di 16 px; il nome del campo resta per gli screen reader; a 360 px nessuna etichetta è tagliata e non c'è scorrimento orizzontale.
+  - Test: componenti; prova nel browser a 360 e 1280 px, chiaro e scuro.
+  - Dipende da: T-42
 
 - [x] **T-40 · Rilascio v1: V-9 sulla Preview, PR verso `main` e smoke test** 🔒 👤
   - Esito (2026-11-17): V-9 provata da Andrea sulla Preview di `dev` e chiusa (la CSP è attiva, i grafici si disegnano, in Console solo il blocco della barra `vercel.live`, che esiste solo sulle Preview). Il branch `release/v1` (`dbcb3c2`: `dev` a `f617a8b` più un commit che toglie `specs/`, `tests/`, `scripts/` e `.github/` e aggiorna il `CLAUDE.md` di pubblicazione, D-64, D-73) è stato pushato dopo il via di Andrea; provato su una copia estratta (`typecheck`, `lint`, `format:check`, `build`). La PR `release/v1` → `main` l'ha aperta e unita Andrea con un merge commit: **`main` = `9664060`** (genitori `e36f9b8` e `dbcb3c2`, albero uguale a `release/v1`). Smoke test in produzione fatto da Andrea (deploy pronto, accesso, Home con «Analizza log», Utenti online, Mod, Log, «Esci», header CSP e Console): tutti i punti passati. Su `dev` `main` è registrato con `git merge -s ours origin/main` (`1bf20a0`, nessun file cambiato). Rilascio senza T-28 (D-91): gli stati «In avvio» e «Partita ferma» restano provvisori. Confermato da Andrea il 2026-11-17.
@@ -372,7 +381,7 @@ Log (UI)     T-22 + T-37 + T-33 → T-23 → T-24
 Mod          T-10 + T-19 → T-25;  T-22 → T-26;  T-25 + T-26 + T-24 → T-27
 Avvio        T-16 + T-12 + campione V-1 → T-28
 Chiusura     tutti tranne T-28 → T-29 (sicurezza e accessibilità);  T-29 → T-40 (rilascio v1, D-90, D-91);  T-28 resta bloccato da V-1 e si fa dopo il rilascio (D-91)
-Rifinitura   T-29 → T-41 (D-94);  T-41 → T-42, T-43;  T-42 + T-43 → T-44
+Rifinitura   T-29 → T-41 (D-94);  T-41 → T-42, T-43;  T-42 + T-43 → T-44;  T-42 → T-45 (D-100)
 ```
 
 ## Checklist del primo deploy (T-15, T-16)

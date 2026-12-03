@@ -169,10 +169,7 @@ Come giocatore voglio capire a colpo d'occhio se posso entrare a giocare.
 ## 5. Mod
 
 ### R-30 · Mod presenti e attive
-- Il sistema DEVE mostrare:
-  - il numero di mod presenti sul server (fonte F-LOG, righe `Available mod`, DLC esclusi; 995 il 28/10, 1011 il 10/11);
-  - il numero di mod nel salvataggio, cioè le mod attive per la partita (fonte F-FEED `Mods/Mod`; F-SAVE ha le stesse voci, V-4; 1001 il 28/10, 989 il 10/11, DLC compresi);
-  - dopo un'analisi, il numero di mod aggiunte dal server (fonte F-LOG, righe `adding mod`; 990 il 28/10, 989 il 10/11, DLC compresi).
+- Il sistema DEVE mostrare il numero di mod nel salvataggio, cioè le mod attive per la partita (fonte F-FEED `Mods/Mod`; F-SAVE ha le stesse voci, V-4; 1001 il 28/10, 989 il 10/11, DLC compresi). I numeri delle mod presenti sul server e di quelle aggiunte non si mostrano (D-100).
 - Il sistema DEVE offrire una ricerca per nome o titolo e un filtro per stato: attive, non caricate, scartate.
 - Per ogni mod il sistema DEVE mostrare: titolo, nome tecnico, autore e versione.
 - Le mod `pdlc_*` sono DLC di GIANTS e si mostrano come tali.

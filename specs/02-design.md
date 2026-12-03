@@ -523,7 +523,7 @@ Niente variabili per FTP o SFTP (D-37). Nessun valore di questa tabella, indiriz
 | `/login` | Login | `POST /api/login` |
 | `/` | Home (dashboard, §9.6) | `status`, `map`, analisi in `sessionStorage` |
 | `/utenti` | Utenti online | `status` |
-| `/mod` | Mod | `mods` + analisi |
+| `/mod` | Mod | `mods` + analisi; la scheda aperta sta nella query string, es. `/mod?scheda=problemi` (D-100) |
 | `/log` | Log | analisi (con filtro per mod da query string, es. `/log?mod=FS25_Crai2`, allineato al menu dei filtri; D-83) |
 
 - Le rotte tranne `/login` sono protette da un `authGuard` [R-02].
@@ -552,12 +552,12 @@ Tutti i componenti sono `standalone` e scritti in HTML e CSS nostri [D-29, D-28]
 | `LogSummaryPanel` | pannello "Ultimo log": pulsante di analisi, riga dell'analisi, totali per impatto (grafico), 3 mod peggiori (grafico), 3 problemi più frequenti, link al Log [D-69] | R-14 |
 | `AnalyzeButton` | cooldown, conto alla rovescia, avanzamento | R-40 |
 | `PlayerList` | nella pagina Utenti online, per ogni giocatore: nome, badge Admin, "connesso da X min", veicolo, livelli, AI; intestazione "N su M slot" e slot liberi [D-68] | R-20 |
-| `ModTabs` | schede della pagina Mod (Elenco, Problemi, Conflitti, Non aggiunte) con il loro numero, agganciate sotto la topbar; frecce, Inizio e Fine da tastiera [D-99] | R-30…R-33 |
+| `ModTabs` | schede della pagina Mod (Elenco, Problemi, Conflitti, Non aggiunte) con il loro numero, agganciate sotto la topbar; frecce, Inizio e Fine da tastiera [D-99]; la scheda aperta sta nell'indirizzo [D-100] | R-30…R-33 |
 | `ModTable` | tabella HTML con ricerca e filtri attive / non caricate / scartate; le ultime due vengono dall'analisi [D-77]; i numeri dei filtri seguono la ricerca [D-99] | R-30 |
 | `ModIssues`, `ModDiscarded`, `ModConflicts` | liste ordinate per impatto o affidabilità, ognuna con la sua ricerca; `ModIssues` ha anche il filtro «Impatto» [D-99]; `ModDiscarded` separa le scartate con motivo dalle non caricate e avvisa se il salvataggio le richiede | R-31…R-33 |
-| `FilterChips`, `SearchField` | filtri a chip (radio nativi) con il numero accanto e campo di ricerca [D-99] | R-30, R-43 |
+| `FilterChips`, `SearchField` | filtri a chip (radio nativi) con il numero accanto [D-99] e campo di ricerca di Material 3 [D-100] | R-30, R-43 |
 | `Log` | pagina Log: legge l'analisi dallo store e il parametro `?mod=`; senza analisi dice di usare «Analizza log» nella Home [D-83] | R-41…R-43 |
-| `LogFilters`, `LogGroupList` | filtri (mod, impatto con «Non classificati», livello, ricerca; i numeri di «Impatto» seguono gli altri tre [D-99]); gruppi per mod e poi per regola, espandibili con `<details>`, con spiegazione, «Cosa fare», esempi e call stack [D-83] | R-41…R-43 |
+| `LogFilters`, `LogGroupList` | filtri (mod, impatto con «Non classificati», livello, ricerca; i numeri di «Impatto» seguono gli altri tre [D-99]; il menu «Mod» elenca le mod che passano ricerca, impatto e livello, con i loro numeri [D-100]); gruppi per mod e poi per regola, espandibili con `<details>`, con spiegazione, «Cosa fare», esempi e call stack [D-83] | R-41…R-43 |
 | `Toast` | avvisi temporanei (es. errore di rete), con `role="status"`: compare a ogni aggiornamento fallito e si chiude dopo 8 s o con ✕ [D-55] | R-05 |
 | `Icon` | icona SVG inline scelta per nome | — |
 
@@ -592,7 +592,7 @@ Il colore non è mai l'unico indicatore: ogni stato ha anche icona ed etichetta 
 - **CSS puro** [D-29]: un file `nome.css` per componente (incapsulamento predefinito di Angular) [D-40], più `src/styles/tokens.css` (variabili) e `src/styles/base.css` (reset, tipografia, classi comuni `.card`, `.badge`, `.btn`). Niente SCSS, niente Tailwind, niente libreria di componenti.
 - **Tema** [D-11]: i valori scuri sono la base in `:root`; sotto `@media (prefers-color-scheme: light)` si ridefiniscono quelli chiari, con `color-scheme: dark light`. Nessun interruttore manuale. Nei componenti non si scrive mai un colore: solo `var(--…)`.
 - **Aspetto** [D-94]: Material Design 3 applicato nel nostro CSS: card con bordo di 1 px, pulsanti a pillola con contorno (pieno il principale), strato di stato al passaggio e alla pressione, voce attiva del menu a pillola.
-- **Spazi e forme**: scala `--space-1…6` (4, 8, 12, 16, 24, 32 px); `--radius` 12 px per card e pannelli, `--radius-sm` 8 px per badge e chip, `--radius-field` 4 px per i campi (alti 44 px, D-95); pulsanti alti 40 px con area di tocco di 48 px.
+- **Spazi e forme**: scala `--space-1…6` (4, 8, 12, 16, 24, 32 px); `--radius` 12 px per card e pannelli, `--radius-sm` 8 px per badge e chip, `--radius-field` 4 px per i campi (alti 44 px, D-95), a contorno con l'etichetta che sale sul bordo (classe `.text-field`, D-100); pulsanti alti 40 px con area di tocco di 48 px.
 - **Tipografia** [D-94, D-99]: Roboto se il dispositivo lo ha, altrimenti il font di sistema, quindi nessun file da scaricare. Scala di Material Design 3, un token `--type-…` per ruolo, usato con `font: var(--type-…)`; nei componenti non si scrive mai una misura del testo (lo controlla `tests/styles/tokens.test.ts`). I campi di testo restano a 16 px, altrimenti iPhone ingrandisce la pagina. Numeri con `font-variant-numeric: tabular-nums`.
 
 | Token | Misura (px) | Peso | Uso |
@@ -604,6 +604,7 @@ Il colore non è mai l'unico indicatore: ogni stato ha anche icona ed etichetta 
 | `--type-label` | 14/20 | 500 | etichette di campi e filtri, intestazioni di tabella, chip, pulsanti, schede |
 | `--type-support` | 14/20 | 400 | testo secondario |
 | `--type-caption` | 12/16 | 500 | badge e note piccole |
+| `--type-field-label` | 12/16 | 400 | etichetta salita sul bordo di un campo (D-100) |
 | `--type-code` | 13/20 | 400 | testo del log (carattere a spaziatura fissa) |
 | `--type-number-small`, `--type-number`, `--type-number-large` | 20/28, 24/32, 28/36 | 400, 400, 500 | numeri e stato negli indicatori e nei grafici |
 - **Icone**: una quindicina di SVG inline scritti da noi nel componente `Icon`; niente font di icone né librerie.
@@ -697,7 +698,7 @@ Regole:
 - **Area dei contenuti**: larghezza massima 1280 px, margine di 24 px (16 su telefono). Nessuno scroll orizzontale a 360 px [R-06].
 - **Riga degli indicatori**: sotto i 900 px due colonne, con l'indicatore dello stato su tutta la riga, come nello schema del telefono; da 900 px CSS Grid `repeat(auto-fit, minmax(180px, 1fr))` (D-57). A 360 px restano 328 px utili, quindi `minmax(180px, 1fr)` darebbe una sola colonna.
 - **Pannelli** [D-67]: da 900 px CSS Grid a due colonne uguali, "Ultimo log" a sinistra e "Mappa" a destra; sotto i 900 px una colonna, con "Ultimo log" prima della Mappa. In M1 c'è solo la Mappa, nella colonna di destra, e quella di sinistra resta vuota (D-67, punto 5); sul telefono la Mappa occupa tutta la larghezza.
-- **Altre pagine**: stesso guscio. Utenti online = un pannello con l'elenco dei giocatori, ognuno con tutti i dati del feed tranne la posizione (veicolo, livelli, AI; D-68): è l'unico posto dove compare l'elenco. Mod = tre indicatori (presenti, attive, scartate) e quattro schede agganciate sotto la topbar, Elenco, Problemi, Conflitti e Non aggiunte, ognuna con il suo numero (D-99): Elenco ha la tabella; le altre tre le liste dell’analisi, con «Analisi del log delle HH:mm · file» sopra, e senza analisi rimandano ad «Analizza log» nella Home. Log = filtri e gruppi espandibili.
+- **Altre pagine**: stesso guscio. Utenti online = un pannello con l'elenco dei giocatori, ognuno con tutti i dati del feed tranne la posizione (veicolo, livelli, AI; D-68): è l'unico posto dove compare l'elenco. Mod = quattro schede agganciate sotto la topbar, Elenco, Problemi, Conflitti e Non aggiunte, ognuna con il suo numero (D-99, D-100): Elenco ha la tabella; le altre tre le liste dell’analisi, con «Analisi del log delle HH:mm · file» sopra, e senza analisi rimandano ad «Analizza log» nella Home. Log = filtri e gruppi espandibili.
 
 Indicatori della Home:
 
@@ -706,7 +707,7 @@ Indicatori della Home:
 | Stato | etichetta dello stato (§9.4) | in gioco "Acceso alle HH:mm" (se noto, anche dall'analisi: D-82); negli altri stati la nota dello stato (D-67) | `status`, analisi |
 | Giocatori | `5 / 8` | "Nessun giocatore connesso" se zero | `status` |
 | Ping | `23 ms` | "dal server del sito" e metodo (`tcp` o `feed`) [R-13] | `status.ping` |
-| Mod attive | `1001` | "nel salvataggio"; il confronto con le mod aggiunte dal server è nella pagina Mod (R-30) | `status.activeModCount` |
+| Mod attive | `1001` | "nel salvataggio" (R-30) | `status.activeModCount` |
 | Errori nel log | numero di messaggi ad alto impatto; 0 prima di un'analisi (D-97) | "Analizzato alle 21:10" oppure "Nessuna analisi: usa Analizza log" | analisi in `sessionStorage` |
 
 ### 9.7 Grafici con Chart.js [D-33]
