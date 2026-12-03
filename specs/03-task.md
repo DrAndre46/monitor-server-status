@@ -316,7 +316,8 @@ Regole:
   - Test: test anti-segreti e test degli header.
   - Dipende da: tutti i task precedenti tranne T-28 (D-87 punto 9, D-90)
 
-- [ ] **T-41 · Rifinitura grafica: Material Design 3 e animazioni**
+- [x] **T-41 · Rifinitura grafica: Material Design 3 e animazioni**
+  - Esito (2026-12-03): colori, forme, testi di Material 3 e animazioni A–K (D-94), con le correzioni di D-96, D-97 e D-102. Verificato con `npm run check` verde e prove in browser; confermato da Andrea il 2026-12-03 (D-106).
   - Requisiti: P-08, D-11, R-06, R-40, D-94
   - File: `src/styles/*`, `src/app/**` (stili, `core/press-effects`, `shared/count-up`, `shared/tractor`, `shared/status-details`, topbar, sidebar, shell, Home), `src/index.html`, `public/*`, `tests/styles/*`
   - Completato quando: colori, forme e testi sono quelli di D-94 in entrambi i temi, con i contrasti verificati dai test; le animazioni A–K funzionano nella build di produzione e restano ferme con «Riduci movimento»; nessuno scorrimento orizzontale a 360 px su nessuna pagina; la CSP non cambia.
@@ -324,7 +325,8 @@ Regole:
   - Dipende da: T-29
   - Corretto dopo la prova su iPhone (D-102): il menu del telefono si chiude toccando il velo e all'apertura il ✕ non resta cerchiato.
 
-- [ ] **T-42 · Gerarchia dei testi secondo uno standard**
+- [x] **T-42 · Gerarchia dei testi secondo uno standard**
+  - Esito (2026-12-03): scala dei testi di Material 3, filtri a chip e «Letto alle HH:mm» (D-99, D-100). Verificato con `npm run check` verde e prove in browser; confermato da Andrea il 2026-12-03 (D-106).
   - Requisiti: P-08, R-06, D-94, D-99
   - File: `src/styles/tokens.css`, `src/styles/base.css`, i CSS dei componenti di tutte le pagine, `02-design.md` §9.5
   - Completato quando: una scala dei testi con nomi (titolo di pagina, titolo di sezione, nome di un elemento, testo, etichetta, secondario, nota), presa dallo standard scelto, sta in token; in tutte le pagine i titoli di sezione si distinguono chiaramente da etichette e testi; i campi di testo restano almeno 16 px (su iPhone un campo più piccolo ingrandisce la pagina); nessuno scorrimento orizzontale a 360 px.
@@ -332,7 +334,8 @@ Regole:
   - Dipende da: T-41
   - Deciso (D-99): scala di Material Design 3; filtri a chip; «Letto alle HH:mm» sotto il titolo «Elenco delle mod».
 
-- [ ] **T-43 · I numeri dei filtri seguono la ricerca**
+- [x] **T-43 · I numeri dei filtri seguono la ricerca**
+  - Esito (2026-12-03): i numeri dei filtri di Mod e Log seguono la ricerca (D-99, D-100). Verificato con `npm run check` verde e prove in browser; confermato da Andrea il 2026-12-03 (D-106).
   - Requisiti: R-30, R-41, R-42, R-43, D-95, D-99
   - File: `src/app/mods/mod-table.*`, `src/app/log/log-view.ts`, `src/app/log/log.ts`, `src/app/log/log-filters.*`
   - Completato quando: nella pagina Mod i numeri di «Attive», «Non caricate» e «Scartate» contano solo le mod che corrispondono alla ricerca; nella pagina Log i numeri del filtro «Impatto» seguono ricerca, mod e livello; i riepiloghi restano coerenti; senza ricerca né filtri i numeri sono quelli di oggi.
@@ -341,7 +344,8 @@ Regole:
   - Nota: la pagina Log ha lo stesso difetto, trovato aprendo questo task.
   - Deciso (D-100): anche i numeri del menu «Mod» del Log seguono ricerca, impatto e livello.
 
-- [ ] **T-44 · «Mod con problemi»: ricerca, filtri e sezione che si trova**
+- [x] **T-44 · «Mod con problemi»: ricerca, filtri e sezione che si trova**
+  - Esito (2026-12-03): schede nella pagina Mod, con ricerca e filtro «Impatto» (D-99…D-101). Verificato con `npm run check` verde e prove in browser; confermato da Andrea il 2026-12-03 (D-106).
   - Requisiti: R-31, R-32, R-33, D-10, D-86, D-99
   - File: `src/app/mods/*`
   - Completato quando: «Mod con problemi» ha una ricerca per titolo o nome tecnico e i filtri scelti, con numeri che seguono la ricerca; la sezione si raggiunge senza cercarla scorrendo; l'elenco resta completo (D-10); i titoli seguono T-42; nessuno scorrimento orizzontale a 360 px.
@@ -351,14 +355,16 @@ Regole:
   - Deciso (D-100): niente frase sull'ordine in «Mod con problemi»; la scheda aperta sta nell'indirizzo.
   - Deciso (D-101): sotto i 600 px nome sopra e numero sotto, con «Escluse» al posto di «Non aggiunte»; da 600 px nome e numero nel pallino sulla stessa riga.
 
-- [ ] **T-45 · Campi di testo di Material 3 con l'etichetta che sale**
+- [x] **T-45 · Campi di testo di Material 3 con l'etichetta che sale**
+  - Esito (2026-12-03): campi di testo e menu a contorno di Material 3, alti 44 px (D-95, D-100). Verificato con `npm run check` verde e prove in browser; confermato da Andrea il 2026-12-03 (D-106).
   - Requisiti: P-08, R-01, R-06, R-30, R-43, D-95, D-100
   - File: `src/styles/tokens.css`, `src/styles/base.css`, `src/app/login/login.*`, `src/app/shared/search-field.*`, `src/app/log/log-filters.*`, `02-design.md` §9.5
   - Completato quando: login, ricerche della pagina Mod, ricerca e menu del Log hanno il campo a contorno di Material 3; l'etichetta sta dentro il campo vuoto e sale sul bordo con il focus o con un valore (anche con il riempimento automatico del browser); i campi sono alti 44 px con testo di 16 px; il nome del campo resta per gli screen reader; a 360 px nessuna etichetta è tagliata e non c'è scorrimento orizzontale.
   - Test: componenti; prova nel browser a 360 e 1280 px, chiaro e scuro.
   - Dipende da: T-42
 
-- [ ] **T-46 · Scorrimento tra le schede della pagina Mod**
+- [x] **T-46 · Scorrimento tra le schede della pagina Mod**
+  - Esito (2026-12-03): le schede della pagina Mod scorrono affiancate, anche col dito, con la barra elastica (D-103). Verificato con `npm run check` verde e prove in browser; confermato da Andrea il 2026-12-03 (D-106).
   - Requisiti: R-06, R-30…R-33, P-08, D-99, D-100, D-101, D-103
   - File: `src/app/mods/*`, `02-design.md` §9.2, §9.6, §9.8
   - Completato quando: cambiando scheda le due sezioni scorrono affiancate e la barra sotto la scheda è elastica; col dito il contenuto segue il tocco e la scheda cambia con un colpo veloce o oltre un terzo della larghezza, altrimenti torna com'era; col mouse non si trascina; lo scorrimento verticale resta com'è; la scheda nuova si legge dall'inizio e sta nell'indirizzo; ricerche e filtri restano; con «Riduci movimento» cambia subito; a 360 px nessuno scorrimento orizzontale.
