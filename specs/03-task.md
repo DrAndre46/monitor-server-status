@@ -380,7 +380,8 @@ Regole:
   - Dipende da: T-29 (T-28 non serve: il rilascio non lo aspetta, D-91)
   - 🔒 Provare V-9 sulla Preview e «Analizza log» in produzione contatta il feed e l'interfaccia GIANTS: serve il permesso di Andrea (P-03). 👤 Il push su `dev` e il merge della PR li decide e li fa Andrea.
 
-- [ ] **T-47 · Rilascio dopo la v1: PR verso `main` e smoke test** 🔒 👤
+- [x] **T-47 · Rilascio dopo la v1: PR verso `main` e smoke test** 🔒 👤
+  - Esito (2026-12-03): `npm audit` senza vulnerabilità; `release/v1.1` (`1bcbfcb`: `dev` a `24da6fc` più il commit che lascia solo ciò che serve, D-104) pushato dopo il via di Andrea e provato su una copia estratta (`npm ci`, build identico a quello di `dev`, controllo dei tipi). La PR `release/v1.1` → `main` l'ha unita Andrea con un merge commit: **`main` = `5152707`**, albero uguale a `release/v1.1`. Su `dev` `main` è registrato con `git merge -s ours origin/main` (`71eb239`, nessun file cambiato). Prova in produzione fatta e confermata da Andrea il 2026-12-03.
   - Requisiti: P-11, D-64, D-93, D-104, D-106
   - File: `package-lock.json` (librerie di sviluppo, D-106), branch `release/v1.1` con la PR verso `main` (D-104), questo file
   - Completato quando: `npm audit` non segnala vulnerabilità; una copia estratta del branch di rilascio passa `npm ci`, build e controllo dei tipi e contiene solo i file di D-104; la PR `release/v1.1` → `main` è aperta quando Andrea lo chiede e la unisce Andrea da GitHub con un merge commit; in produzione lo smoke test passa (accesso, Home con «Analizza log», Utenti online, Mod con le schede e lo scorrimento, Log, installazione sul telefono, uscita, header e grafici con la CSP); dopo il rilascio `dev` registra `main` con `git merge -s ours origin/main`.
