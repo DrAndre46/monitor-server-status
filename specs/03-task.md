@@ -321,6 +321,7 @@ Regole:
   - Completato quando: colori, forme e testi sono quelli di D-94 in entrambi i temi, con i contrasti verificati dai test; le animazioni A–K funzionano nella build di produzione e restano ferme con «Riduci movimento»; nessuno scorrimento orizzontale a 360 px su nessuna pagina; la CSP non cambia.
   - Test: contrasti dei token, effetti sui pulsanti, numeri che salgono, scheda dei dettagli, barra di avanzamento, grafico.
   - Dipende da: T-29
+  - Corretto dopo la prova su iPhone (D-102): il menu del telefono si chiude toccando il velo e all'apertura il ✕ non resta cerchiato.
 
 - [ ] **T-42 · Gerarchia dei testi secondo uno standard**
   - Requisiti: P-08, R-06, D-94, D-99
