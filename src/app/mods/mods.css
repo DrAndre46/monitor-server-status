@@ -7,6 +7,43 @@
   min-width: 0;
 }
 
+/* Le sezioni delle schede stanno una sull'altra e TabPager le fa scorrere affiancate (D-103). L'area
+   arriva ai bordi dei contenuti, così scorrono da un lato all'altro, e scende fin quasi in fondo allo
+   schermo, così si può trascinare anche sotto una lista corta */
+.pager {
+  --pager-gap: calc(var(--content-padding, 1rem) * 2);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  min-height: calc(100dvh - 12rem);
+  margin-inline: calc(var(--content-padding, 1rem) * -1);
+  padding-inline: var(--content-padding, 1rem);
+  /* In verticale scorre il browser, in orizzontale decide TabPager */
+  touch-action: pan-y pinch-zoom;
+}
+
+/* Pagina ingrandita: il dito la sposta in ogni direzione (P-08) */
+.pager.zoomed {
+  touch-action: auto;
+}
+
+.pager.sliding {
+  overflow-x: clip;
+}
+
+.pager > [role='tabpanel'] {
+  display: flex;
+  flex-direction: column;
+  grid-area: 1 / 1;
+  align-self: start;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+.pager > [role='tabpanel'][hidden] {
+  display: none;
+}
+
 /* Ora e file dell'analisi sopra le sue liste, come nell'intestazione del pannello della pagina Log */
 .analysis-info {
   color: var(--text-muted);

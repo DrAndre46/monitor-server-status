@@ -109,4 +109,30 @@ describe('ModTabs (D-99)', () => {
     expect(chosen).toEqual([]);
     expect(event.defaultPrevented).toBe(false);
   });
+
+  it('durante il passaggio muove una barra sola e poi torna quella della scheda aperta (D-103)', async () => {
+    const { fixture } = await render();
+    const host = fixture.nativeElement as HTMLElement;
+    const bar = host.querySelector('[role="tablist"]') as HTMLElement;
+    const indicator = host.querySelector('.indicator') as HTMLElement;
+    // jsdom non impagina: si danno le misure di nome e numero delle prime due schede
+    const boxes = [
+      [10, 50],
+      [110, 170],
+    ];
+    boxes.forEach(([left, right], index) => {
+      const content = tabs(fixture)[index]?.querySelector('.content') as HTMLElement;
+      content.getBoundingClientRect = () => ({ left, right }) as DOMRect;
+    });
+    expect(indicator.hidden).toBe(true);
+
+    fixture.componentInstance.showMotion({ from: 'elenco', to: 'problemi', progress: 0 });
+    expect(indicator.hidden).toBe(false);
+    expect(bar.classList).toContain('moving');
+    expect([indicator.style.left, indicator.style.width]).toEqual(['10px', '40px']);
+
+    fixture.componentInstance.showMotion(null);
+    expect(indicator.hidden).toBe(true);
+    expect(bar.classList).not.toContain('moving');
+  });
 });

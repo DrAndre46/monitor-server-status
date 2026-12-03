@@ -292,16 +292,19 @@ describe('Mods', () => {
     it('nelle schede dell’analisi dice da quale analisi vengono le liste: ora e file (R-05)', async () => {
       analysis.set(sampleAnalysis({ analyzedAt: new Date(2026, 10, 12, 21, 8).toISOString() }));
       const fixture = await openPage();
-      const info = root(fixture).querySelector('.analysis-info') as HTMLElement;
-      expect(info.hidden).toBe(true);
+      const lines = Array.from(root(fixture).querySelectorAll('.analysis-info'));
 
-      tab(fixture, 'problemi').click();
-      await fixture.whenStable();
-
-      expect(info.hidden).toBe(false);
-      expect(info.textContent?.trim()).toBe(
-        'Analisi del log delle 21:08 · log_2026-11-12_18-58-59.txt',
-      );
+      // Una in cima a ognuna delle tre schede dell'analisi, così scorre con lei (D-103); «Elenco» non l'ha
+      expect(lines.map((line) => line.closest('[role="tabpanel"]')?.id)).toEqual([
+        'mod-panel-problemi',
+        'mod-panel-conflitti',
+        'mod-panel-non-aggiunte',
+      ]);
+      for (const line of lines) {
+        expect(line.textContent?.trim()).toBe(
+          'Analisi del log delle 21:08 · log_2026-11-12_18-58-59.txt',
+        );
+      }
     });
 
     it('le liste seguono l’analisi: dopo una nuova analisi si aggiornano senza altre richieste', async () => {

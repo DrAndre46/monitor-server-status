@@ -6,7 +6,6 @@ import {
   DOCUMENT,
   DestroyRef,
   computed,
-  effect,
   inject,
   signal,
 } from '@angular/core';
@@ -22,8 +21,9 @@ import { ModConflicts } from './mod-conflicts';
 import { ModDiscarded } from './mod-discarded';
 import { ModIssues } from './mod-issues';
 import { ModTable, NO_ANALYSIS } from './mod-table';
-import { ModTabs, type ModsTab, type TabItem } from './mod-tabs';
+import { ModTabs, TAB_ORDER, type ModsTab, type TabItem } from './mod-tabs';
 import { issueRows } from './mod-view';
+import { TabPager } from './tab-pager';
 
 const MODS_URL = '/api/mods';
 
@@ -49,7 +49,8 @@ function errorMessage(error: unknown): string {
  * Pagina Mod (R-30…R-33, 02-design.md §9.1) a schede (D-99): la tabella delle mod con ricerca e stato, e le tre
  * liste dell'ultima analisi del log (mod con problemi, possibili conflitti, mod non aggiunte). Senza analisi le
  * tre schede rimandano alla Home. La scheda aperta sta nell'indirizzo (`/mod?scheda=problemi`, D-100): tornando
- * indietro o ricaricando si resta lì, mentre dal menu si apre «Elenco».
+ * indietro o ricaricando si resta lì, mentre dal menu si apre «Elenco». Le sezioni scorrono affiancate
+ * (TabPager, D-103).
  * Chiede `/api/mods` una volta all'apertura, solo con la scheda visibile, senza polling: le mod cambiano
  * solo al riavvio del server (D-77, R-04). Le liste leggono l'analisi dallo store e non fanno richieste (D-82).
  */
@@ -64,6 +65,7 @@ function errorMessage(error: unknown): string {
     NgTemplateOutlet,
     Panel,
     RouterLink,
+    TabPager,
   ],
   templateUrl: './mods.html',
   styleUrl: './mods.css',
@@ -81,6 +83,7 @@ export class Mods {
   // Ultima analisi del log, fatta dalla Home (T-23): problemi, conflitti, non caricate e scartate vengono da lì (D-77)
   protected readonly analysis = inject(AnalysisStore).analysis;
   protected readonly noAnalysis = NO_ANALYSIS;
+  protected readonly order = TAB_ORDER;
 
   /** «Analisi del log delle 21:08 · log_….txt»: l'ora dell'ultimo dato è sempre in vista (R-05, P-09). */
   protected readonly analyzedLabel = computed(() => {
@@ -132,14 +135,6 @@ export class Mods {
     });
     if (this.isVisible()) this.load();
     else this.document.addEventListener('visibilitychange', onVisibilityChange);
-
-    // Cambiando scheda, anche dal menu, la nuova si legge dall'inizio (D-99, D-100)
-    let shown: ModsTab | undefined;
-    effect(() => {
-      const tab = this.tab();
-      if (shown !== undefined && shown !== tab) this.scrollToTop();
-      shown = tab;
-    });
   }
 
   /** Prima lettura e «Riprova». L'errore precedente resta finché una lettura non riesce. */
@@ -173,11 +168,6 @@ export class Mods {
       queryParamsHandling: 'merge',
       replaceUrl: true,
     });
-  }
-
-  private scrollToTop(): void {
-    const view = this.document.defaultView;
-    if (view && view.scrollY > 0) view.scrollTo({ top: 0 });
   }
 
   private isVisible(): boolean {

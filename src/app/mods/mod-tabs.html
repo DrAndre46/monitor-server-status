@@ -1,4 +1,4 @@
-<div class="tabs" role="tablist" aria-label="Sezioni della pagina Mod">
+<div #bar class="tabs" role="tablist" aria-label="Sezioni della pagina Mod">
   @for (tab of tabs(); track tab.id; let index = $index) {
   <button
     #button
@@ -28,4 +28,6 @@
     </span>
   </button>
   }
+  <!-- La barra che si muove tra una scheda e l'altra; a riposo la disegna la scheda aperta -->
+  <span #indicator class="indicator" aria-hidden="true" hidden></span>
 </div>
