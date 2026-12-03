@@ -315,6 +315,13 @@ Regole:
   - Test: test anti-segreti e test degli header.
   - Dipende da: tutti i task precedenti tranne T-28 (D-87 punto 9, D-90)
 
+- [ ] **T-41 · Rifinitura grafica: Material Design 3 e animazioni**
+  - Requisiti: P-08, D-11, R-06, R-40, D-94
+  - File: `src/styles/*`, `src/app/**` (stili, `core/press-effects`, `shared/count-up`, `shared/tractor`, `shared/status-details`, topbar, sidebar, shell, Home), `src/index.html`, `public/*`, `tests/styles/*`
+  - Completato quando: colori, forme e testi sono quelli di D-94 in entrambi i temi, con i contrasti verificati dai test; le animazioni A–K funzionano nella build di produzione e restano ferme con «Riduci movimento»; nessuno scorrimento orizzontale a 360 px su nessuna pagina; la CSP non cambia.
+  - Test: contrasti dei token, effetti sui pulsanti, numeri che salgono, scheda dei dettagli, barra di avanzamento, grafico.
+  - Dipende da: T-29
+
 - [x] **T-40 · Rilascio v1: V-9 sulla Preview, PR verso `main` e smoke test** 🔒 👤
   - Esito (2026-11-17): V-9 provata da Andrea sulla Preview di `dev` e chiusa (la CSP è attiva, i grafici si disegnano, in Console solo il blocco della barra `vercel.live`, che esiste solo sulle Preview). Il branch `release/v1` (`dbcb3c2`: `dev` a `f617a8b` più un commit che toglie `specs/`, `tests/`, `scripts/` e `.github/` e aggiorna il `CLAUDE.md` di pubblicazione, D-64, D-73) è stato pushato dopo il via di Andrea; provato su una copia estratta (`typecheck`, `lint`, `format:check`, `build`). La PR `release/v1` → `main` l'ha aperta e unita Andrea con un merge commit: **`main` = `9664060`** (genitori `e36f9b8` e `dbcb3c2`, albero uguale a `release/v1`). Smoke test in produzione fatto da Andrea (deploy pronto, accesso, Home con «Analizza log», Utenti online, Mod, Log, «Esci», header CSP e Console): tutti i punti passati. Su `dev` `main` è registrato con `git merge -s ours origin/main` (`1bf20a0`, nessun file cambiato). Rilascio senza T-28 (D-91): gli stati «In avvio» e «Partita ferma» restano provvisori. Confermato da Andrea il 2026-11-17.
   - Requisiti: P-11, V-9, D-64, D-73, D-87, D-90
@@ -341,6 +348,7 @@ Log (UI)     T-22 + T-37 + T-33 → T-23 → T-24
 Mod          T-10 + T-19 → T-25;  T-22 → T-26;  T-25 + T-26 + T-24 → T-27
 Avvio        T-16 + T-12 + campione V-1 → T-28
 Chiusura     tutti tranne T-28 → T-29 (sicurezza e accessibilità);  T-29 → T-40 (rilascio v1, D-90, D-91);  T-28 resta bloccato da V-1 e si fa dopo il rilascio (D-91)
+Rifinitura   T-29 → T-41 (D-94)
 ```
 
 ## Checklist del primo deploy (T-15, T-16)

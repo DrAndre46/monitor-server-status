@@ -544,6 +544,9 @@ Tutti i componenti sono `standalone` e scritti in HTML e CSS nostri [D-29, D-28]
 | `StartupPanel` | avanzamento dell'avvio: barra, fase, tempo trascorso; visibile solo in `IN_AVVIO` | R-10 |
 | `ServerSummary` | pannello "Mappa": immagine a tutta larghezza e, sotto il sottotitolo "Partita", nome, mappa e versione [D-67] | R-12 |
 | `PingBadge` | ms e metodo | R-13 |
+| `CountUp` | numero che sale fino al valore (§9.8) | R-14 |
+| `StatusDetails` | dettagli dello stato a tutto schermo, aperti dalla scheda «Stato» (§9.8) | R-10, R-11 |
+| `Tractor` | disegno del trattore nella scheda «Stato» in «In gioco» (§9.8) | R-10 |
 | `FreshnessBadge` | "aggiornato alle HH:mm" / "non aggiornato" | R-05 |
 | `ChartCanvas` | disegna un grafico Chart.js a partire da una configurazione (§9.7) | R-14 |
 | `LogSummaryPanel` | pannello "Ultimo log": pulsante di analisi, riga dell'analisi, totali per impatto (grafico), 3 mod peggiori (grafico), 3 problemi più frequenti, link al Log [D-69] | R-14 |
@@ -582,33 +585,35 @@ Durante l'avvio compare sotto la riga lo `StartupPanel`, a tutta larghezza: barr
 
 Il colore non è mai l'unico indicatore: ogni stato ha anche icona ed etichetta [P-08].
 
-### 9.5 Stile [D-29, D-32, D-11]
+### 9.5 Stile [D-29, D-94, D-11]
 
 - **CSS puro** [D-29]: un file `nome.css` per componente (incapsulamento predefinito di Angular) [D-40], più `src/styles/tokens.css` (variabili) e `src/styles/base.css` (reset, tipografia, classi comuni `.card`, `.badge`, `.btn`). Niente SCSS, niente Tailwind, niente libreria di componenti.
-- **Tema** [D-11, D-32]: i valori scuri sono la base in `:root`; sotto `@media (prefers-color-scheme: light)` si ridefiniscono quelli chiari, con `color-scheme: dark light`. Nessun interruttore manuale. Nei componenti non si scrive mai un colore: solo `var(--…)`.
-- **Aspetto** [D-32]: card con bordo di 1 px e senza ombre pesanti, densità media, accento verde campagna. L'ispirazione sono dashboard come Vercel, Linear e Grafana, senza copiarne il disegno.
-- **Spazi e forme**: scala `--space-1…6` (4, 8, 12, 16, 24, 32 px); `--radius` 10 px per card e pannelli, 6 px per badge e pulsanti.
-- **Tipografia**: font di sistema (`system-ui`), quindi nessun file da scaricare; numeri degli indicatori con `font-variant-numeric: tabular-nums`.
+- **Tema** [D-11]: i valori scuri sono la base in `:root`; sotto `@media (prefers-color-scheme: light)` si ridefiniscono quelli chiari, con `color-scheme: dark light`. Nessun interruttore manuale. Nei componenti non si scrive mai un colore: solo `var(--…)`.
+- **Aspetto** [D-94]: Material Design 3 applicato nel nostro CSS: card con bordo di 1 px, pulsanti a pillola con contorno (pieno il principale), strato di stato al passaggio e alla pressione, voce attiva del menu a pillola.
+- **Spazi e forme**: scala `--space-1…6` (4, 8, 12, 16, 24, 32 px); `--radius` 12 px per card e pannelli, `--radius-sm` 8 px per badge e chip, `--radius-field` 4 px per i campi (alti 56 px); pulsanti alti 40 px con area di tocco di 48 px.
+- **Tipografia**: Roboto se il dispositivo lo ha, altrimenti il font di sistema, quindi nessun file da scaricare; pulsanti 14 px medio, titolo della topbar 22 px; numeri degli indicatori con `font-variant-numeric: tabular-nums`.
 - **Icone**: una quindicina di SVG inline scritti da noi nel componente `Icon`; niente font di icone né librerie.
 - **Layout**: mobile-first con CSS Grid, media query e container query; il CDK di Angular non serve.
 
-Token di colore. I valori sono indicativi e si rifiniscono in T-31; i contrasti sono già calcolati: ogni colore di testo e di stato ha almeno 4,5:1 su `--bg`, `--surface` e `--surface-raised` in entrambi i temi (P-08), da riverificare in T-29.
+Token di colore [D-94]: ruoli di Material Design 3 esportati da Material Theme Builder (sorgente `#166534`); blu e giallo dalle tavolozze di `@angular/material`. Ogni colore di testo e di stato ha almeno 4,5:1 su `--bg`, `--surface` e `--surface-raised` in entrambi i temi (P-08): lo controlla `tests/styles/tokens.test.ts`.
 
-| Token | Scuro | Chiaro | Uso |
+| Token | Scuro | Chiaro | Uso (ruolo M3) |
 |---|---|---|---|
-| `--bg` | `#0d1210` | `#f4f7f5` | sfondo della pagina |
-| `--surface` | `#141b17` | `#ffffff` | card e pannelli |
-| `--surface-raised` | `#1b2520` | `#eef2ef` | hover, intestazioni di tabella |
-| `--border` | `#2a3730` | `#d5ded8` | bordi decorativi di 1 px |
-| `--text` | `#e8efe9` | `#14201a` | testo |
-| `--text-muted` | `#9fb0a5` | `#4f6057` | testo secondario e bordi dei campi di input |
-| `--accent` | `#4ade80` | `#166534` | voce attiva, pulsante principale |
-| `--accent-on` | `#052e16` | `#ffffff` | testo sul colore d'accento |
-| `--status-playing` | `#4ade80` | `#166534` | In gioco |
-| `--status-waiting` | `#60a5fa` | `#1d4ed8` | In attesa |
-| `--status-starting` | `#fbbf24` | `#9a5b00` | In avvio |
-| `--status-stopped` | `#9fb0a5` | `#4f6057` | Partita ferma |
-| `--status-unreachable` | `#f87171` | `#b91c1c` | Irraggiungibile |
+| `--bg`, `--surface` | `#101510` | `#f6fbf3` | sfondo e card (surface) |
+| `--surface-raised` | `#1c211c` | `#ebefe7` | topbar, hover, intestazioni (surface container) |
+| `--border` | `#414941` | `#c1c9be` | bordi decorativi (outline variant) |
+| `--outline` | `#8b938a` | `#717970` | bordi di pulsanti e campi (outline) |
+| `--text` | `#dfe4dc` | `#181d18` | testo (on surface) |
+| `--text-muted` | `#c1c9be` | `#414941` | testo secondario e pulsanti spenti (on surface variant) |
+| `--accent` | `#99d4a3` | `#326941` | pulsanti, voce attiva (primary) |
+| `--accent-on` | `#003918` | `#ffffff` | testo sul pulsante pieno (on primary) |
+| `--secondary-container` | `#394b3b` | `#d3e8d2` | voce attiva del menu, binario di avanzamento |
+| `--on-secondary-container` | `#d3e8d2` | `#394b3b` | testo sopra il precedente |
+| `--status-playing` | = `--accent` | = `--accent` | In gioco |
+| `--status-waiting` | `#bec2ff` | `#343dff` | In attesa |
+| `--status-starting` | `#cdcd00` | `#626200` | In avvio |
+| `--status-stopped` | = `--text-muted` | = `--text-muted` | Partita ferma |
+| `--status-unreachable` | `#ffb4ab` | `#ba1a1a` | Irraggiungibile (error) |
 | `--impact-high` | = `--status-unreachable` | = `--status-unreachable` | impatto alto |
 | `--impact-medium` | = `--status-starting` | = `--status-starting` | impatto medio |
 | `--impact-low` | = `--status-waiting` | = `--status-waiting` | impatto basso |
@@ -674,7 +679,7 @@ Telefono (sotto i 900 px, 360 px minimo):
 
 Regole:
 - **Sidebar**: larga 232 px, fissa a sinistra. Sotto i 900 px sparisce e il pulsante ☰ della topbar apre un `<dialog>` modale con le stesse voci: l'elemento nativo gestisce già focus e tasto Esc. Il menu si chiude quando si sceglie una voce o con il pulsante ✕ "Chiudi il menu", che serve sui telefoni senza tasto Esc (D-50).
-- **Topbar**: sempre visibile in alto; contiene l'ultimo controllo (R-05), "Aggiorna ora" ed "Esci" (R-03), quindi questi tre controlli sono raggiungibili da ogni pagina. Se l'uscita non riesce si resta sulla pagina e sotto la topbar compare "Uscita non riuscita: riprova." (D-50). «Aggiorna ora» spento usa `aria-disabled` e non `disabled`, come «Analizza log» (§9.2): il focus non si perde (D-89). Su telefono il titolo della pagina va a capo su due righe invece di accorciarsi con i puntini (D-60); i pulsanti sono da 32 px e il titolo da 18 px, da 900 px in su da 44 px e 20 px (D-61).
+- **Topbar**: sempre visibile in alto; contiene l'ultimo controllo (R-05), "Aggiorna ora" ed "Esci" (R-03), quindi questi tre controlli sono raggiungibili da ogni pagina. Se l'uscita non riesce si resta sulla pagina e sotto la topbar compare "Uscita non riuscita: riprova." (D-50). «Aggiorna ora» spento usa `aria-disabled` e non `disabled`, come «Analizza log» (§9.2): il focus non si perde (D-89). Il titolo, 22 px, va a capo su due righe invece di accorciarsi con i puntini (D-60); i pulsanti sono alti 40 px; sul telefono «Esci» mostra la sola icona, con il nome per gli screen reader, e a 360 px «Utenti online» sta su una riga (D-94).
 - **Area dei contenuti**: larghezza massima 1280 px, margine di 24 px (16 su telefono). Nessuno scroll orizzontale a 360 px [R-06].
 - **Riga degli indicatori**: sotto i 900 px due colonne, con l'indicatore dello stato su tutta la riga, come nello schema del telefono; da 900 px CSS Grid `repeat(auto-fit, minmax(180px, 1fr))` (D-57). A 360 px restano 328 px utili, quindi `minmax(180px, 1fr)` darebbe una sola colonna.
 - **Pannelli** [D-67]: da 900 px CSS Grid a due colonne uguali, "Ultimo log" a sinistra e "Mappa" a destra; sotto i 900 px una colonna, con "Ultimo log" prima della Mappa. In M1 c'è solo la Mappa, nella colonna di destra, e quella di sinistra resta vuota (D-67, punto 5); sul telefono la Mappa occupa tutta la larghezza.
@@ -707,6 +712,24 @@ Indicatori della Home:
 - **Accessibilità**: un `<canvas>` non è leggibile da uno screen reader, quindi accanto a ogni grafico c'è una legenda HTML con etichette e numeri (es. "Alto 212 · Medio 148 · Basso 390") e il canvas ha `role="img"` con un `aria-label` riassuntivo. Il colore non è l'unico indicatore [P-08, P-09].
 - **Test**: la configurazione di ogni grafico esce da una funzione pura (es. `buildImpactChart(totals)`), che si prova con Vitest senza canvas [P-07]; il disegno si controlla a mano.
 - **CSP**: Chart.js disegna su canvas e non richiede script, stili esterni né `eval`: con la CSP di §6.3 i due grafici si disegnano, il tooltip funziona e non ci sono violazioni (provato in locale il 2026-11-16, D-87). V-9 è chiusa: Andrea l'ha provata anche sulla Preview di Vercel il 2026-11-17 (la CSP blocca solo la barra di feedback di Vercel, che esiste solo sulle Preview).
+
+### 9.8 Animazioni [D-94]
+
+Durate e curve di Material Design 3 stanno in `tokens.css` (`--motion-*`, `--ease-*`, `--spring-*`). Con «Riduci movimento» tutto resta fermo: una regola in `base.css` per il CSS, e il codice TypeScript lo controlla prima di animare.
+
+| | Animazione | Dove | Come |
+|---|---|---|---|
+| A | onda dal punto toccato e strato di stato | tutti i pulsanti `.btn` | un solo ascoltatore `pointerdown` (`core/press-effects`) e CSS |
+| B | gli indicatori entrano in sequenza (400 ms, 70 ms l'uno dall'altro) | Home | CSS |
+| C | dissolvenza della pagina che esce, entrata che cresce appena | cambio di rotta | `withViewTransitions()` e CSS; senza supporto del browser la pagina cambia subito |
+| D | il menu scorre da sinistra e lo sfondo si vela | menu del telefono | CSS (`@starting-style`) |
+| E | barra di avanzamento continua | pannello «Ultimo log» durante l'analisi | CSS, `role="progressbar"` |
+| F | il pallino pulsa due volte | scheda «Stato» in «In gioco» | CSS |
+| G | i numeri salgono; la ciambella si chiude con un rimbalzo | indicatori e «Ultimo log» | `CountUp` e le opzioni di Chart.js |
+| H | il pulsante premuto si squadra e rimbalza (molla veloce) | tutti i pulsanti `.btn` | CSS e la classe messa da A |
+| I | forma che muta mentre l'analisi è in corso | «Analizza log» | CSS |
+| J | la scheda si allarga fino a riempire lo schermo | scheda «Stato» → dettagli (`StatusDetails`, un `<dialog>`) | `clip-path` dal riquadro della scheda (molla lenta) |
+| K | il trattore entra e parcheggia in meno di 5 s | scheda «Stato» in «In gioco» | SVG proprio e CSS |
 
 ---
 
