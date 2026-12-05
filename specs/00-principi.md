@@ -16,7 +16,8 @@ Vincoli non negoziabili di FS25 Monitor. Un requisito, un design o un task che n
 - Solo: feed HTTP dell'interfaccia web GIANTS (con il suo codice), pagina dei log della stessa interfaccia con il login admin (D-36), connessione TCP alla porta di gioco per il ping.
 - Nessun FTP o SFTP (D-37).
 - Nessuno scraping del pannello di BisectHosting né di altre pagine web. L'unica pagina letta come HTML è quella dei log dell'interfaccia GIANTS (D-36).
-- Nessun contatto con server, feed o interfaccia GIANTS durante lo sviluppo senza permesso esplicito di Andrea.
+- Scrittura: solo le richieste di P-12 (D-108). L'API del pannello Bisect non è una fonte ammessa (D-113).
+- Nessun contatto con server, feed o interfaccia GIANTS durante lo sviluppo senza permesso esplicito di Andrea: le prove dei comandi si fanno a partita ferma, senza giocatori, con l'ok di Andrea e di Davide.
 
 ## P-04 · Segreti solo lato server
 - `FEED_TOKEN`, `GIANTS_WEB_USER`, `GIANTS_WEB_PASSWORD`, `AUTH_USER`, `AUTH_PASSWORD`, il segreto di firma della sessione e la configurazione del server (indirizzo e porte comprese) stanno solo in variabili d'ambiente: `.env` in locale (escluso da git) ed Environment Variables su Vercel.
@@ -24,10 +25,11 @@ Vincoli non negoziabili di FS25 Monitor. Un requisito, un design o un task che n
 - Il browser non chiama mai il feed né l'interfaccia GIANTS, nemmeno per l'immagine della mappa: tutto passa dalle funzioni in `/api`.
 - Un file `.env.example` elenca i nomi delle variabili senza valori.
 
-## P-12 · Sola lettura sul server di gioco
-- L'account admin dell'interfaccia GIANTS può fermare il server e cancellare i log (D-36): il sito non deve mai poterlo fare.
-- Il client dell'interfaccia GIANTS ammette solo una lista chiusa di richieste di lettura (§6.4 del design); non esiste una funzione generica "invia richiesta".
-- Mai `delete_log`, mai avvio, arresto o modifica della configurazione. Un test lo verifica.
+## P-12 · Scrittura controllata sul server di gioco
+- Il sito può inviare all'interfaccia GIANTS solo le richieste di una lista chiusa (§6.5 del design), costruite da modelli fissi nel modulo `server/sources/giants-control.ts`. Non esiste una funzione generica "invia richiesta" (D-108, D-109).
+- Ogni azione richiede sessione valida, metodo POST, controllo di `Origin` e la conferma dell'utente; i comandi funzionano solo in Production (D-112).
+- Il sito non modifica le impostazioni della partita (`save_settings`) e non cancella i log (`delete_log`): il testo `delete_log` non compare mai nel codice di produzione. Un test lo verifica.
+- La lettura (login e pagina dei log, §6.4) resta separata in `server/sources/giants-web.ts`.
 
 ## P-05 · Accesso riservato
 - Tutto il sito e tutte le API, tranne login e logout, richiedono una sessione valida (D-02, D-03).

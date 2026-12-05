@@ -36,7 +36,7 @@ Leggi sempre, in quest'ordine, contesto e flusso:
 ## Sicurezza (P-03, P-04, P-12)
 - Mai segreti nel codice, nelle spec, nei log, nei commit, nelle PR o in chat: solo variabili d'ambiente (`.env` fuori da git; `.env.example` con i soli nomi). In particolare mai la password admin GIANTS.
 - Nessun contatto con il server di gioco, il feed o l'interfaccia GIANTS senza permesso esplicito di Andrea (task con 🔒).
-- Sola lettura sul server di gioco: mai `delete_log`, avvio, arresto o modifica della configurazione.
+- Scrittura sul server di gioco solo dalla lista chiusa di `02-design.md` §6.5, nel modulo `server/sources/giants-control.ts`, e solo dopo l'approvazione dei task M5 (P-12, D-108…D-113): mai `delete_log`, mai `save_settings`; le prove reali solo a partita ferma, senza giocatori, con l'ok di Andrea e di Davide.
 - Task con 👤: richiedono un'azione di Andrea; non aggirarli.
 
 ## Convenzioni (dettagli in `specs/02-design.md` §13)

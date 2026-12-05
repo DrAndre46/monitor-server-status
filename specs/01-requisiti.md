@@ -214,7 +214,7 @@ Come giocatore voglio capire a colpo d'occhio se posso entrare a giocare.
 
 ### R-40 · Analisi del log su richiesta
 - QUANDO l'utente preme "Analizza log", il sistema DEVE entrare nell'interfaccia GIANTS con l'account admin, leggere il log Game più recente (F-LOG), analizzarlo e mostrare il risultato.
-- Il sistema DEVE usare solo richieste di sola lettura da una lista chiusa (P-12, design §6.4).
+- Per leggere il log il sistema DEVE usare solo richieste di lettura da una lista chiusa (P-12, design §6.4); le scritture sono solo quelle di R-44, R-45 e R-46 (design §6.5).
 - SE l'ultimo clic risale a meno di 60 s prima, ALLORA il sistema DEVE disabilitare il pulsante e mostrare i secondi mancanti (D-07).
 - Mentre l'analisi è in corso, il sistema DEVE mostrare un indicatore di avanzamento.
 - SE l'interfaccia GIANTS non risponde, il login è rifiutato o l'analisi supera il tempo massimo, ALLORA il sistema DEVE mostrare un errore in italiano (senza credenziali né indirizzo) e lasciare visibile l'analisi precedente, se c'è.
@@ -253,6 +253,39 @@ Come giocatore voglio capire a colpo d'occhio se posso entrare a giocare.
 
 ---
 
+## 6b. Comandi del server
+
+### R-44 · Controllo della partita [D-108, D-111, D-112]
+- Il sistema DEVE offrire nel pannello «Stato del server» della Home i pulsanti **Avvia**, **Ferma** e **Riavvia**, abilitati secondo lo stato:
+
+| Stato | Avvia | Ferma | Riavvia |
+|---|---|---|---|
+| Partita ferma | sì | no | no |
+| In attesa di giocatori, In gioco | no | sì | sì |
+| In avvio, Irraggiungibile | no | no | no |
+
+- Ogni azione DEVE aprire un dialogo di conferma con i giocatori online e l'ora dell'ultimo salvataggio; per Ferma e Riavvia DEVE dire che i giocatori verranno disconnessi.
+- Il server DEVE rileggere lo stato prima di agire e rifiutare un'azione incoerente (per esempio Avvia con la partita già in avvio) e una seconda azione entro 60 s dalla precedente.
+- **Avvia** DEVE inviare le impostazioni correnti lette dalla pagina in quel momento, invariate. SE mancano i campi attesi, ALLORA il sistema NON DEVE inviare Start e DEVE mostrare un errore.
+- Dopo l'azione il sistema DEVE mostrare lo stato reale (In avvio con l'avanzamento, R-10). SE un passo fallisce, ALLORA nessun tentativo automatico: per esempio Ferma riuscito e Avvia fallito lasciano «Partita ferma» con il pulsante Avvia e l'errore in italiano, senza credenziali né indirizzo.
+- I comandi DEVONO funzionare solo in Production; in Preview e in locale i pulsanti sono disattivati e il server rifiuta la richiesta.
+- DA VERIFICARE: V-14.
+
+### R-45 · Gestione delle mod [D-109, D-111]
+- Il sistema DEVE permettere, dalla pagina Mod: **Attiva** e **Disattiva** (al massimo 5 mod per volta), **Elimina** e **Installa da ModHub** (per id, per link o scegliendo dal catalogo letto dalla pagina GIANTS, con ricerca per nome).
+- Le quattro azioni DEVONO richiedere la partita ferma; negli altri stati il sistema le disabilita e ne spiega il motivo.
+- Il dialogo DEVE elencare in evidenza le mod usate dal salvataggio (R-32); l'utente può procedere. SE GIANTS rifiuta l'eliminazione perché mod attive dipendono da quella, ALLORA il sistema DEVE mostrare il motivo.
+- Dopo ogni operazione il sistema DEVE rileggere l'elenco e mostrare l'esito reale, poi suggerire l'avvio e, a partita avviata, l'analisi del log per i conflitti (R-40).
+- DA VERIFICARE: V-16.
+
+### R-46 · Caricamento di zip sotto 1 GB [D-110]
+- Il sistema DEVE permettere di caricare uno o più `.zip` fino a 1 GB ciascuno; oltre il limite DEVE dire di caricare il file da GIANTS.
+- Il file passa da un Blob privato e DEVE essere cancellato a fine inoltro, anche in caso di errore. Il sistema DEVE rifiutare un file con lo stesso nome di una mod presente e mostrare avanzamento ed esito.
+- Le mod caricate risultano inattive finché l'utente non le attiva.
+- DA VERIFICARE: V-17.
+
+---
+
 ## 7. Fuori ambito
 
 Non vanno proposti né implementati:
@@ -265,7 +298,8 @@ Non vanno proposti né implementati:
 - multi-server (D-12);
 - cache condivisa tra utenti (D-08, rimandata alla v2);
 - scraping del pannello di BisectHosting (P-03);
-- qualsiasi azione di scrittura sul server GIANTS: cancellare i log, avviare, fermare o configurare la partita (P-12);
+- cancellare i log o modificare le impostazioni della partita (P-12); le sole scritture ammesse sono quelle di R-44, R-45 e R-46 (D-108…D-110);
+- accendere o spegnere la macchina Bisect con l'API del pannello (D-113, rinviato);
 - accesso FTP o SFTP ai file del server (D-37).
 
 ---
@@ -287,3 +321,7 @@ Non vanno proposti né implementati:
 | V-11 | Login dell'interfaccia GIANTS: metodo (GET con parametri nell'indirizzo, o POST), cookie o legame con l'IP, durata della sessione, se un accesso dal sito disconnette Davide | prova reale con permesso di Andrea (T-16) | R-40 |
 | V-12 | Campioni dello stesso momento: feed, salvataggio e log presi a distanza di pochi minuti, con giocatori connessi | Andrea li scarica insieme. **Chiusa, 2026-11-10** (T-35): feed verso le 18:55, salvataggi dopo gli autosave delle 18:40 e delle 19:01, log tra le 18:50 e le 19:05 (ora del log), 4 giocatori connessi | R-20, R-30, R-32 |
 | V-13 | Fuso orario dei timestamp del log (R-41 scriveva CET/CEST) | Andrea ha scaricato i campioni del 10/11 fra le 19:57 e le 20:03 ora italiana (18:57–19:03 UTC); il log arriva alle 19:01 (ultimo `Game saved successfully`). **Verificato, 2026-11-10: timestamp e ora nel nome del file sono in UTC** (scarto entro pochi minuti). `SERVER_TIMEZONE` va impostata a `UTC`; come mostrare gli orari: D-71 | R-11, R-41 |
+| V-14 | Avvia dalla pagina vera: campi presenti nel form di configurazione (nome della partita, password) e risposta dopo Start | prima prova autorizzata, partita ferma e senza giocatori, con l'ok di Andrea e di Davide (T-50) | R-44 |
+| V-15 | L'id numerico del catalogo ModHub coincide con `mod_id` dei link di farming-simulator.com | **Chiusa, 2026-12-05**: Andrea ha confrontato una mod del catalogo con il suo link e coincidono | R-45 |
+| V-16 | Installare da ModHub è una POST `startmoddownload=<id>` e come si vede l'esito (la mod compare tra le inattive) | prova autorizzata con una mod piccola (T-52) | R-45 |
+| V-17 | Inoltro di uno zip a GIANTS in streaming entro i 300 s di una funzione Hobby, velocità verso GIANTS e quote Blob reali | prova con uno zip da 50-100 MB, poi uno più grande (T-53) | R-46 |

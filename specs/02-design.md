@@ -18,7 +18,7 @@ Vercel, regione fra1
               ▼                                      ▼
    Interfaccia web GIANTS (HTTP)              TCP porta di gioco
    · feed, mappa, salvataggio (codice)        (ping)
-   · login admin + pagina dei log (sola lettura)
+   · login admin + pagina dei log (lettura; comandi in §6.5)
 ```
 
 - Il browser parla solo con `/api`. Feed, codice, credenziali admin e indirizzo del server non arrivano mai al client [P-04, R-05, R-12].
@@ -26,7 +26,7 @@ Vercel, regione fra1
 - Le funzioni girano in `fra1`, vicino al nodo di BisectHosting in Germania, quindi latenza bassa [D-01, D-34].
 - Runtime: Node.js, la versione LTS supportata da Vercel, perché `node:net` (TCP) richiede Node e non l'Edge runtime [R-13].
 - Nessun FTP o SFTP: tutto ciò che serve è nell'interfaccia web GIANTS e nella porta di gioco [D-37].
-- L'interfaccia GIANTS è in HTTP semplice: il sito si limita a richieste di sola lettura da una lista chiusa (§6.4) [P-12, D-36].
+- L'interfaccia GIANTS è in HTTP semplice: il sito usa solo richieste da liste chiuse, di lettura (§6.4) e di scrittura (§6.5) [P-12, D-36, D-108].
 
 ### Flussi principali
 
@@ -466,9 +466,9 @@ Senza storage condiviso [D-08] un contatore lato server non è affidabile. Per q
 - **CSP**: niente `unsafe-eval`; `'unsafe-inline'` solo per gli stili, che Angular inietta nei componenti. Per questo la build di produzione non inserisce il CSS critico in `index.html` (`optimization.styles.inlineCritical: false` in `angular.json`): lo script e lo stile inline non passerebbero. Il test `tests/vercel-headers.test.ts` controlla `vercel.json` e `angular.json`.
 - I messaggi di errore e i log di Vercel non includono mai indirizzo del server, URL del feed, token o credenziali (nemmeno nella forma `password=…` di un indirizzo): un helper `redact()` li rimuove [P-04].
 
-### 6.4 Accesso all'interfaccia GIANTS, solo lettura [P-12, D-36, R-40]
+### 6.4 Accesso all'interfaccia GIANTS, lettura [P-12, D-36, R-40]
 
-`server/sources/giants-web.ts` è l'unico modulo che usa le credenziali admin. Non esporta una funzione generica "invia richiesta": ogni funzione costruisce la richiesta da un modello fisso.
+`server/sources/giants-web.ts` è l'unico modulo di lettura che usa le credenziali admin (le scritture stanno in `giants-control.ts`, §6.5). Non esporta una funzione generica "invia richiesta": ogni funzione costruisce la richiesta da un modello fisso.
 
 | Richiesta ammessa | Metodo e percorso | Scopo |
 |---|---|---|
@@ -483,6 +483,33 @@ Senza storage condiviso [D-08] un contatore lato server non è affidabile. Per q
 - Il cookie di sessione GIANTS (`SessionID`, senza scadenza) vive solo nella memoria della funzione: mai nel browser, mai in un file. Si riusa finché risponde, altrimenti si rifà il login: dopo pochi minuti Vercel può usare un'altra istanza, quindi il riuso è solo un'ottimizzazione e ogni analisi deve saper fare login da sola (V-11, D-80). Gli accessi del sito non disturbano chi è nel pannello (V-11, D-80).
 - **Rischio accettato (D-36)**: l'interfaccia è HTTP semplice, quindi utente e password viaggiano in chiaro dal sito al server, e l'account può fermare il server e cancellare i log. Se Davide ottiene da Bisect HTTPS o un utente con meno poteri, si passa a quello senza cambiare il resto.
 - **Test** (`tests/giants-readonly.test.ts`): con `fetch` finto, ogni funzione esportata emette solo richieste della lista; un metodo o un percorso diverso viene rifiutato; una ricerca nel codice di produzione non trova `delete_log`.
+
+### 6.5 Comandi di scrittura [P-12, D-108…D-112, R-44, R-45, R-46]
+
+`server/sources/giants-control.ts` è l'unico modulo che scrive sull'interfaccia GIANTS. Riusa il login di §6.4 (D-78) e, come `giants-web.ts`, non esporta una funzione generica "invia richiesta": ogni funzione costruisce la richiesta da un modello fisso. Metodo sempre `POST`, stesso host, nessun reindirizzamento verso altri host, timeout e limite di risposta come §6.4.
+
+| Funzione | Percorso e campi del corpo | Scopo |
+|---|---|---|
+| `stopServer` | `index.html?lang=en`: `stop_server` | ferma la partita [R-44] |
+| `restartServer` | `index.html?lang=en`: `restart_server` | riavvia la partita [R-44] |
+| `startServer` | `index.html?lang=en`: `start_server` più i campi del form letti dalla pagina (`savegame`, `map_start`, `initialMoney`, `initialLoan`, `economicDifficulty`, `mp_language`, `auto_save_interval`, `stats_interval`, `pause_game_if_empty`, `crossplay_allowed`) rimandati invariati. Se mancano i campi attesi non invia nulla (V-14) | avvia la partita [R-44] |
+| `activateMods` | `index.html?lang=en`: `modactivate_<file>` per ogni mod (al massimo 5) e `activate_mods` | attiva [R-45] |
+| `deactivateMods` | `index.html?lang=en`: `moddeactivate_<file>` per ogni mod (al massimo 5) e `deactivate_mods` | disattiva [R-45] |
+| `deleteMod` | `mods.html?lang=en`: `deleteactive=<file>` oppure `deleteinactive=<file>` | elimina [R-45] |
+| `installFromModHub` | `mods.html?lang=en`: `startmoddownload=<id>`, con `id` numerico (da id o link, V-15) | installa da ModHub, solo a partita ferma [R-45] |
+| `uploadMod` | `mods.html?lang=en`: multipart con `file` e `file_upload`, in streaming | carica uno zip, al massimo 1 GB [R-46] |
+
+- Fuori lista, e quindi rifiutato **prima** di aprire la connessione: qualsiasi altro metodo, percorso o campo. In particolare `save_settings` e `delete_log`: il testo `delete_log` non compare mai nel codice di produzione.
+- Il nome del file di una mod (`<file>`) e l'id si validano con un modello stretto (lettere, cifre, `_`, `-`, `.`, niente `/` né `..`) prima di costruire il corpo.
+- **Protezioni** (D-112), in `server/guards.ts`, applicate dagli endpoint di scrittura prima di toccare GIANTS:
+  1. solo `POST`, sessione valida, `Origin` uguale a quello del sito (altrimenti 403);
+  2. solo in Production: Preview e locale rifiutano ogni comando (`COMMANDS_DISABLED`) e l'interfaccia disattiva i pulsanti;
+  3. stato riletto subito prima di agire (feed e pagina GIANTS): un'azione incoerente con la tabella di R-44 si rifiuta, e le azioni sulle mod richiedono «Partita ferma» (R-45);
+  4. una sola azione al minuto, con un cookie firmato come D-18 (60 s);
+  5. nessun tentativo automatico dopo un errore: l'errore si mostra in italiano, senza credenziali né indirizzo (`redact()`, P-04).
+- **Zip con Vercel Blob privato** (D-110, R-46): `api/mods/upload-token.ts` emette il token di caricamento solo con sessione valida, in Production, con tipo `application/zip` e limite di 1 GB. Il browser carica sul Blob; `api/mods/upload-forward.ts` legge il Blob in streaming, lo inoltra con `uploadMod` e lo cancella a fine inoltro, anche in caso di errore. Il token del Blob sta solo nelle variabili d'ambiente (§8). Quote Hobby: 1 GB di storage, 10 GB di trasferimento e 2.000 operazioni avanzate al mese; l'inoltro entro i 300 s di una funzione Hobby e le quote reali sono da verificare (V-17).
+- **Rischio accettato (D-36 e D-112)**: l'interfaccia resta HTTP semplice e ora la sessione del sito può fermare la partita; la sessione di 30 giorni con dialogo di conferma è mitigata da `Origin`, Production, stato riletto e cooldown.
+- **Test** (`tests/giants-control.test.ts`): con `fetch` finto, ogni funzione emette solo richieste della lista, con il corpo atteso e sempre `POST`; `startServer` non invia nulla se mancano i campi; nomi non validi, metodi e percorsi diversi vengono rifiutati; `save_settings` e `delete_log` non compaiono nel codice di produzione. `tests/guards.test.ts`: `Origin`, Production, stato incoerente e cooldown.
 
 ---
 
@@ -507,6 +534,7 @@ Senza storage condiviso [D-08] un contatore lato server non è affidabile. Per q
 | `GIANTS_WEB_USER`, `GIANTS_WEB_PASSWORD` | account admin dell'interfaccia GIANTS, solo per la pagina dei log (D-36, §6.4) |
 | `GAME_HOST`, `GAME_PORT` | host e porta di gioco, per il ping |
 | `AUTH_USER`, `AUTH_PASSWORD`, `SESSION_SECRET` | `AUTH_PASSWORD`: password di accesso in chiaro, almeno 8 caratteri (D-66) |
+| `BLOB_READ_WRITE_TOKEN` | token dello store Vercel Blob privato, solo per gli zip (D-110, §6.5); solo nelle env di Vercel, mai nel repo [P-04] |
 | `SERVER_TIMEZONE` | `UTC` (fuso dei timestamp e del nome del file del log, V-13) |
 
 Niente variabili per FTP o SFTP (D-37). Nessun valore di questa tabella, indirizzo e porte compresi, è scritto nelle specs o nel codice [P-04].
@@ -588,6 +616,8 @@ Durante l'avvio compare sotto la riga lo `StartupPanel`, a tutta larghezza: barr
 | `IRRAGGIUNGIBILE` | `--status-unreachable` | antenna barrata |
 
 Il colore non è mai l'unico indicatore: ogni stato ha anche icona ed etichetta [P-08].
+
+**Comandi della partita e delle mod [D-111, R-44, R-45]**: i pulsanti Avvia, Ferma e Riavvia stanno nel pannello «Stato del server» della Home, abilitati secondo la tabella di R-44; attiva, disattiva, elimina e installa stanno nella pagina Mod. Ogni azione apre un dialogo semplice (2A) con giocatori online e ora dell'ultimo salvataggio (per le mod, l'elenco di quelle usate dal salvataggio in evidenza); in Preview e in locale i pulsanti sono disattivati con la spiegazione. L'aspetto dei pulsanti e del dialogo è una scelta di design: prima del codice si prepara l'artefatto con le proposte (D-98).
 
 ### 9.5 Stile [D-29, D-94, D-11]
 

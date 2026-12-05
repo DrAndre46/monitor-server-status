@@ -400,6 +400,66 @@ Regole:
 
 ---
 
+## M5 · Comandi del server (D-108…D-113)
+
+Tutti i task con 🔒 scrivono sul server di gioco: si provano solo in produzione, a partita ferma e senza giocatori, con l'ok di Andrea e di Davide. Prima di scrivere il codice dell'aspetto di pulsanti e dialoghi si prepara l'artefatto con le proposte (D-98).
+
+- [ ] **T-49 · Modulo `giants-control.ts`, protezioni e comandi Ferma e Riavvia** 🔒
+  - Requisiti: P-12, R-44, D-108, D-112
+  - File: `server/sources/giants-control.ts`, `server/guards.ts`, `api/server/stop.ts`, `api/server/restart.ts`, pulsanti e dialogo nel pannello «Stato del server» (`src/app/home/`), `tests/giants-control.test.ts`, `tests/guards.test.ts`, `02-design.md` §6.5
+  - Completato quando: la lista di §6.5 è implementata e testata (solo `POST`, corpi fissi, nomi validati); `Origin`, solo Production, stato riletto, cooldown di 60 s e nessun retry sono verificati dai test; Preview e locale rifiutano i comandi e i pulsanti sono disattivati; Ferma e Riavvia seguono la tabella di R-44 e il dialogo mostra giocatori e ultimo salvataggio; nessun segreto nei log né in `delete_log`/`save_settings` nel codice di produzione.
+  - Test: unitari con `fetch` finto e di componente; nessuna richiesta reale.
+  - Dipende da: T-16, T-48
+  - 🔒 La prova reale (partita ferma, senza giocatori) contatta l'interfaccia GIANTS: serve il permesso di Andrea (P-03). 👤 Vedi T-54. Push su `dev` solo su via di Andrea.
+
+- [ ] **T-50 · Comando Avvia** 🔒
+  - Requisiti: R-44, V-14, D-108
+  - File: `server/sources/giants-control.ts` (`startServer`), `api/server/start.ts`, pannello «Stato del server», test
+  - Completato quando: Avvia legge i campi correnti del form e li rimanda invariati; se mancano non invia nulla e mostra l'errore; dopo l'azione compare «In avvio» con l'avanzamento (R-10); prima prova reale con la partita ferma chiude V-14 (campi nome partita e password).
+  - Test: unitari con `fetch` finto sui campioni a partita ferma; prova reale manuale.
+  - Dipende da: T-49
+  - 🔒 La prova reale avvia la partita: serve il permesso di Andrea e di Davide. 👤 Vedi T-54.
+
+- [ ] **T-51 · Mod: attiva, disattiva, elimina** 🔒
+  - Requisiti: R-45, D-109, D-111
+  - File: `server/sources/giants-control.ts`, `api/mods/activate.ts`, `deactivate.ts`, `delete.ts`, `src/app/mods/`, test
+  - Completato quando: le tre azioni funzionano a partita ferma (max 5 per volta per attiva e disattiva), il dialogo mette in evidenza le mod usate dal salvataggio, il rifiuto di GIANTS per dipendenze è mostrato con il motivo, l'elenco si rilegge a fine azione.
+  - Test: unitari con `fetch` finto sui campioni delle Mod; prova reale con una mod di poco conto.
+  - Dipende da: T-49, T-27
+  - 🔒 👤 Prova reale con il permesso di Andrea e di Davide (T-54).
+
+- [ ] **T-52 · Mod: installa da ModHub** 🔒
+  - Requisiti: R-45, V-15, V-16, D-109
+  - File: `server/sources/giants-control.ts` (`installFromModHub`), `api/mods/install.ts`, catalogo con ricerca nella pagina Mod, test
+  - Completato quando: si installa per id, per link o scegliendo dal catalogo (5058 mod, 250 per pagina, a partita ferma); l'id si ricava da id o link; V-16 chiusa con una mod piccola (la mod compare tra le inattive).
+  - Test: unitari con `fetch` finto; prova reale con una mod piccola.
+  - Dipende da: T-51
+  - 🔒 👤 Prova reale con il permesso di Andrea e di Davide (T-54).
+
+- [ ] **T-53 · Zip sotto 1 GB con Vercel Blob privato** 🔒 👤
+  - Requisiti: R-46, V-17, D-110
+  - File: `api/mods/upload-token.ts`, `api/mods/upload-forward.ts`, componente di caricamento, `server/config.ts` (`BLOB_READ_WRITE_TOKEN`), `.env.example` (solo il nome), `01-requisiti.md`/`00-principi.md`/`02-design.md` (deroga a P-01 e D-08 già in D-110)
+  - Completato quando: lo zip arriva a GIANTS e il Blob si cancella a fine inoltro, anche in caso di errore; sopra 1 GB il sito dice di caricare da GIANTS; nome duplicato rifiutato; avanzamento ed errori mostrati; V-17 chiusa (inoltro entro 300 s, quote reali).
+  - Test: unitari con `fetch` e Blob finti; prova reale con uno zip da 50-100 MB, poi uno più grande.
+  - Dipende da: T-52, T-55
+  - 🔒 La prova reale scrive sul server: permesso di Andrea e di Davide (T-54). Le quote Blob Hobby si controllano dopo la prova.
+
+- [ ] **T-54 · Andrea: ok di Davide e finestra di prova** 👤
+  - Requisiti: P-03, D-108
+  - File: nessuno
+  - Completato quando: Andrea ha l'ok di Davide per le prove reali dei comandi e ha scelto un momento a partita ferma e senza giocatori (D-108); ha cambiato le password admin e di accesso se i campioni con credenziali sono girati fuori dal progetto.
+  - Test: nessuno.
+  - Dipende da: nessuno (serve prima delle prove reali di T-49…T-53)
+
+- [ ] **T-55 · Andrea: store Vercel Blob privato e token** 👤
+  - Requisiti: D-110, P-04
+  - File: nessuno nel repo (impostazioni di Vercel)
+  - Completato quando: su Vercel esiste uno store Blob **privato** e la variabile `BLOB_READ_WRITE_TOKEN` è nelle env di Production (mai nel repo né in chat); Andrea ha accettato la deroga a P-01 e D-08 e le quote Hobby (1 GB di storage, 10 GB al mese).
+  - Test: nessuno.
+  - Dipende da: nessuno (serve prima di T-53)
+
+---
+
 ## Dipendenze (sintesi)
 
 ```
@@ -416,6 +476,7 @@ Mod          T-10 + T-19 → T-25;  T-22 → T-26;  T-25 + T-26 + T-24 → T-27
 Avvio        T-28 chiuso senza farlo (D-105)
 Chiusura     tutti tranne T-28 → T-29 (sicurezza e accessibilità);  T-29 → T-40 (rilascio v1, D-90, D-91)
 Rifinitura   T-29 → T-41 (D-94);  T-41 → T-42, T-43;  T-42 + T-43 → T-44;  T-42 → T-45 (D-100);  T-44 → T-46 (D-103);  T-46 → T-48 → T-47 (rilascio, D-104, D-106)
+Comandi      T-16 + T-48 → T-49 → T-50;  T-49 + T-27 → T-51 → T-52;  T-52 + T-55 (👤) → T-53;  T-54 (👤) prima di ogni prova reale (D-108…D-113)
 ```
 
 ## Checklist del primo deploy (T-15, T-16)
