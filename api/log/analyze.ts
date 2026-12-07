@@ -93,11 +93,13 @@ function giantsErrorResponse(error: GiantsWebError, config: Config): Response {
     // Una richiesta fuori dalla lista chiusa è un errore del sito, non di GIANTS: non parte mai (P-12)
     case 'FORBIDDEN_REQUEST':
       return internalErrorResponse(error, config);
+    // UNEXPECTED_FORM (il form di avvio) non c'entra con i log: non succede, ma l'errore resta quello del log
     case 'NETWORK':
     case 'HTTP_STATUS':
     case 'REDIRECT':
     case 'TOO_LARGE':
     case 'UNEXPECTED_PAGE':
+    case 'UNEXPECTED_FORM':
       return errorResponse('LOG_UNAVAILABLE');
   }
 }

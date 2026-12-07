@@ -80,6 +80,24 @@ export interface StatusResponse {
   commandsEnabled: boolean; // false fuori da Production: i pulsanti dei comandi sono spenti (R-44, D-112)
 }
 
+/**
+ * Impostazioni con cui parte la partita, lette dalla pagina GIANTS quando si apre il dialogo di Avvia
+ * (R-44, D-115). Solo quelle da mostrare: nessun valore sensibile.
+ */
+export interface StartSettings {
+  slot: number;
+  /** Mappa dello slot, o per uno slot vuoto quella scelta per la partita nuova; null se non si legge. */
+  mapName: string | null;
+  /** Lo slot è vuoto: parte una partita nuova. */
+  isNewGame: boolean;
+  /** Nome della lingua come lo scrive la pagina, per esempio «Italiano». */
+  language: string;
+  autoSaveMinutes: number;
+  /** true = «Instantly», false = «No»; null = un valore che il sito non conosce. */
+  pauseIfEmpty: boolean | null;
+  crossplay: boolean;
+}
+
 export interface ModInfo {
   name: string; // nome tecnico, es. FS25_Crai2
   title: string;

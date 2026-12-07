@@ -1,4 +1,4 @@
-// Sola lettura sull'interfaccia GIANTS (T-16; P-12, P-04, D-36, D-76; 02-design.md §6.4).
+// Sola lettura sull'interfaccia GIANTS (T-16, T-50; P-12, P-04, D-36, D-76; 02-design.md §6.4).
 // Il fetch è sempre finto: nessun test contatta il server di gioco (P-03). Valori tutti inventati.
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
@@ -21,6 +21,7 @@ import {
   GIANTS_TIMEOUT_MS,
   GiantsWebError,
   assertAllowedRequest,
+  homePage,
   login,
   logsPage,
   type GiantsWebErrorReason,
@@ -47,6 +48,9 @@ const SECRETS = [
 const root = fileURLToPath(new URL('..', import.meta.url));
 // Pagina ricostruita in T-03, non copiata dal server (vedi il commento in testa al file)
 const LOGS_PAGE = readFileSync(join(root, 'tests/fixtures/logs-page.html'));
+// Pagina iniziale a partita ferma (form di avvio) e in corso (Stop e Restart), T-50
+const HOME_STOPPED = readFileSync(join(root, 'tests/fixtures/game-page-stopped.html'));
+const HOME_RUNNING = readFileSync(join(root, 'tests/fixtures/game-page-running.html'));
 // Pagina di accesso finta: quella vera non è mai stata vista (V-11); conta solo il campo password
 const LOGIN_PAGE =
   '<html><body><form method="post" action="index.html"><input type="text" name="username">' +
@@ -162,13 +166,14 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-describe('modulo: solo login e pagina dei log', () => {
-  it('esporta solo login, logsPage, il controllo puro, l’errore, i limiti di §6.4 e il cookie per giants-control', () => {
+describe('modulo: solo login, pagina dei log e pagina iniziale', () => {
+  it('esporta solo login, logsPage, homePage, il controllo puro, l’errore, i limiti di §6.4 e il cookie per giants-control', () => {
     expect(Object.keys(giantsWeb).sort()).toEqual([
       'GIANTS_MAX_BYTES',
       'GIANTS_TIMEOUT_MS',
       'GiantsWebError',
       'assertAllowedRequest',
+      'homePage',
       'login',
       'logsPage',
       'sessionCookieHeader',
@@ -204,7 +209,7 @@ describe('assertAllowedRequest: la lista chiusa', () => {
   // Le credenziali nel corpo: la vecchia ipotesi del POST, ora fuori dalla lista (D-78)
   const loginBody = () => new URLSearchParams({ username: 'u', password: 'p', login: 'true' });
 
-  it('ammette solo il login e la pagina dei log, esattamente come in §6.4', () => {
+  it('ammette solo il login, la pagina dei log e la pagina iniziale, esattamente come in §6.4', () => {
     expect(assertAllowedRequest({ method: 'GET', url: loginUrl(), body: null }, BASE)).toBe(
       'login',
     );
@@ -222,6 +227,10 @@ describe('assertAllowedRequest: la lista chiusa', () => {
     expect(
       assertAllowedRequest({ method: 'GET', url: at('/logs.html?lang=en'), body: null }, BASE),
     ).toBe('logsPage');
+    // Stesso metodo e percorso del login: li distinguono i parametri (T-50)
+    expect(
+      assertAllowedRequest({ method: 'GET', url: at('/index.html?lang=en'), body: null }, BASE),
+    ).toBe('homePage');
   });
 
   const forbidden: [string, OutgoingRequest][] = [
@@ -241,9 +250,25 @@ describe('assertAllowedRequest: la lista chiusa', () => {
       { method: 'GET', url: at('/logs.html?lang=en&log_file=a.txt'), body: null },
     ],
     ['lettura in diretta', { method: 'GET', url: at('/log.json.longpoll?offset=0'), body: null }],
-    ['pagina principale', { method: 'GET', url: at('/index.html?lang=en'), body: null }],
+    ['pagina iniziale senza lang', { method: 'GET', url: at('/index.html'), body: null }],
+    [
+      'pagina iniziale con un parametro in più',
+      { method: 'GET', url: at('/index.html?lang=en&logout=true'), body: null },
+    ],
+    [
+      'pagina iniziale con le credenziali',
+      { method: 'GET', url: at('/index.html?lang=en&username=u&password=p'), body: null },
+    ],
+    [
+      'pagina iniziale con un corpo',
+      { method: 'GET', url: at('/index.html?lang=en'), body: loginBody() },
+    ],
+    [
+      'pagina iniziale con POST',
+      { method: 'POST', url: at('/index.html?lang=en'), body: loginBody() },
+    ],
     ['feed', { method: 'GET', url: at('/feed/dedicated-server-stats.xml'), body: null }],
-    ['percorso con ..', { method: 'GET', url: at('/logs.html/../index.html?lang=en'), body: null }],
+    ['percorso con ..', { method: 'GET', url: at('/logs.html/../mods.html?lang=en'), body: null }],
     ['maiuscole', { method: 'GET', url: at('/LOGS.html?lang=en'), body: null }],
     [
       'parametri nel percorso',
@@ -558,5 +583,147 @@ describe('logsPage', () => {
     const check = expectGiantsError(logsPage(CONFIG, session, { fetch }), 'TIMEOUT');
     await vi.advanceTimersByTimeAsync(GIANTS_TIMEOUT_MS);
     await check;
+  });
+});
+
+describe('homePage', () => {
+  it('invia solo GET /index.html?lang=en con il cookie del login e nessuna credenziale', async () => {
+    const session = await newSession();
+    const fetch = fakeFetch(async () => new Response(HOME_STOPPED));
+    await homePage(CONFIG, session, { fetch });
+
+    expect(fetch).toHaveBeenCalledTimes(1);
+    const request = sent(fetch);
+    expect(request.method).toBe('GET');
+    expect(request.url.href).toBe(`${BASE}/index.html?lang=en`);
+    expect(request.body).toBeNull();
+    expect(request.headers.get('Cookie')).toBe(`SessionID=${COOKIE_VALUE}`);
+    expect(request.init?.redirect).toBe('manual');
+    const everything = [request.url.href, ...[...request.headers].flat()].join(' ');
+    expect(everything).not.toContain(CONFIG.giantsWebUser);
+    expect(everything).not.toContain('Password-Finta');
+    expectOnlyAllowed(fetch);
+  });
+
+  it('a partita ferma dà i campi del form di avvio', async () => {
+    const page = await homePage(CONFIG, await newSession(), {
+      fetch: fakeFetch(async () => new Response(HOME_STOPPED)),
+    });
+    expect(page.kind).toBe('STOPPED');
+    if (page.kind !== 'STOPPED') return;
+    expect(page.fields.map(([name]) => name)).toEqual([
+      'savegame',
+      'mp_language',
+      'auto_save_interval',
+      'stats_interval',
+      'pause_game_if_empty',
+    ]);
+  });
+
+  it('a partita in corso dà RUNNING', async () => {
+    const page = await homePage(CONFIG, await newSession(), {
+      fetch: fakeFetch(async () => new Response(HOME_RUNNING)),
+    });
+    expect(page).toEqual({ kind: 'RUNNING' });
+  });
+
+  it('legge solo l’inizio della pagina e chiude la connessione', async () => {
+    const cancel = vi.fn();
+    let sentBytes = 0;
+    // Il form sta in testa; il resto della pagina (elenco delle mod) non serve e non si scarica tutto
+    const head = new TextEncoder().encode(HOME_STOPPED.toString('utf8'));
+    const filler = new TextEncoder().encode('<!-- mod -->'.repeat(2000));
+    let first = true;
+    const body = new ReadableStream<Uint8Array>({
+      pull(controller) {
+        const chunk = first ? head : filler;
+        first = false;
+        sentBytes += chunk.byteLength;
+        controller.enqueue(chunk);
+      },
+      cancel,
+    });
+    const page = await homePage(CONFIG, await newSession(), {
+      fetch: fakeFetch(async () => new Response(body)),
+    });
+    expect(page.kind).toBe('STOPPED');
+    expect(cancel).toHaveBeenCalled();
+    // Molto meno dei 2 MB di una pagina vera
+    expect(sentBytes).toBeLessThan(512 * 1024);
+  });
+
+  it('la pagina di accesso al posto della pagina iniziale vuol dire accesso rifiutato', async () => {
+    const fetch = fakeFetch(async () => new Response(LOGIN_PAGE));
+    const error = await expectGiantsError(
+      homePage(CONFIG, await newSession(), { fetch }),
+      'LOGIN_FAILED',
+    );
+    expect(error.request).toBe('homePage');
+  });
+
+  it('un’altra pagina è un formato inatteso', async () => {
+    const fetch = fakeFetch(async () => new Response('<html><body>Status</body></html>'));
+    await expectGiantsError(homePage(CONFIG, await newSession(), { fetch }), 'UNEXPECTED_PAGE');
+  });
+
+  it('un form di avvio con un campo sconosciuto dà UNEXPECTED_FORM, con il nome e senza il valore', async () => {
+    const html = HOME_STOPPED.toString('utf8').replace(
+      '<input class="button button-form-submit" type="submit" name="save_settings" value="Save">',
+      '<input type="text" name="game_name" value="Nome-Segreto-9">' +
+        '<input type="submit" name="start_server" value="Start">',
+    );
+    const error = await expectGiantsError(
+      homePage(CONFIG, await newSession(), { fetch: fakeFetch(async () => new Response(html)) }),
+      'UNEXPECTED_FORM',
+    );
+    expect(error.message).toContain('game_name');
+    expect(error.message).not.toContain('Nome-Segreto-9');
+  });
+
+  it.each([
+    ['sullo stesso host', '/index.html?lang=en'],
+    ['verso un altro host', 'http://altro.example.test/index.html'],
+  ])('non segue nessun rimando: %s', async (_label, location) => {
+    const fetch = fakeFetch(
+      async () => new Response(null, { status: 302, headers: { Location: location } }),
+    );
+    const error = await expectGiantsError(
+      homePage(CONFIG, await newSession(), { fetch }),
+      'REDIRECT',
+    );
+    expect(error.status).toBe(302);
+    expect(fetch).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([401, 403])('lo stato %i vuol dire accesso rifiutato', async (status) => {
+    const fetch = fakeFetch(async () => new Response('no', { status }));
+    await expectGiantsError(homePage(CONFIG, await newSession(), { fetch }), 'LOGIN_FAILED');
+  });
+
+  it('con uno stato 500 dà HTTP_STATUS', async () => {
+    const fetch = fakeFetch(async () => new Response('errore', { status: 500 }));
+    await expectGiantsError(homePage(CONFIG, await newSession(), { fetch }), 'HTTP_STATUS');
+  });
+
+  it('si ferma dopo 8 s', async () => {
+    const session = await newSession();
+    vi.useFakeTimers();
+    const check = expectGiantsError(
+      homePage(CONFIG, session, { fetch: hangingFetch() }),
+      'TIMEOUT',
+    );
+    await vi.advanceTimersByTimeAsync(GIANTS_TIMEOUT_MS);
+    await check;
+  });
+
+  it('controlla la richiesta prima di chiamare fetch', async () => {
+    const fetch = fakeFetch(async () => new Response(HOME_STOPPED));
+    await expectGiantsError(
+      homePage({ giantsBaseUrl: 'http://u:p@giants.example.test:8080' }, await newSession(), {
+        fetch,
+      }),
+      'FORBIDDEN_REQUEST',
+    );
+    expect(fetch).not.toHaveBeenCalled();
   });
 });
