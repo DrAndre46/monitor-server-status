@@ -73,6 +73,14 @@ export class Home {
       ? null
       : { startedAt, analyzedAt: analysis.analyzedAt };
   });
+  // Ultimo salvataggio dell'ultima analisi, per il dialogo di Ferma e Riavvia (R-44)
+  protected readonly lastSave = computed(() => {
+    const analysis = this.analysisStore.analysis();
+    const savedAt = analysis?.session.lastSaveAt ?? null;
+    return analysis === null || savedAt === null
+      ? null
+      : { savedAt, analyzedAt: analysis.analyzedAt };
+  });
   // Il pannello dell'avvio compare solo in IN_AVVIO (§9.4); l'API lo valorizza da T-28
   protected readonly startup = computed(() => {
     const status = this.status();

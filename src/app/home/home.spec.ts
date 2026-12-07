@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { LogAnalysis, ServerState, StatusResponse } from '../../../shared/api-types';
 import { AnalysisStore } from '../core/analysis-store';
 import { sampleAnalysis } from '../core/analysis.testing';
+import { fakeCommandStore, provideFakeCommandStore } from '../core/command-store.testing';
 import { StatusStore } from '../core/status-store';
 import { provideFakeCharts } from '../shared/chart-canvas.testing';
 import { Home } from './home';
@@ -79,6 +80,7 @@ describe('Home', () => {
         provideFakeCharts().providers,
         { provide: StatusStore, useValue: { status: current, isStale: stale } },
         { provide: AnalysisStore, useValue: analysisStore },
+        provideFakeCommandStore(fakeCommandStore()),
       ],
     });
   });

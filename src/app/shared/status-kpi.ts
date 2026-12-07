@@ -3,6 +3,7 @@ import type { ServerState, StatusResponse } from '../../../shared/api-types';
 import type { IconName } from './icon';
 import { formatTime } from './format';
 import { KpiCard } from './kpi-card';
+import { ServerCommands, type LastSave } from './server-commands';
 import { StatusDetails } from './status-details';
 import { Tractor } from './tractor';
 
@@ -50,11 +51,11 @@ export interface StartFromAnalysis {
 /**
  * Primo indicatore della riga: stato del server con icona, etichetta, punto e bordo del colore dello stato
  * (R-10, R-11, D-31, 02-design.md §9.4). Toccandolo si aprono i dettagli (J); in «In gioco» il pallino
- * pulsa (F) e un trattore entra nella scheda (K, D-94).
+ * pulsa (F) e un trattore entra nella scheda (K, D-94). In fondo ci sono i pulsanti Riavvia e Ferma (R-44, D-111).
  */
 @Component({
   selector: 'app-status-kpi',
-  imports: [KpiCard, StatusDetails, Tractor],
+  imports: [KpiCard, ServerCommands, StatusDetails, Tractor],
   templateUrl: './status-kpi.html',
   styleUrl: './status-kpi.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -68,6 +69,8 @@ export class StatusKpi {
   readonly stale = input.required<boolean>();
   /** Avvio letto dall'ultima analisi del log; null se non c'è un'analisi (D-82). */
   readonly startFromAnalysis = input<StartFromAnalysis | null>(null);
+  /** Ultimo salvataggio letto dall'ultima analisi, per il dialogo di Ferma e Riavvia (R-44); null se non noto. */
+  readonly lastSave = input<LastSave | null>(null);
 
   protected readonly view = computed(() => {
     const status = this.status();

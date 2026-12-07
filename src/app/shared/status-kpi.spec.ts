@@ -1,7 +1,13 @@
 import { TestBed } from '@angular/core/testing';
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import type { ServerState, StatusResponse } from '../../../shared/api-types';
+import { fakeCommandStore, provideFakeCommandStore } from '../core/command-store.testing';
 import { StatusKpi, type StartFromAnalysis } from './status-kpi';
+
+// Le due schede dei comandi (pulsanti e dialogo) leggono il CommandStore della shell: qui ne serve uno finto
+beforeEach(() => {
+  TestBed.configureTestingModule({ providers: [provideFakeCommandStore(fakeCommandStore())] });
+});
 
 const SERVER = { name: 'Partita', mapName: 'Illschwang', version: '1.0', slotsTotal: 8 };
 
@@ -234,7 +240,7 @@ describe('StatusKpi: dettagli a tutto schermo (J, D-94)', () => {
   // jsdom non implementa showModal() e close() di <dialog>: li si imita come fa il browser
   async function openDetails(value: StatusResponse, stale = false): Promise<HTMLElement> {
     const element = await render(value, stale);
-    const dialog = element.querySelector('dialog') as HTMLDialogElement;
+    const dialog = element.querySelector('app-status-details dialog') as HTMLDialogElement;
     dialog.showModal = () => {
       dialog.open = true;
     };
@@ -255,7 +261,7 @@ describe('StatusKpi: dettagli a tutto schermo (J, D-94)', () => {
       }),
     );
 
-    const dialog = element.querySelector('dialog') as HTMLDialogElement;
+    const dialog = element.querySelector('app-status-details dialog') as HTMLDialogElement;
     expect(dialog.open).toBe(true);
     const values = Array.from(dialog.querySelectorAll('dd')).map((dd) => text(dd));
     expect(values).toEqual(['5 / 8', '34 ms TCP', '981', 'Partita', 'Illschwang', '1.0']);
@@ -268,7 +274,7 @@ describe('StatusKpi: dettagli a tutto schermo (J, D-94)', () => {
   it('un dato vecchio è segnato «non aggiornato» e senza partita restano i trattini', async () => {
     const element = await openDetails(status('IRRAGGIUNGIBILE'), true);
 
-    const dialog = element.querySelector('dialog') as HTMLDialogElement;
+    const dialog = element.querySelector('app-status-details dialog') as HTMLDialogElement;
     expect(text(dialog)).toContain('non aggiornato');
     expect(Array.from(dialog.querySelectorAll('dd')).map((dd) => text(dd))).toEqual([
       '—',
@@ -282,7 +288,7 @@ describe('StatusKpi: dettagli a tutto schermo (J, D-94)', () => {
 
   it('si chiudono con ✕ e con Esc', async () => {
     const element = await openDetails(status('IN_GIOCO'));
-    const dialog = element.querySelector('dialog') as HTMLDialogElement;
+    const dialog = element.querySelector('app-status-details dialog') as HTMLDialogElement;
 
     (dialog.querySelector('button[aria-label="Chiudi i dettagli"]') as HTMLButtonElement).click();
     expect(dialog.open).toBe(false);
@@ -298,6 +304,6 @@ describe('StatusKpi: dettagli a tutto schermo (J, D-94)', () => {
     const element = await render(null);
 
     expect(element.querySelector('button.open')).toBeNull();
-    expect(element.querySelector('dialog')).toBeNull();
+    expect(element.querySelector('app-status-details dialog')).toBeNull();
   });
 });

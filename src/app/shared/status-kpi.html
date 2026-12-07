@@ -4,7 +4,9 @@
     <span class="dot" [class.live]="playing()" aria-hidden="true"></span>
     <span>{{ state.label }}</span>
   </span>
-  } @else { — } @if (playing()) {
+  } @else { — } @if (status(); as current) {
+  <app-server-commands card-footer [status]="current" [stale]="stale()" [lastSave]="lastSave()" />
+  } @if (playing()) {
   <app-tractor card-footer />
   }
 </app-kpi-card>

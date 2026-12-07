@@ -1,0 +1,183 @@
+/* Sopra il pulsante «Dettagli» che copre tutta la scheda (status-kpi.css): senza questo, i clic andrebbero a lui */
+:host {
+  position: relative;
+  z-index: 1;
+  display: block;
+  /* La misura che conta è quella della scheda, non della finestra: con cinque card in fila lo Stato è stretto */
+  container-type: inline-size;
+}
+
+.commands {
+  display: grid;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--border);
+}
+
+.buttons {
+  display: flex;
+  gap: var(--space-2);
+}
+
+/* Due pulsanti larghi uguali; le cifre della stessa larghezza: non cambiano misura mentre i secondi scendono.
+   Il testo non va a capo: «Riavvia · 54 s» deve stare su una riga */
+.buttons .btn {
+  flex: 1;
+  min-width: 0;
+  padding-inline: var(--space-3);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* Sotto i 14 rem (224 px) due pulsanti con il conto alla rovescia non ci stanno: uno sotto l'altro, a tutta
+   larghezza. Succede nella riga da cinque card (D-107), dove lo Stato è largo 180 px */
+@container (max-width: 14rem) {
+  .buttons {
+    flex-direction: column;
+  }
+}
+
+/* Il rosso solo su «Ferma»: toglie la partita ai giocatori. Il pulsante spento resta del grigio comune */
+.btn.danger:not([aria-disabled='true']) {
+  color: var(--status-unreachable);
+}
+
+.note {
+  color: var(--text-muted);
+  font: var(--type-caption);
+}
+
+/* 2A: dialogo centrato, con il velo scuro dietro (la pagina resta visibile) */
+.dialog {
+  width: min(26rem, calc(100% - 2 * var(--space-4)));
+  max-height: calc(100% - 2 * var(--space-4));
+  margin: auto;
+  padding: var(--space-5);
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface-raised);
+  color: var(--text);
+}
+
+.dialog::backdrop {
+  background: var(--scrim);
+  opacity: 0.62;
+}
+
+.dialog:focus {
+  outline: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .dialog[open] {
+    animation: appear var(--motion-medium2) var(--ease-emphasized-decelerate) both;
+  }
+}
+
+@keyframes appear {
+  from {
+    opacity: 0;
+    transform: scale(0.94);
+  }
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  color: var(--status-unreachable);
+}
+
+.head.ok {
+  color: var(--accent);
+}
+
+.title {
+  color: var(--text);
+  font: var(--type-section-title);
+}
+
+.body {
+  display: grid;
+  gap: var(--space-2);
+  margin-top: var(--space-4);
+  overflow-wrap: anywhere;
+}
+
+.muted {
+  color: var(--text-muted);
+  font: var(--type-support);
+}
+
+.progress {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin-top: var(--space-2);
+}
+
+.actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  margin-top: var(--space-5);
+}
+
+.btn.text {
+  border-color: transparent;
+}
+
+/* Azione che toglie la partita ai giocatori: piena, con il colore d'errore */
+.btn.filled-danger {
+  background: var(--status-unreachable);
+  border-color: var(--status-unreachable);
+  color: var(--bg);
+}
+
+/* Stessa forma dell'indicatore di caricamento di «Analizza log», che qui gira soltanto */
+.spinner {
+  flex: none;
+  width: 1.25rem;
+  height: 1.25rem;
+  background: var(--accent);
+  clip-path: polygon(
+    50% 0%,
+    59% 15%,
+    68% 18%,
+    85% 15%,
+    82% 32%,
+    85% 41%,
+    100% 50%,
+    85% 59%,
+    82% 68%,
+    85% 85%,
+    68% 82%,
+    59% 85%,
+    50% 100%,
+    41% 85%,
+    32% 82%,
+    15% 85%,
+    18% 68%,
+    15% 59%,
+    0% 50%,
+    15% 41%,
+    18% 32%,
+    15% 15%,
+    32% 18%,
+    41% 15%
+  );
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .spinner {
+    animation: spin 2.4s linear infinite;
+  }
+}
+
+@keyframes spin {
+  to {
+    rotate: 360deg;
+  }
+}

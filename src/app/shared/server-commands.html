@@ -1,0 +1,69 @@
+<!-- 1B: sulla scheda Stato, sotto una linea. Stanno sopra il pulsante «Dettagli» che copre la scheda -->
+<div class="commands">
+  <div class="buttons">
+    @for (item of commands(); track item.command) {
+    <button
+      class="btn"
+      [class.danger]="item.command === 'stop'"
+      type="button"
+      [attr.aria-disabled]="item.enabled ? null : 'true'"
+      [attr.aria-label]="item.accessibleName"
+      [attr.aria-describedby]="note() === null ? null : 'server-commands-note'"
+      (click)="ask(item)"
+    >
+      <app-icon [name]="item.icon" />
+      <span class="label">{{ item.label }}</span>
+    </button>
+    }
+  </div>
+  @if (note(); as text) {
+  <p id="server-commands-note" class="note">{{ text }}</p>
+  }
+</div>
+
+<!-- 2A: dialogo centrato con frasi. 3A: resta aperto fino all'esito, con le schermate conferma → invio → fatto o errore -->
+<dialog
+  #dialog
+  class="dialog"
+  tabindex="-1"
+  aria-labelledby="command-dialog-title"
+  aria-describedby="command-dialog-body"
+  (cancel)="onCancel($event)"
+>
+  @if (view(); as current) {
+  <div class="head" [class.ok]="current.tone === 'ok'">
+    <app-icon [name]="current.icon" />
+    <h2 id="command-dialog-title" class="title">{{ current.title }}</h2>
+  </div>
+
+  <div id="command-dialog-body" class="body" aria-live="polite">
+    @switch (current.phase) { @case ('confirm') { @if (summary(); as text) {
+    <p>{{ text.players }}</p>
+    <p class="muted">{{ text.save }}</p>
+    } } @case ('sending') {
+    <p class="progress"><span class="spinner" aria-hidden="true"></span>Invio del comando…</p>
+    <p class="muted">Non chiudere la pagina.</p>
+    } @case ('done') {
+    <p>{{ current.doneText }}</p>
+    } @case ('failed') {
+    <p>{{ dialogState()?.message }}</p>
+    @if (dialogState()?.notSent) {
+    <p class="muted">Nessun comando è stato inviato.</p>
+    } @if (cooldownSec() > 0) {
+    <p class="muted">Non riprovo da solo: potrai riprovare tra {{ cooldownSec() }} secondi.</p>
+    } } }
+  </div>
+
+  @if (current.phase === 'confirm') {
+  <div class="actions">
+    <button class="btn text" type="button" data-autofocus (click)="close()">Annulla</button>
+    <button class="btn filled-danger" type="button" (click)="confirm()">
+      {{ current.confirmLabel }}
+    </button>
+  </div>
+  } @else if (current.phase !== 'sending') {
+  <div class="actions">
+    <button class="btn btn-primary" type="button" data-autofocus (click)="close()">Chiudi</button>
+  </div>
+  } }
+</dialog>
