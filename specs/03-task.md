@@ -412,7 +412,7 @@ Tutti i task con 🔒 scrivono sul server di gioco: si provano solo in produzion
   - Dipende da: T-16, T-48
   - 🔒 La prova reale (partita ferma, senza giocatori) contatta l'interfaccia GIANTS: serve il permesso di Andrea (P-03). 👤 Vedi T-54. Push su `dev` solo su via di Andrea.
 
-- [ ] **T-50 · Comando Avvia** 🔒
+- [x] **T-50 · Comando Avvia** 🔒
   - Requisiti: R-44, V-14, D-108, D-115
   - File: `server/sources/giants-control.ts` (`startServer`), `server/sources/giants-web.ts` (`homePage`), `core/giants/` (lettura del form), `api/server/start.ts`, `api/server/start-settings.ts`, pannello «Stato del server», test
   - Completato quando: Avvia legge i campi correnti del form e li rimanda invariati; se mancano non invia nulla e mostra l'errore; dopo l'azione compare «In avvio» con l'avanzamento (R-10); prima prova reale con la partita ferma chiude V-14 (campi nome partita e password).
