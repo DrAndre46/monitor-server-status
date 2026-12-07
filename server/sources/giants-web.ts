@@ -216,6 +216,14 @@ export type { GiantsSession };
 // non li mostra mai (P-04). Solo questo modulo li legge, per mandarli con `logsPage`.
 const sessionCookies = new WeakMap<GiantsSession, string>();
 
+/**
+ * L'header `Cookie` della sessione, solo per `giants-control.ts`, che ne ha bisogno per mandare i comandi
+ * con la stessa sessione (§6.5). Il valore non va mai in un log, in un errore o in una risposta (P-04).
+ */
+export function sessionCookieHeader(session: GiantsSession): string | null {
+  return sessionCookies.get(session) ?? null;
+}
+
 const TOKEN = /^[!#$%&'*+.^_`|~0-9A-Za-z-]+$/;
 // Attributi mostrati con il valore; gli altri solo per nome (`Domain` contiene l'host, P-04)
 const SHOWN_WITH_VALUE: ReadonlySet<string> = new Set(['path', 'expires', 'max-age', 'samesite']);

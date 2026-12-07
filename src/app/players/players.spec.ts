@@ -17,6 +17,7 @@ describe('Players', () => {
       startup: null,
       runningSince: null,
       notes: [],
+      commandsEnabled: false,
     });
     TestBed.configureTestingModule({
       providers: [{ provide: StatusStore, useValue: { status: current } }],

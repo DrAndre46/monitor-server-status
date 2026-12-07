@@ -23,6 +23,7 @@ function status(players: Player[], server: StatusResponse['server'] = SERVER): S
     startup: null,
     runningSince: null,
     notes: [],
+    commandsEnabled: false,
   };
 }
 

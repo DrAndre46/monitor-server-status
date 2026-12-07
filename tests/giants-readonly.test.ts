@@ -163,7 +163,7 @@ afterEach(() => {
 });
 
 describe('modulo: solo login e pagina dei log', () => {
-  it('esporta solo login, logsPage, il controllo puro, l’errore e i limiti di §6.4', () => {
+  it('esporta solo login, logsPage, il controllo puro, l’errore, i limiti di §6.4 e il cookie per giants-control', () => {
     expect(Object.keys(giantsWeb).sort()).toEqual([
       'GIANTS_MAX_BYTES',
       'GIANTS_TIMEOUT_MS',
@@ -171,6 +171,7 @@ describe('modulo: solo login e pagina dei log', () => {
       'assertAllowedRequest',
       'login',
       'logsPage',
+      'sessionCookieHeader',
     ]);
     expect(GIANTS_TIMEOUT_MS).toBe(8000);
     expect(GIANTS_MAX_BYTES).toBe(8 * 1024 * 1024);

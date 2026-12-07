@@ -24,6 +24,16 @@ const ERROR_DETAILS: Readonly<Record<ApiErrorCode, { status: number; message: st
   GIANTS_LOGIN_FAILED: { status: 502, message: 'Accesso al pannello del server rifiutato.' },
   LOG_UNAVAILABLE: { status: 502, message: 'Il log del server non è raggiungibile.' },
   TIMEOUT: { status: 504, message: 'Il server non ha risposto in tempo.' },
+  FORBIDDEN_ORIGIN: { status: 403, message: 'Richiesta non ammessa da questo indirizzo.' },
+  COMMANDS_DISABLED: { status: 403, message: 'I comandi funzionano solo sul sito in produzione.' },
+  STATE_CONFLICT: {
+    status: 409,
+    message: 'Il comando non è ammesso nello stato attuale del server.',
+  },
+  COMMAND_FAILED: {
+    status: 502,
+    message: 'Il server non ha confermato il comando: controlla lo stato prima di riprovare.',
+  },
   INTERNAL: { status: 500, message: 'Errore interno: riprova più tardi.' },
 };
 

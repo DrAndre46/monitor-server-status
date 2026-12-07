@@ -1,6 +1,8 @@
 import { createHmac } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import {
+  ANALYSIS_COOLDOWN,
+  COMMAND_COOLDOWN,
   COOLDOWN_COOKIE_NAME,
   COOLDOWN_PATH,
   COOLDOWN_SEC,
@@ -159,4 +161,56 @@ describe('checkCooldown', () => {
       expect(checkCooldown(request, SECRET, NOW)).toEqual({ allowed: true });
     },
   );
+});
+
+describe('cooldown dei comandi (D-112)', () => {
+  const commandRequest = (cookie?: string): Request => {
+    const headers = new Headers();
+    if (cookie !== undefined) headers.set('cookie', cookie);
+    return new Request('https://sito.example/api/server/stop', { method: 'POST', headers });
+  };
+
+  it('ha un cookie e un percorso suoi, separati da quelli dell’analisi', () => {
+    expect(COMMAND_COOLDOWN.cookieName).not.toBe(ANALYSIS_COOLDOWN.cookieName);
+    expect(COMMAND_COOLDOWN.path).toBe('/api/server');
+    const cookie = cooldownCookie(SECRET, NOW, COMMAND_COOLDOWN);
+    expect(cookie.startsWith(`${COMMAND_COOLDOWN.cookieName}=`)).toBe(true);
+    expect(cookie).toContain('Max-Age=60');
+    expect(cookie).toContain('Path=/api/server;');
+    expect(cookie).toContain('HttpOnly');
+    expect(cookie).toContain('Secure');
+    expect(cookie).toContain('SameSite=Lax');
+  });
+
+  it('dopo un comando fa attendere 60 s e poi libera', () => {
+    const cookie = sentBack(cooldownCookie(SECRET, NOW, COMMAND_COOLDOWN));
+    expect(checkCooldown(commandRequest(cookie), SECRET, NOW + 20_000, COMMAND_COOLDOWN)).toEqual({
+      allowed: false,
+      retryAfterSec: 40,
+    });
+    expect(checkCooldown(commandRequest(cookie), SECRET, NOW + 60_000, COMMAND_COOLDOWN)).toEqual({
+      allowed: true,
+    });
+  });
+
+  it('un comando non fa attendere l’analisi e un’analisi non fa attendere un comando', () => {
+    const commandCookie = sentBack(cooldownCookie(SECRET, NOW, COMMAND_COOLDOWN));
+    const analysisCookie = sentBack(cooldownCookie(SECRET, NOW));
+    expect(checkCooldown(requestWith(commandCookie), SECRET, NOW + 1000)).toEqual({
+      allowed: true,
+    });
+    expect(
+      checkCooldown(commandRequest(analysisCookie), SECRET, NOW + 1000, COMMAND_COOLDOWN),
+    ).toEqual({
+      allowed: true,
+    });
+  });
+
+  it('un cookie dell’analisi rinominato non vale per i comandi (la firma lega il nome)', () => {
+    const token = tokenOf(cooldownCookie(SECRET, NOW));
+    const renamed = `${COMMAND_COOLDOWN.cookieName}=${token}`;
+    expect(checkCooldown(commandRequest(renamed), SECRET, NOW + 1000, COMMAND_COOLDOWN)).toEqual({
+      allowed: true,
+    });
+  });
 });

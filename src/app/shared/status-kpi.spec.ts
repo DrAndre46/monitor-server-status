@@ -17,6 +17,7 @@ function status(state: ServerState, overrides: Partial<StatusResponse> = {}): St
     startup: null,
     runningSince: null,
     notes: [],
+    commandsEnabled: false,
     ...overrides,
   };
 }

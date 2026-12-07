@@ -26,6 +26,7 @@ function fakeStatus(checkedAt: string): StatusResponse {
     startup: null,
     runningSince: null,
     notes: [],
+    commandsEnabled: false,
   };
 }
 

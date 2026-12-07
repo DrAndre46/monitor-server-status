@@ -170,6 +170,37 @@ describe('GET /api/status: accesso e configurazione', () => {
   });
 });
 
+describe('GET /api/status: commandsEnabled (R-44, D-112)', () => {
+  it.each([
+    ['production', true],
+    ['preview', false],
+    ['development', false],
+    ['', false],
+  ])('con VERCEL_ENV=«%s» dice commandsEnabled %s', async (env, expected) => {
+    vi.stubEnv('VERCEL_ENV', env);
+    feedReturns(FEED_BYTES);
+    socketThat('connect');
+    const body = await readStatus(await status(statusRequest()));
+    expect(body.commandsEnabled).toBe(expected);
+  });
+
+  it('in locale, senza VERCEL_ENV, dice commandsEnabled falso', async () => {
+    vi.stubEnv('VERCEL_ENV', undefined as unknown as string);
+    feedReturns(FEED_BYTES);
+    socketThat('connect');
+    expect((await readStatus(await status(statusRequest()))).commandsEnabled).toBe(false);
+  });
+
+  it('lo dice anche con il feed che non risponde', async () => {
+    vi.stubEnv('VERCEL_ENV', 'production');
+    feedThat(async () => {
+      throw new TypeError('fetch failed');
+    });
+    socketThat('refuse');
+    expect((await readStatus(await status(statusRequest()))).commandsEnabled).toBe(true);
+  });
+});
+
 describe('GET /api/status: stati del server', () => {
   it('con il feed acceso risponde IN_GIOCO con partita, giocatori, mod e ping TCP', async () => {
     feedReturns(FEED_BYTES);

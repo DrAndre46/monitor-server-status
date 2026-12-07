@@ -50,9 +50,22 @@ const noGame: ParsedFeed = { server: null, players: [], mods: [] };
 const ok = (feed: ParsedFeed, responseMs = 120): FeedOutcome => ({ kind: 'ok', feed, responseMs });
 const unreachable: FeedOutcome = { kind: 'unreachable' };
 
-function derive(feed: FeedOutcome, tcpPingMs: number | null): StatusResponse {
-  return deriveStatus({ feed, tcpPingMs, checkedAt: CHECKED_AT });
+function derive(
+  feed: FeedOutcome,
+  tcpPingMs: number | null,
+  commandsEnabled = false,
+): StatusResponse {
+  return deriveStatus({ feed, tcpPingMs, checkedAt: CHECKED_AT, commandsEnabled });
 }
+
+describe('deriveStatus: commandsEnabled (R-44, D-112)', () => {
+  it('riporta il valore deciso da chi chiama, in ogni stato', () => {
+    for (const feed of [ok(playing), ok(waiting), ok(noGame), unreachable]) {
+      expect(derive(feed, null, true).commandsEnabled).toBe(true);
+      expect(derive(feed, null, false).commandsEnabled).toBe(false);
+    }
+  });
+});
 
 describe('deriveStatus: stato, partita e note (§4.1, §4.4)', () => {
   it.each<{

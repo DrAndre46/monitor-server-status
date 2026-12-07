@@ -11,7 +11,7 @@ import { basename } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { inspect } from 'node:util';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cooldownCookie } from '../server/auth/cooldown';
+import { COMMAND_COOLDOWN, cooldownCookie } from '../server/auth/cooldown';
 import { SESSION_COOKIE_NAME, createSessionToken } from '../server/auth/session';
 
 // Stabile anche dopo `vi.resetModules()`: ogni scenario importa di nuovo gli handler, quindi parte senza stato
@@ -36,6 +36,8 @@ const ENV: Record<string, string> = {
   AUTH_PASSWORD: 'PasswordSitoFinta-2c8v',
   SESSION_SECRET: 'segreto-di-firma-finto-0123456789abcdef',
   SERVER_TIMEZONE: 'Europe/Berlin',
+  // I comandi del server funzionano solo in Production (D-112); non è un segreto
+  VERCEL_ENV: 'production',
 };
 
 /** Ogni valore da non far comparire, con il nome che si legge nell'errore del test (mai il valore). */
@@ -120,7 +122,8 @@ describe('il rilevatore di segreti', () => {
 
 // --- Le API e i loro scenari --------------------------------------------------------------------
 
-type Endpoint = 'login' | 'logout' | 'session' | 'status' | 'map' | 'mods' | 'analyze';
+type Endpoint =
+  'login' | 'logout' | 'session' | 'status' | 'map' | 'mods' | 'analyze' | 'stop' | 'restart';
 
 const ROUTES: Readonly<Record<Endpoint, { file: string; method: 'GET' | 'POST'; path: string }>> = {
   login: { file: 'api/login.ts', method: 'POST', path: '/api/login' },
@@ -130,6 +133,8 @@ const ROUTES: Readonly<Record<Endpoint, { file: string; method: 'GET' | 'POST'; 
   map: { file: 'api/map.ts', method: 'GET', path: '/api/map' },
   mods: { file: 'api/mods.ts', method: 'GET', path: '/api/mods' },
   analyze: { file: 'api/log/analyze.ts', method: 'POST', path: '/api/log/analyze' },
+  stop: { file: 'api/server/stop.ts', method: 'POST', path: '/api/server/stop' },
+  restart: { file: 'api/server/restart.ts', method: 'POST', path: '/api/server/restart' },
 };
 
 type Handler = (request: Request) => Response | Promise<Response>;
@@ -151,6 +156,10 @@ async function loadHandler(endpoint: Endpoint): Promise<Handler> {
       return (await import('../api/mods')).GET;
     case 'analyze':
       return (await import('../api/log/analyze')).POST;
+    case 'stop':
+      return (await import('../api/server/stop')).POST;
+    case 'restart':
+      return (await import('../api/server/restart')).POST;
   }
 }
 
@@ -158,6 +167,8 @@ const fixtures = fileURLToPath(new URL('./fixtures', import.meta.url));
 const FEED_XML = readFileSync(`${fixtures}/feed-acceso.xml`);
 const LOGS_PAGE = readFileSync(`${fixtures}/logs-page.html`);
 const SAVEGAME_XML = readFileSync(`${fixtures}/careerSavegame.xml`);
+// Forma del feed senza partita DA VERIFICARE (V-1): nome e mappa vuoti (§4.1, D-51)
+const FEED_NO_GAME = '<Server name="" mapName="" version="1.0.0.0"/>';
 // Immagine minima che inizia con la firma di un JPG (FF D8 FF): il resto non conta per il proxy
 const JPEG = new Uint8Array([
   0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46, 0x49, 0x46, 0xff, 0xd9,
@@ -212,6 +223,8 @@ const loginOk: Reply = () =>
     ],
   });
 
+const commandOk: Reply = () => new Response('<html><body>ok</body></html>');
+
 type PingBehavior = 'connect' | 'refuse' | 'unknown-error';
 
 interface World {
@@ -219,6 +232,8 @@ interface World {
   savegame?: Reply;
   map?: Reply;
   login?: Reply;
+  /** Risposta al comando (POST `/index.html`, T-49). */
+  command?: Reply;
   logs?: Reply;
   ping?: PingBehavior;
 }
@@ -234,11 +249,15 @@ function stubFetch(world: World): void {
     '/index.html': world.login ?? loginOk,
     '/logs.html': world.logs ?? ok(LOGS_PAGE),
   };
+  const commandReply = world.command ?? commandOk;
   vi.stubGlobal(
     'fetch',
     vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
       const url = new URL(String(input));
-      const reply = url.origin === BASE_URL ? replies[url.pathname] : undefined;
+      // Il login è un GET e il comando una POST sullo stesso percorso (§6.4, §6.5)
+      const isCommand = url.pathname === '/index.html' && init?.method === 'POST';
+      const reply =
+        url.origin === BASE_URL ? (isCommand ? commandReply : replies[url.pathname]) : undefined;
       if (reply === undefined)
         throw new Error(`Richiesta non prevista: ${url.origin}${url.pathname}`);
       return reply(init);
@@ -282,6 +301,8 @@ interface Scenario {
   /** Senza sessione valida (default: con sessione, tranne login e logout). */
   signedOut?: boolean;
   cookies?: string[];
+  /** Header `Origin` dei comandi: di default quello del sito; `null` lo toglie. */
+  origin?: string | null;
   body?: string;
   /** Quante volte si chiama l'handler di seguito (per il limite dei login); tutte le risposte si controllano. */
   repeat?: number;
@@ -298,6 +319,8 @@ const goodLogin = JSON.stringify({ username: ENV['AUTH_USER'], password: ENV['AU
 const badLogin = JSON.stringify({ username: ENV['AUTH_USER'], password: 'password-sbagliata-1' });
 const sessionToken = createSessionToken(ENV['AUTH_USER'] ?? '', ENV['SESSION_SECRET'] ?? '');
 const cooldownCookieValue = cooldownCookie(ENV['SESSION_SECRET'] ?? '').split(';')[0] ?? '';
+const commandCooldownValue =
+  cooldownCookie(ENV['SESSION_SECRET'] ?? '', Date.now(), COMMAND_COOLDOWN).split(';')[0] ?? '';
 
 const SCENARIOS: readonly Scenario[] = [
   // POST /api/login
@@ -579,6 +602,124 @@ const SCENARIOS: readonly Scenario[] = [
     status: 500,
     env: { GIANTS_WEB_PASSWORD: undefined },
   },
+  // POST /api/server/stop e /api/server/restart (T-49): gli stessi scenari per tutti e due
+  ...(['stop', 'restart'] as const).flatMap((endpoint): Scenario[] => {
+    const what = ROUTES[endpoint].path;
+    return [
+      { name: `${what} non autenticato`, endpoint, status: 401, signedOut: true },
+      { name: `${what} riuscito`, endpoint, status: 204 },
+      {
+        name: `${what} con un Origin di un altro sito`,
+        endpoint,
+        status: 403,
+        origin: 'https://altro.invalid',
+      },
+      { name: `${what} senza Origin`, endpoint, status: 403, origin: null },
+      {
+        name: `${what} in Preview (comandi disattivati)`,
+        endpoint,
+        status: 403,
+        env: { VERCEL_ENV: 'preview' },
+      },
+      {
+        name: `${what} durante l’attesa dopo l’ultimo comando`,
+        endpoint,
+        status: 429,
+        cookies: [commandCooldownValue],
+      },
+      {
+        name: `${what} con la partita ferma`,
+        endpoint,
+        status: 409,
+        world: { feed: ok(FEED_NO_GAME) },
+      },
+      {
+        name: `${what} con il feed non raggiungibile (stato Irraggiungibile)`,
+        endpoint,
+        status: 409,
+        world: { feed: networkFailure },
+      },
+      {
+        name: `${what} con il feed che risponde 500`,
+        endpoint,
+        status: 502,
+        world: { feed: httpError(500) },
+      },
+      {
+        name: `${what} con il feed che reindirizza`,
+        endpoint,
+        status: 502,
+        world: { feed: redirect },
+      },
+      {
+        name: `${what} con un feed che non è XML`,
+        endpoint,
+        status: 500,
+        world: { feed: garbage },
+      },
+      {
+        name: `${what} con il login GIANTS rifiutato (401)`,
+        endpoint,
+        status: 502,
+        world: { login: httpError(401) },
+      },
+      {
+        name: `${what} con GIANTS non raggiungibile al login`,
+        endpoint,
+        status: 502,
+        world: { login: networkFailure },
+      },
+      {
+        name: `${what} con il comando che dà un errore di rete`,
+        endpoint,
+        status: 502,
+        world: { command: networkFailure },
+      },
+      {
+        name: `${what} con il comando che risponde 500`,
+        endpoint,
+        status: 502,
+        world: { command: httpError(500) },
+      },
+      {
+        name: `${what} con il comando che reindirizza altrove`,
+        endpoint,
+        status: 502,
+        world: { command: redirect },
+      },
+      {
+        name: `${what} con la pagina di accesso al posto della risposta`,
+        endpoint,
+        status: 502,
+        world: { command: loginPageWithCredentials },
+      },
+      {
+        name: `${what} con GIANTS che non risponde al comando (timeout)`,
+        endpoint,
+        status: 504,
+        world: { command: hangs },
+        fakeTime: true,
+      },
+      {
+        name: `${what} con GIANTS_WEB_PASSWORD mancante (config mancante)`,
+        endpoint,
+        status: 500,
+        env: { GIANTS_WEB_PASSWORD: undefined },
+      },
+      {
+        name: `errore imprevisto in ${what}`,
+        endpoint,
+        status: 500,
+        crash: { module: '../server/auth/require-session', name: 'requireSession' },
+      },
+      {
+        name: `errore imprevisto nella lettura del feed in ${what}`,
+        endpoint,
+        status: 500,
+        crash: { module: '../core/feed/parse-feed', name: 'parseFeed' },
+      },
+    ];
+  }),
   // Errori imprevisti: l'eccezione ha un messaggio pieno di segreti, la risposta resta generica (§4.4)
   ...(['session', 'status', 'mods', 'map', 'analyze'] as const).map((endpoint): Scenario => ({
     name: `errore imprevisto in ${ROUTES[endpoint].path}`,
@@ -656,6 +797,11 @@ function buildRequest(scenario: Scenario, client: string): Request {
     cookies.unshift(`${SESSION_COOKIE_NAME}=${sessionToken}`);
   if (cookies.length > 0) headers.set('cookie', cookies.join('; '));
   if (scenario.body !== undefined) headers.set('content-type', 'application/json');
+  // I comandi controllano `Origin` (D-112): il browser lo manda su ogni POST del sito
+  const origin = scenario.origin === undefined ? 'https://sito.example' : scenario.origin;
+  if (origin !== null && (scenario.endpoint === 'stop' || scenario.endpoint === 'restart')) {
+    headers.set('origin', origin);
+  }
   return new Request(`https://sito.example${route.path}`, {
     method: route.method,
     headers,

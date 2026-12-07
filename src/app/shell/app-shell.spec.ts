@@ -70,6 +70,7 @@ const FAKE_STATUS: StatusResponse = {
   startup: null,
   runningSince: null,
   notes: [],
+  commandsEnabled: false,
 };
 
 function text(element: Element | null | undefined): string {

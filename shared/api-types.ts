@@ -16,6 +16,10 @@ export interface ApiError {
     | 'GIANTS_LOGIN_FAILED' // login admin rifiutato: utente o password nelle env
     | 'LOG_UNAVAILABLE' // interfaccia GIANTS non raggiungibile o pagina inattesa
     | 'TIMEOUT'
+    | 'FORBIDDEN_ORIGIN' // comando da un indirizzo diverso da quello del sito (D-112)
+    | 'COMMANDS_DISABLED' // comandi disattivati fuori da Production (D-112)
+    | 'STATE_CONFLICT' // comando incoerente con lo stato riletto dal server (R-44)
+    | 'COMMAND_FAILED' // GIANTS non ha confermato il comando (R-44)
     | 'INTERNAL';
   message: string; // in italiano, senza dati sensibili [R-05]
   retryAfterSec?: number;
@@ -73,6 +77,7 @@ export interface StatusResponse {
   startup: StartupProgress | null; // solo se state = IN_AVVIO
   runningSince: string | null; // ISO, dal nome del log in corso, se noto
   notes: string[]; // es. "Tempo di gioco in pausa: nessun giocatore"
+  commandsEnabled: boolean; // false fuori da Production: i pulsanti dei comandi sono spenti (R-44, D-112)
 }
 
 export interface ModInfo {

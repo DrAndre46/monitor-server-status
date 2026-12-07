@@ -5,6 +5,7 @@ import { parseFeed } from '../core/feed/parse-feed';
 import { deriveStatus, type FeedOutcome } from '../core/status/derive-status';
 import { requireSession } from '../server/auth/require-session';
 import { loadConfig, type Config } from '../server/config';
+import { commandsEnabled } from '../server/guards';
 import { errorResponse, internalErrorResponse, jsonResponse, redact } from '../server/http';
 import { FeedError, fetchFeed, type FeedErrorReason } from '../server/sources/feed';
 import { pingGame } from '../server/sources/ping';
@@ -38,7 +39,14 @@ async function checkStatus(config: Config): Promise<Response> {
   }
   const tcpPingMs = ping.status === 'fulfilled' ? ping.value.ms : null;
   // L'ora del controllo è quella in cui i dati sono arrivati
-  return jsonResponse(deriveStatus({ feed: outcome, tcpPingMs, checkedAt: new Date() }));
+  return jsonResponse(
+    deriveStatus({
+      feed: outcome,
+      tcpPingMs,
+      checkedAt: new Date(),
+      commandsEnabled: commandsEnabled(),
+    }),
+  );
 }
 
 function isUnreachable(error: unknown): boolean {

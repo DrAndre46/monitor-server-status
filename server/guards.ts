@@ -1,0 +1,64 @@
+// Protezioni dei comandi di scrittura sul server di gioco (T-49; P-12, D-112; 02-design.md §6.5).
+// Si applicano prima di toccare GIANTS, in questo ordine: metodo POST, sessione valida, `Origin` del sito,
+// solo Production, attesa di 60 s dall'ultimo comando. Lo stato del server si rilegge dopo, in
+// `command-handler.ts`. Funzioni senza I/O: ricevono richiesta, config ed env, e non leggono mai l'ora.
+import { COMMAND_COOLDOWN, checkCooldown } from './auth/cooldown';
+import { requireSession } from './auth/require-session';
+import type { Config, EnvSource } from './config';
+import { apiHeaders, errorResponse } from './http';
+
+export type GuardResult = { ok: true } | { ok: false; response: Response };
+
+/**
+ * I comandi funzionano solo in Production (D-112): Preview e locale li rifiutano. Vercel mette
+ * `VERCEL_ENV=production` solo nel deploy di produzione; `node dev-local.mjs` non lo mette.
+ */
+export function commandsEnabled(env: EnvSource = process.env): boolean {
+  return env['VERCEL_ENV'] === 'production';
+}
+
+/**
+ * La richiesta viene dalle pagine del sito: l'header `Origin` c'è (il browser lo manda su ogni POST) e ha
+ * lo stesso host della richiesta. Si confronta l'host e non l'origine intera, perché dietro Vercel lo
+ * schema visto dalla funzione può essere diverso da quello del browser.
+ */
+export function hasSameOrigin(request: Request): boolean {
+  const origin = request.headers.get('origin');
+  if (origin === null) return false;
+  try {
+    return new URL(origin).host === new URL(request.url).host;
+  } catch {
+    // Anche `Origin: null` (pagine isolate, file locali) finisce qui
+    return false;
+  }
+}
+
+/** Metodo, sessione, `Origin`, Production e attesa: se uno manca, la risposta da restituire così com'è. */
+export function guardCommand(
+  request: Request,
+  config: Config,
+  env: EnvSource = process.env,
+  now: number = Date.now(),
+): GuardResult {
+  if (request.method !== 'POST') {
+    return {
+      ok: false,
+      response: new Response(null, { status: 405, headers: apiHeaders({ Allow: 'POST' }) }),
+    };
+  }
+  const session = requireSession(request, config);
+  if (!session.ok) return session;
+  if (!hasSameOrigin(request)) return { ok: false, response: errorResponse('FORBIDDEN_ORIGIN') };
+  if (!commandsEnabled(env)) return { ok: false, response: errorResponse('COMMANDS_DISABLED') };
+  const cooldown = checkCooldown(request, config.sessionSecret, now, COMMAND_COOLDOWN);
+  if (!cooldown.allowed) {
+    return {
+      ok: false,
+      response: errorResponse('COOLDOWN', {
+        retryAfterSec: cooldown.retryAfterSec,
+        message: 'Un comando è appena stato inviato: attendi prima di darne un altro.',
+      }),
+    };
+  }
+  return { ok: true };
+}
