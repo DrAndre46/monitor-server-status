@@ -1,12 +1,20 @@
 import { TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { ServerState, StatusResponse } from '../../../shared/api-types';
-import { fakeCommandStore, provideFakeCommandStore } from '../core/command-store.testing';
+import {
+  fakeCommandStore,
+  provideFakeCommandStore,
+  type FakeCommandStore,
+} from '../core/command-store.testing';
+import type { LastSave } from './server-commands';
 import { StatusKpi, type StartFromAnalysis } from './status-kpi';
 
 // Le due schede dei comandi (pulsanti e dialogo) leggono il CommandStore della shell: qui ne serve uno finto
+let commandStore: FakeCommandStore;
+
 beforeEach(() => {
-  TestBed.configureTestingModule({ providers: [provideFakeCommandStore(fakeCommandStore())] });
+  commandStore = fakeCommandStore();
+  TestBed.configureTestingModule({ providers: [provideFakeCommandStore(commandStore)] });
 });
 
 const SERVER = { name: 'Partita', mapName: 'Illschwang', version: '1.0', slotsTotal: 8 };
@@ -32,8 +40,10 @@ async function render(
   value: StatusResponse | null,
   stale = false,
   startFromAnalysis: StartFromAnalysis | null = null,
+  lastSave: LastSave | null = null,
 ): Promise<HTMLElement> {
   const fixture = TestBed.createComponent(StatusKpi);
+  fixture.componentRef.setInput('lastSave', lastSave);
   fixture.componentRef.setInput('status', value);
   fixture.componentRef.setInput('stale', stale);
   fixture.componentRef.setInput('startFromAnalysis', startFromAnalysis);
@@ -305,5 +315,67 @@ describe('StatusKpi: dettagli a tutto schermo (J, D-94)', () => {
 
     expect(element.querySelector('button.open')).toBeNull();
     expect(element.querySelector('app-status-details dialog')).toBeNull();
+  });
+});
+
+describe('StatusKpi: comandi Riavvia e Ferma nei dettagli (R-44, D-111)', () => {
+  // jsdom non implementa showModal() e close() di <dialog>: il dialogo di conferma li usa quando si apre
+  beforeEach(() => {
+    HTMLDialogElement.prototype.showModal = function showModal(this: HTMLDialogElement) {
+      this.open = true;
+    };
+    HTMLDialogElement.prototype.close = function close(this: HTMLDialogElement) {
+      this.open = false;
+    };
+  });
+
+  const buttons = (root: Element): string[] =>
+    Array.from(root.querySelectorAll('.commands .buttons button')).map((b) => text(b));
+
+  it('la scheda non ha pulsanti di comando: stanno nei dettagli, non sulla scheda', async () => {
+    const element = await render(status('IN_GIOCO', { commandsEnabled: true }));
+
+    expect(element.querySelector('app-kpi-card app-server-commands')).toBeNull();
+    expect(element.querySelector('app-kpi-card .commands')).toBeNull();
+    expect(element.querySelector('app-kpi-card button')).toBeNull();
+    expect(element.querySelector('button.open app-server-commands')).toBeNull();
+  });
+
+  it('i dettagli hanno la scheda «Comandi della partita» con Riavvia e Ferma', async () => {
+    const element = await render(status('IN_GIOCO', { commandsEnabled: true }));
+    const details = element.querySelector('app-status-details') as HTMLElement;
+
+    expect(text(details.querySelector('.commands h3'))).toBe('Comandi della partita');
+    expect(buttons(details)).toEqual(['Riavvia', 'Ferma']);
+  });
+
+  it('il dato vecchio arriva ai comandi: pulsanti spenti e il perché', async () => {
+    const element = await render(status('IN_GIOCO', { commandsEnabled: true }), true);
+    const details = element.querySelector('app-status-details') as HTMLElement;
+
+    const off = Array.from(details.querySelectorAll('.commands .buttons button')).map((b) =>
+      b.getAttribute('aria-disabled'),
+    );
+    expect(off).toEqual(['true', 'true']);
+    expect(text(details.querySelector('.commands .note'))).toBe(
+      'Nessun comando su dati non aggiornati.',
+    );
+  });
+
+  // Oggi a quell'ora, nel fuso del computer: il dialogo scrive il giorno solo se non è oggi
+  const today = (hour: number, minute: number): string => {
+    const now = new Date();
+    return new Date(now.getFullYear(), now.getMonth(), now.getDate(), hour, minute).toISOString();
+  };
+
+  it('l’ultimo salvataggio dell’analisi arriva al dialogo di conferma', async () => {
+    commandStore.dialog.set({ command: 'stop', phase: 'confirm', message: null, notSent: false });
+    const element = await render(status('IN_GIOCO', { commandsEnabled: true }), false, null, {
+      savedAt: today(21, 5),
+      analyzedAt: today(21, 22),
+    });
+    const body = element.querySelector('app-status-details .dialog .body') as HTMLElement;
+
+    expect(text(body)).toContain('Ultimo salvataggio alle 21:05 (da analisi del log delle 21:22)');
   });
 });

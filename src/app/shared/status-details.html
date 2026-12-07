@@ -29,6 +29,8 @@
       <dd>{{ facts().version }}</dd>
     </dl>
 
+    <app-server-commands [status]="status()" [stale]="stale()" [lastSave]="lastSave()" />
+
     <p class="muted">
       Ultimo controllo alle {{ facts().checkedAt }}@if (stale()) { · non aggiornato }
     </p>

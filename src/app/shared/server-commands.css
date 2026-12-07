@@ -1,18 +1,16 @@
-/* Sopra il pulsante «Dettagli» che copre tutta la scheda (status-kpi.css): senza questo, i clic andrebbero a lui */
 :host {
-  position: relative;
-  z-index: 1;
   display: block;
-  /* La misura che conta è quella della scheda, non della finestra: con cinque card in fila lo Stato è stretto */
-  container-type: inline-size;
 }
 
+/* Scheda a parte nei dettagli, con il bordo dell'accento come nella proposta 1A */
 .commands {
   display: grid;
-  gap: var(--space-2);
-  margin-top: var(--space-3);
-  padding-top: var(--space-3);
-  border-top: 1px solid var(--border);
+  gap: var(--space-3);
+  border-color: var(--accent);
+}
+
+.heading {
+  font: var(--type-item);
 }
 
 .buttons {
@@ -28,14 +26,6 @@
   padding-inline: var(--space-3);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
-}
-
-/* Sotto i 14 rem (224 px) due pulsanti con il conto alla rovescia non ci stanno: uno sotto l'altro, a tutta
-   larghezza. Succede nella riga da cinque card (D-107), dove lo Stato è largo 180 px */
-@container (max-width: 14rem) {
-  .buttons {
-    flex-direction: column;
-  }
 }
 
 /* Il rosso solo su «Ferma»: toglie la partita ai giocatori. Il pulsante spento resta del grigio comune */
