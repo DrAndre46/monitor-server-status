@@ -1,7 +1,7 @@
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { DestroyRef, Injectable, computed, inject, signal } from '@angular/core';
 import { TimeoutError, timeout, type Subscription } from 'rxjs';
-import type { ApiError } from '../../../shared/api-types';
+import type { ApiError, ServerState } from '../../../shared/api-types';
 import type { ServerCommand } from '../../../shared/commands';
 import { readApiMessage } from './auth';
 
@@ -33,6 +33,13 @@ export const COMMAND_COOLDOWN_SEC = 60;
  * comando, ciascuno con il suo limite): 30 s lasciano un margine, come per l'analisi del log.
  */
 export const COMMAND_TIMEOUT_MS = 30_000;
+
+/**
+ * Dopo un comando riuscito i pulsanti restano spenti finché lo stato non cambia, al massimo per tanto: il
+ * dato mostrato può essere ancora quello di prima (polling ogni 60 s e feed rigenerato ogni 60 s, D-55), e
+ * senza questa attesa lo stesso comando si potrebbe dare due volte (D-114).
+ */
+export const COMMAND_HOLD_MS = 180_000;
 
 const TICK_MS = 1000;
 
@@ -87,7 +94,8 @@ function errorMessage(error: unknown): string {
  * Comandi Ferma e Riavvia (R-44, D-111, D-112, 02-design.md §6.5): tiene il dialogo di conferma, la
  * richiesta in corso e il conto alla rovescia dei 60 s. Come lo StatusStore lo fornisce la AppShell, così
  * un dialogo aperto non sopravvive al logout. Non rilegge lo stato dopo un comando: lo fa già il polling
- * ogni 60 s (D-55), e il feed GIANTS si rigenera con lo stesso passo.
+ * ogni 60 s (D-55), e il feed GIANTS si rigenera con lo stesso passo. Per questo, dopo un comando riuscito,
+ * tiene i pulsanti spenti finché lo stato (che gli arriva da `observeState`) non cambia (D-114).
  */
 @Injectable()
 export class CommandStore {
@@ -97,6 +105,10 @@ export class CommandStore {
   // Fine dell'attesa, in millisecondi; l'orologio è un signal così il template scende da solo ogni secondo
   private readonly cooldownUntil = signal<number | null>(null);
   private readonly now = signal(Date.now());
+  // Dopo un comando riuscito: lo stato in cui è partito e fino a quando si aspetta che cambi
+  private readonly hold = signal<{ from: ServerState; until: number } | null>(null);
+  // Ultimo stato del server visto dai pulsanti: il comando parte da quello
+  private lastState: ServerState | null = null;
 
   private tickTimer: ReturnType<typeof setInterval> | undefined;
   private request: Subscription | undefined;
@@ -111,6 +123,11 @@ export class CommandStore {
     if (until === null) return 0;
     return Math.max(0, Math.ceil((until - this.now()) / TICK_MS));
   });
+  /** Vero dopo un comando riuscito, finché lo stato non cambia o passano 3 minuti (D-114). */
+  readonly holding = computed(() => {
+    const hold = this.hold();
+    return hold !== null && this.now() < hold.until;
+  });
 
   constructor() {
     inject(DestroyRef).onDestroy(() => {
@@ -120,9 +137,19 @@ export class CommandStore {
     });
   }
 
-  /** Apre la conferma. Non fa nulla con un dialogo già aperto o durante l'attesa. */
+  /**
+   * Lo stato del server mostrato nella pagina: i pulsanti lo comunicano a ogni aggiornamento. Se cambia
+   * rispetto a quello in cui è partito l'ultimo comando riuscito, l'attesa finisce (D-114).
+   */
+  observeState(state: ServerState): void {
+    this.lastState = state;
+    const hold = this.hold();
+    if (hold !== null && state !== hold.from) this.hold.set(null);
+  }
+
+  /** Apre la conferma. Non fa nulla con un dialogo già aperto, durante l'attesa o dopo un comando riuscito. */
   ask(command: DialogCommand): void {
-    if (this.current() !== null || this.cooldownSec() > 0) return;
+    if (this.current() !== null || this.cooldownSec() > 0 || this.holding()) return;
     this.current.set({ command, phase: 'confirm', message: null, notSent: false });
   }
 
@@ -131,6 +158,8 @@ export class CommandStore {
     const dialog = this.current();
     if (dialog?.phase !== 'confirm') return;
     const { command } = dialog;
+    // Lo stato in cui parte il comando, quello che l'utente aveva davanti
+    const from = this.lastState;
     this.current.set({ ...dialog, phase: 'sending' });
     // L'attesa parte dal clic: il server la rinnova a ogni accesso a GIANTS, anche se fallisce (D-81)
     this.startCooldown(Date.now() + COMMAND_COOLDOWN_SEC * TICK_MS);
@@ -138,7 +167,10 @@ export class CommandStore {
       .post<null>(COMMAND_URLS[command], null)
       .pipe(timeout(COMMAND_TIMEOUT_MS))
       .subscribe({
-        next: () => this.finish({ command, phase: 'done', message: null, notSent: false }),
+        next: () => {
+          if (from !== null) this.startHold(from);
+          this.finish({ command, phase: 'done', message: null, notSent: false });
+        },
         error: (error: unknown) => this.fail(command, error),
       });
   }
@@ -176,13 +208,25 @@ export class CommandStore {
 
   private startCooldown(until: number): void {
     this.cooldownUntil.set(until);
+    this.startTick();
+  }
+
+  private startHold(from: ServerState): void {
+    this.hold.set({ from, until: Date.now() + COMMAND_HOLD_MS });
+    this.startTick();
+  }
+
+  // L'orologio gira finché c'è un'attesa da mostrare, di 60 s o di 3 minuti
+  private startTick(): void {
     this.now.set(Date.now());
     this.tickTimer ??= setInterval(() => this.onTick(), TICK_MS);
   }
 
   private onTick(): void {
     this.now.set(Date.now());
-    if (this.cooldownSec() === 0) this.stopTick();
+    if (this.cooldownSec() > 0 || this.holding()) return;
+    this.hold.set(null);
+    this.stopTick();
   }
 
   private stopTick(): void {

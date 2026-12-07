@@ -155,14 +155,32 @@ describe('ServerCommands', () => {
       expect(found.map(isOff)).toEqual([false, false]);
     });
 
-    it.each([['FERMA'], ['IN_AVVIO'], ['IRRAGGIUNGIBILE']] as const)(
-      '%s: Riavvia e Ferma spenti',
-      async (state) => {
-        const found = buttons(await render(status(state)));
+    // D-114: dove lo stato non ammette nessun comando i pulsanti non ci sono, non sono spenti per sempre.
+    // Al loro posto un testo dice perché
+    it.each([
+      ['FERMA', 'La partita è ferma: nessun comando disponibile.'],
+      ['IN_AVVIO', 'La partita si sta avviando: nessun comando disponibile.'],
+      ['IRRAGGIUNGIBILE', 'Il server non risponde: nessun comando disponibile.'],
+    ] as const)('%s: nessun pulsante, e il testo dice perché', async (state, reason) => {
+      const element = await render(status(state));
 
-        expect(found.map(isOff)).toEqual([true, true]);
-      },
-    );
+      expect(buttons(element)).toEqual([]);
+      expect(element.querySelector('.buttons')).toBeNull();
+      expect(element.querySelector('.note')?.textContent?.trim()).toBe(reason);
+      // La scheda c'è comunque, così si sa dove stanno i comandi
+      expect(element.querySelector('.commands h3')?.textContent?.trim()).toBe(
+        'Comandi della partita',
+      );
+    });
+
+    it('fuori da Production, con uno stato senza comandi, resta solo il testo dello stato', async () => {
+      const element = await render(status('FERMA', { commandsEnabled: false }));
+
+      expect(buttons(element)).toEqual([]);
+      expect(element.querySelector('.note')?.textContent?.trim()).toBe(
+        'La partita è ferma: nessun comando disponibile.',
+      );
+    });
 
     it('un pulsante acceso apre la conferma giusta', async () => {
       const [restart, stop] = buttons(await render(status('IN_GIOCO')));
@@ -174,8 +192,9 @@ describe('ServerCommands', () => {
     });
 
     it('un pulsante spento non fa nulla ma resta raggiungibile con Tab (D-89)', async () => {
-      const found = buttons(await render(status('FERMA')));
+      const found = buttons(await render(status('IN_GIOCO', { commandsEnabled: false })));
 
+      expect(found.length).toBe(2);
       for (const button of found) {
         button.click();
         expect(button.disabled).toBe(false);
@@ -203,13 +222,44 @@ describe('ServerCommands', () => {
       );
     });
 
-    it('a pulsanti accesi, o spenti dallo stato, non c’è nessuna nota in più', async () => {
-      for (const state of ['IN_GIOCO', 'FERMA', 'IN_AVVIO', 'IRRAGGIUNGIBILE'] as const) {
+    it('a pulsanti accesi non c’è nessuna nota in più', async () => {
+      for (const state of ['IN_GIOCO', 'IN_ATTESA'] as const) {
         const element = await render(status(state));
 
         expect(element.querySelector('.note')).toBeNull();
         expect(buttons(element)[0]?.hasAttribute('aria-describedby')).toBe(false);
       }
+    });
+
+    it('dopo un comando riuscito i pulsanti restano spenti finché lo stato non cambia (D-114)', async () => {
+      store.holding.set(true);
+      const element = await render(status('IN_GIOCO'));
+
+      expect(buttons(element).map(label)).toEqual(['Riavvia', 'Ferma']);
+      expect(buttons(element).map(isOff)).toEqual([true, true]);
+      expect(element.querySelector('.note')?.textContent?.trim()).toBe(
+        'Comando inviato: i pulsanti si riaccendono quando lo stato cambia.',
+      );
+    });
+
+    it('con il dato vecchio vale il testo del dato vecchio, non quello dell’attesa', async () => {
+      store.holding.set(true);
+      const element = await render(status('IN_GIOCO'), true);
+
+      expect(element.querySelector('.note')?.textContent?.trim()).toBe(
+        'Nessun comando su dati non aggiornati.',
+      );
+    });
+
+    it('comunica allo store lo stato mostrato, a ogni aggiornamento', async () => {
+      const fixture = TestBed.createComponent(ServerCommands);
+      fixture.componentRef.setInput('status', status('IN_GIOCO'));
+      fixture.componentRef.setInput('stale', false);
+      await fixture.whenStable();
+      fixture.componentRef.setInput('status', status('FERMA'));
+      await fixture.whenStable();
+
+      expect(store.observeState.mock.calls).toEqual([['IN_GIOCO'], ['FERMA']]);
     });
 
     it('durante l’attesa di 60 s i pulsanti sono spenti e mostrano i secondi', async () => {

@@ -11,7 +11,7 @@ import {
   untracked,
   viewChild,
 } from '@angular/core';
-import type { StatusResponse } from '../../../shared/api-types';
+import type { ServerState, StatusResponse } from '../../../shared/api-types';
 import { isCommandAllowed } from '../../../shared/commands';
 import { CommandStore, type DialogCommand } from '../core/command-store';
 import { formatTime, formatTimeOnDay } from './format';
@@ -29,6 +29,7 @@ interface CommandView {
   readonly icon: IconName;
   /** Nome per gli screen reader durante l'attesa; null = basta il testo visibile. */
   readonly accessibleName: string | null;
+  /** Spento solo per un motivo che passa (ambiente, dato vecchio, attesa): quelli che lo stato non ammette non si mostrano. */
   readonly enabled: boolean;
 }
 
@@ -60,6 +61,22 @@ const TEXTS: Readonly<Record<DialogCommand, { question: string; confirm: string;
       done: 'La partita si sta riavviando. Lo stato nella pagina si aggiorna da solo entro un paio di minuti.',
     },
   };
+
+// Negli stati in cui nessun comando è ammesso (tabella di R-44) i pulsanti non si mostrano: sarebbero spenti
+// per sempre, e un pulsante che non si può accendere è solo rumore (D-114). Al loro posto il motivo
+function noCommandsText(state: ServerState): string {
+  switch (state) {
+    case 'FERMA':
+      return 'La partita è ferma: nessun comando disponibile.';
+    case 'IN_AVVIO':
+      return 'La partita si sta avviando: nessun comando disponibile.';
+    case 'IRRAGGIUNGIBILE':
+      return 'Il server non risponde: nessun comando disponibile.';
+    case 'IN_ATTESA':
+    case 'IN_GIOCO':
+      return 'Nessun comando disponibile.';
+  }
+}
 
 /** Frase sui giocatori online, con i nomi se il feed li dà (R-44, D-111). */
 export function playersSentence(
@@ -127,30 +144,37 @@ export class ServerCommands {
 
   protected readonly dialogState = this.store.dialog;
   protected readonly cooldownSec = this.store.cooldownSec;
+  protected readonly holding = this.store.holding;
 
+  // Solo i comandi che lo stato ammette (R-44); quelli spenti per un motivo che passa si mostrano spenti
   protected readonly commands = computed<readonly CommandView[]>(() => {
     const status = this.status();
     const seconds = this.cooldownSec();
-    const open = this.dialogState() !== null;
-    return COMMANDS.map(({ command, label, icon }) => ({
-      command,
-      icon,
-      label: seconds > 0 ? `${label} · ${seconds} s` : label,
-      accessibleName: seconds > 0 ? `${label}: disponibile tra ${seconds} s` : null,
-      enabled:
-        status.commandsEnabled &&
-        !this.stale() &&
-        seconds === 0 &&
-        !open &&
-        isCommandAllowed(status.state, command),
-    }));
+    const enabled =
+      status.commandsEnabled &&
+      !this.stale() &&
+      seconds === 0 &&
+      !this.holding() &&
+      this.dialogState() === null;
+    return COMMANDS.filter(({ command }) => isCommandAllowed(status.state, command)).map(
+      ({ command, label, icon }) => ({
+        command,
+        icon,
+        label: seconds > 0 ? `${label} · ${seconds} s` : label,
+        accessibleName: seconds > 0 ? `${label}: disponibile tra ${seconds} s` : null,
+        enabled,
+      }),
+    );
   });
 
-  // Perché i pulsanti sono spenti, se non lo dice già la scheda: solo Preview/sviluppo e dato vecchio.
-  // «In avvio» e «Irraggiungibile» hanno già il loro testo nella riga di supporto della scheda
+  // Il motivo, sotto i pulsanti o al posto loro: stato che non ammette comandi, ambiente, dato vecchio o
+  // attesa dello stato nuovo dopo un comando. Il conto alla rovescia dei 60 s è già nel testo dei pulsanti
   protected readonly note = computed(() => {
-    if (!this.status().commandsEnabled) return 'I comandi funzionano solo sul sito in produzione.';
+    const status = this.status();
+    if (this.commands().length === 0) return noCommandsText(status.state);
+    if (!status.commandsEnabled) return 'I comandi funzionano solo sul sito in produzione.';
     if (this.stale()) return 'Nessun comando su dati non aggiornati.';
+    if (this.holding()) return 'Comando inviato: i pulsanti si riaccendono quando lo stato cambia.';
     return null;
   });
 
@@ -189,6 +213,8 @@ export class ServerCommands {
   private readonly dialog = viewChild.required<ElementRef<HTMLDialogElement>>('dialog');
 
   constructor() {
+    // Lo store aspetta che lo stato cambi dopo un comando: gli si dice quale stato c'è a ogni aggiornamento
+    effect(() => this.store.observeState(this.status().state));
     // Il dialogo nativo segue lo store: si apre quando c'è uno stato e si chiude quando sparisce
     effect(() => {
       const open = this.dialogState() !== null;

@@ -5,6 +5,7 @@ import { TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   COMMAND_COOLDOWN_SEC,
+  COMMAND_HOLD_MS,
   COMMAND_TIMEOUT_MS,
   CommandStore,
   type DialogCommand,
@@ -153,6 +154,81 @@ describe('CommandStore', () => {
       vi.advanceTimersByTime(COMMAND_COOLDOWN_SEC * 1000);
       store.ask('restart');
       expect(store.dialog()?.command).toBe('restart');
+    });
+  });
+
+  describe('attesa dello stato nuovo dopo un comando riuscito (D-114)', () => {
+    // Come i pulsanti: lo store sa lo stato del server perché glielo dicono a ogni aggiornamento
+    function succeed(command: DialogCommand = 'stop'): void {
+      store.ask(command);
+      store.confirm();
+      http.expectOne(URLS[command]).flush(null, { status: 204, statusText: 'No Content' });
+      store.dismiss();
+    }
+
+    it('all’inizio non c’è nessuna attesa', () => {
+      expect(store.holding()).toBe(false);
+    });
+
+    it('dopo un comando riuscito i pulsanti restano spenti anche finiti i 60 s', () => {
+      store.observeState('IN_GIOCO');
+      succeed();
+
+      expect(store.holding()).toBe(true);
+      vi.advanceTimersByTime(COMMAND_COOLDOWN_SEC * 1000);
+      expect(store.cooldownSec()).toBe(0);
+      expect(store.holding()).toBe(true);
+      store.ask('stop');
+      expect(store.dialog()).toBeNull();
+    });
+
+    it('lo stesso stato non la scioglie, uno diverso sì', () => {
+      store.observeState('IN_GIOCO');
+      succeed();
+
+      store.observeState('IN_GIOCO');
+      expect(store.holding()).toBe(true);
+
+      store.observeState('FERMA');
+      expect(store.holding()).toBe(false);
+      vi.advanceTimersByTime(COMMAND_COOLDOWN_SEC * 1000);
+      store.ask('restart');
+      expect(store.dialog()?.command).toBe('restart');
+    });
+
+    it('se lo stato cambia e poi torna quello di prima, l’attesa è già finita', () => {
+      store.observeState('IN_GIOCO');
+      succeed('restart');
+
+      store.observeState('IN_AVVIO');
+      store.observeState('IN_GIOCO');
+
+      expect(store.holding()).toBe(false);
+    });
+
+    it('se lo stato non cambia finisce dopo 3 minuti', () => {
+      store.observeState('IN_ATTESA');
+      succeed();
+
+      vi.advanceTimersByTime(COMMAND_HOLD_MS - 1000);
+      expect(store.holding()).toBe(true);
+      vi.advanceTimersByTime(1000);
+      expect(store.holding()).toBe(false);
+      // L'orologio si ferma: niente timer che girano a vuoto
+      expect(vi.getTimerCount()).toBe(0);
+    });
+
+    it('un comando fallito non apre l’attesa dello stato', () => {
+      store.observeState('IN_GIOCO');
+      failWith('stop', 502, { error: 'COMMAND_FAILED', message: 'Errore.' });
+
+      expect(store.holding()).toBe(false);
+    });
+
+    it('senza uno stato noto non c’è nulla da aspettare', () => {
+      succeed();
+
+      expect(store.holding()).toBe(false);
     });
   });
 

@@ -1,6 +1,7 @@
 <!-- 1A: nei dettagli dello stato («Stato del server»), in una scheda a parte. Il dialogo di conferma sta qui sotto -->
 <section class="card commands" aria-labelledby="server-commands-title">
   <h3 id="server-commands-title" class="heading">Comandi della partita</h3>
+  @if (commands().length > 0) {
   <div class="buttons">
     @for (item of commands(); track item.command) {
     <button
@@ -17,7 +18,7 @@
     </button>
     }
   </div>
-  @if (note(); as text) {
+  } @if (note(); as text) {
   <p id="server-commands-note" class="note">{{ text }}</p>
   }
 </section>

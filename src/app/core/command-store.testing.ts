@@ -9,6 +9,8 @@ import { CommandStore, type CommandDialogState } from './command-store';
 export interface FakeCommandStore {
   readonly dialog: WritableSignal<CommandDialogState | null>;
   readonly cooldownSec: WritableSignal<number>;
+  readonly holding: WritableSignal<boolean>;
+  readonly observeState: Mock;
   readonly ask: Mock;
   readonly confirm: Mock;
   readonly dismiss: Mock;
@@ -18,6 +20,8 @@ export function fakeCommandStore(): FakeCommandStore {
   return {
     dialog: signal<CommandDialogState | null>(null),
     cooldownSec: signal(0),
+    holding: signal(false),
+    observeState: vi.fn(),
     ask: vi.fn(),
     confirm: vi.fn(),
     dismiss: vi.fn(),
