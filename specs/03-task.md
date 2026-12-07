@@ -404,7 +404,7 @@ Regole:
 
 Tutti i task con 🔒 scrivono sul server di gioco: si provano solo in produzione, a partita ferma e senza giocatori, con l'ok di Andrea e di Davide. Prima di scrivere il codice dell'aspetto di pulsanti e dialoghi si prepara l'artefatto con le proposte (D-98).
 
-- [ ] **T-49 · Modulo `giants-control.ts`, protezioni e comandi Ferma e Riavvia** 🔒
+- [x] **T-49 · Modulo `giants-control.ts`, protezioni e comandi Ferma e Riavvia** 🔒
   - Requisiti: P-12, R-44, D-108, D-112
   - File: `server/sources/giants-control.ts`, `server/guards.ts`, `api/server/stop.ts`, `api/server/restart.ts`, `server/command-handler.ts`, `shared/commands.ts`, `src/app/core/command-store.ts`, pulsanti e dialogo nella schermata «Stato del server» (`src/app/shared/server-commands.*`, D-114), `tests/giants-control.test.ts`, `tests/server/guards.test.ts`, `02-design.md` §6.5
   - Completato quando: la lista di §6.5 è implementata e testata (solo `POST`, corpi fissi, nomi validati); `Origin`, solo Production, stato riletto, cooldown di 60 s e nessun retry sono verificati dai test; Preview e locale rifiutano i comandi e i pulsanti sono disattivati; Ferma e Riavvia seguono la tabella di R-44 e il dialogo mostra giocatori e ultimo salvataggio; nessun segreto nei log né in `delete_log`/`save_settings` nel codice di produzione.
