@@ -256,7 +256,7 @@ Come giocatore voglio capire a colpo d'occhio se posso entrare a giocare.
 ## 6b. Comandi del server
 
 ### R-44 · Controllo della partita [D-108, D-111, D-112]
-- Il sistema DEVE offrire nel pannello «Stato del server» della Home i pulsanti **Avvia**, **Ferma** e **Riavvia**, abilitati secondo lo stato:
+- Il sistema DEVE offrire nella schermata «Stato del server» (i dettagli che si aprono dalla scheda Stato della Home) i pulsanti **Avvia**, **Ferma** e **Riavvia**, mostrati secondo lo stato [D-114]. «sì» = il pulsante c'è; «no» = non si mostra, e al suo posto un testo dice perché non ci sono comandi:
 
 | Stato | Avvia | Ferma | Riavvia |
 |---|---|---|---|
@@ -267,6 +267,7 @@ Come giocatore voglio capire a colpo d'occhio se posso entrare a giocare.
 - Ogni azione DEVE aprire un dialogo di conferma con i giocatori online e l'ora dell'ultimo salvataggio; per Ferma e Riavvia DEVE dire che i giocatori verranno disconnessi.
 - Il server DEVE rileggere lo stato prima di agire e rifiutare un'azione incoerente (per esempio Avvia con la partita già in avvio) e una seconda azione entro 60 s dalla precedente.
 - **Avvia** DEVE inviare le impostazioni correnti lette dalla pagina in quel momento, invariate. SE mancano i campi attesi, ALLORA il sistema NON DEVE inviare Start e DEVE mostrare un errore.
+- Dopo un comando riuscito i pulsanti DEVONO restare spenti finché lo stato mostrato cambia, al massimo 3 minuti: il dato può essere ancora quello di prima e senza questa attesa lo stesso comando si potrebbe dare due volte [D-114]. Con un dato vecchio (ultimo aggiornamento fallito) i pulsanti DEVONO essere spenti.
 - Dopo l'azione il sistema DEVE mostrare lo stato reale (In avvio con l'avanzamento, R-10). SE un passo fallisce, ALLORA nessun tentativo automatico: per esempio Ferma riuscito e Avvia fallito lasciano «Partita ferma» con il pulsante Avvia e l'errore in italiano, senza credenziali né indirizzo.
 - I comandi DEVONO funzionare solo in Production; in Preview e in locale i pulsanti sono disattivati e il server rifiuta la richiesta.
 - DA VERIFICARE: V-14.

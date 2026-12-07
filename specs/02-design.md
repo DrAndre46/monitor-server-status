@@ -124,6 +124,10 @@ export interface ApiError {
     | 'GIANTS_LOGIN_FAILED'     // login admin rifiutato: utente o password nelle env
     | 'LOG_UNAVAILABLE'         // interfaccia GIANTS non raggiungibile o pagina inattesa
     | 'TIMEOUT'
+    | 'FORBIDDEN_ORIGIN'        // comando da un indirizzo diverso da quello del sito (D-112)
+    | 'COMMANDS_DISABLED'       // comandi disattivati fuori da Production (D-112)
+    | 'STATE_CONFLICT'         // comando incoerente con lo stato riletto (R-44)
+    | 'COMMAND_FAILED'         // GIANTS non ha confermato il comando
     | 'INTERNAL';
   message: string;           // in italiano, senza dati sensibili [R-05]
   retryAfterSec?: number;
@@ -168,6 +172,7 @@ export interface StatusResponse {
   startup: StartupProgress | null;   // solo se state = IN_AVVIO
   runningSince: string | null;       // ISO, dal nome del log in corso, se noto
   notes: string[];           // es. "Tempo di gioco in pausa: nessun giocatore"
+  commandsEnabled: boolean;  // false fuori da Production: i pulsanti dei comandi sono spenti [R-44, D-112]
 }
 
 export interface ModInfo {
@@ -259,10 +264,13 @@ export interface LogAnalysis {
 | `GET /api/mods` | — | `200 ModsResponse` | `401`, `500 INTERNAL`, `502 FEED_UNAVAILABLE` | R-30 |
 | `GET /api/map` | — | `200 image/jpeg` | `401`, `502` | R-12 |
 | `POST /api/log/analyze` | — | `200 LogAnalysis` | `401`, `429 COOLDOWN`, `502 GIANTS_LOGIN_FAILED`, `502 LOG_UNAVAILABLE`, `504 TIMEOUT` | R-14, R-31…R-33, R-40…R-43 |
+| `POST /api/server/stop` | — | `204` | `401`, `403 FORBIDDEN_ORIGIN`, `403 COMMANDS_DISABLED`, `409 STATE_CONFLICT`, `429 COOLDOWN`, `502 FEED_UNAVAILABLE`, `502 GIANTS_LOGIN_FAILED`, `502 COMMAND_FAILED`, `504 TIMEOUT` | R-44 |
+| `POST /api/server/restart` | — | `204` | come `stop` | R-44 |
 
 Note:
 - Con la sessione valida `/api/status` risponde 200 anche quando il feed non risponde: "Irraggiungibile" è uno stato valido, non un errore [R-10]. Risponde con un errore solo se il feed risponde ma non si può leggere (§4.4, D-54).
 - `/api/mods` è separato da `/api/status` perché l'elenco delle mod (1001 voci, circa 150 KB) non serve a ogni refresh. Legge solo il feed: ogni errore del feed, anche timeout e rete, dà `502 FEED_UNAVAILABLE`; XML non valido o formato inatteso `500 INTERNAL`, come per `/api/status`; un feed senza partita dà `active: []` (D-77). La pagina Mod lo chiede una volta all'apertura, senza polling (D-77).
+- `/api/server/stop` e `/api/server/restart` (T-49) sono `POST` senza corpo, in `api/server/stop.ts` e `restart.ts`; il flusso comune sta in `server/command-handler.ts`: protezioni (§6.5) → stato riletto dal feed → login admin → comando. Rispondono `204`; un altro metodo dà `405`. Se il comando non è ammesso dallo stato, `409 STATE_CONFLICT` con il motivo in italiano; se il server non risponde in tempo, `504 TIMEOUT` con il testo «il comando potrebbe essere partito lo stesso» (P-09). Ogni errore ha testo fisso, senza indirizzo né credenziali (P-04) (D-114).
 - `/api/log/analyze` è un `POST`, perché non è idempotente (consuma il cooldown). Errori (D-81): login rifiutato o pagina di accesso al posto dei log → `502 GIANTS_LOGIN_FAILED`; timeout → `504 TIMEOUT`; rete, stato HTTP, reindirizzamento, risposta troppo grande o pagina inattesa → `502 LOG_UNAVAILABLE`. Il salvataggio si legge dal feed web, in parallelo a login e pagina dei log; se non si legge (timeout, stato HTTP, XML non valido) l'analisi esce lo stesso, con `savegameRead: false` e l'errore nei log di Vercel, senza segreti (D-84).
 
 ---
@@ -456,6 +464,7 @@ Senza storage condiviso [D-08] un contatore lato server non è affidabile. Per q
 |---|---|---|
 | Login | ritardo fisso di 1 s su ogni tentativo fallito, più un contatore in memoria per IP (best effort, 5 tentativi ogni 15 min). Opzionale: regola di rate limiting nel Firewall di Vercel, se inclusa nel piano Hobby (DA VERIFICARE) | [R-01] |
 | Analizza log | cookie firmato `fs25_cooldown` con l'ora dell'ultima analisi (`Path=/api/log/analyze`, `Max-Age=60`): il server rifiuta con `429` e `retryAfterSec` se sono passati meno di 60 s. Ogni richiesta che arriva a GIANTS lo rinnova, anche se poi fallisce. Il client mostra il conto alla rovescia | [R-40, D-07, D-81] |
+| Comandi (Ferma, Riavvia) | cookie firmato `fs25_command_cooldown` con l'ora dell'ultimo comando (`Path=/api/server`, `Max-Age=60`), diverso da quello dell'analisi: `429 COOLDOWN` con `retryAfterSec` se sono passati meno di 60 s. Ogni richiesta che arriva a GIANTS lo rinnova, anche se poi fallisce. Dopo un comando riuscito il client tiene i pulsanti spenti anche finché lo stato mostrato non cambia, al massimo 3 minuti | [R-44, D-112, D-114] |
 | Status | il client non chiama più spesso di 60 s: anche "Aggiorna ora" resta disattivato per 60 s dopo ogni richiesta e mostra i secondi mancanti; nessun blocco lato server | [R-04, D-55] |
 
 - Il cooldown vale per browser: chi cancella i cookie può aggirarlo. È accettabile per un sito con un solo utente (D-35), e lo registro come decisione (D-18).
@@ -490,8 +499,8 @@ Senza storage condiviso [D-08] un contatore lato server non è affidabile. Per q
 
 | Funzione | Percorso e campi del corpo | Scopo |
 |---|---|---|
-| `stopServer` | `index.html?lang=en`: `stop_server` | ferma la partita [R-44] |
-| `restartServer` | `index.html?lang=en`: `restart_server` | riavvia la partita [R-44] |
+| `stopServer` | `index.html?lang=en`: `stop_server=Stop` | ferma la partita [R-44] |
+| `restartServer` | `index.html?lang=en`: `restart_server=Restart` | riavvia la partita [R-44] |
 | `startServer` | `index.html?lang=en`: `start_server` più i campi del form letti dalla pagina (`savegame`, `map_start`, `initialMoney`, `initialLoan`, `economicDifficulty`, `mp_language`, `auto_save_interval`, `stats_interval`, `pause_game_if_empty`, `crossplay_allowed`) rimandati invariati. Se mancano i campi attesi non invia nulla (V-14) | avvia la partita [R-44] |
 | `activateMods` | `index.html?lang=en`: `modactivate_<file>` per ogni mod (al massimo 5) e `activate_mods` | attiva [R-45] |
 | `deactivateMods` | `index.html?lang=en`: `moddeactivate_<file>` per ogni mod (al massimo 5) e `deactivate_mods` | disattiva [R-45] |
@@ -504,12 +513,12 @@ Senza storage condiviso [D-08] un contatore lato server non è affidabile. Per q
 - **Protezioni** (D-112), in `server/guards.ts`, applicate dagli endpoint di scrittura prima di toccare GIANTS:
   1. solo `POST`, sessione valida, `Origin` uguale a quello del sito (altrimenti 403);
   2. solo in Production: Preview e locale rifiutano ogni comando (`COMMANDS_DISABLED`) e l'interfaccia disattiva i pulsanti;
-  3. stato riletto subito prima di agire (feed e pagina GIANTS): un'azione incoerente con la tabella di R-44 si rifiuta, e le azioni sulle mod richiedono «Partita ferma» (R-45);
+  3. stato riletto subito prima di agire: per Ferma e Riavvia dal feed, lo stesso di `/api/status` e con lo stesso ritardo massimo di 60 s; con Avvia anche dalla pagina GIANTS, che serve per i campi del form (D-114). Un'azione incoerente con la tabella di R-44 si rifiuta, e le azioni sulle mod richiedono «Partita ferma» (R-45);
   4. una sola azione al minuto, con un cookie firmato come D-18 (60 s);
   5. nessun tentativo automatico dopo un errore: l'errore si mostra in italiano, senza credenziali né indirizzo (`redact()`, P-04).
 - **Zip con Vercel Blob privato** (D-110, R-46): `api/mods/upload-token.ts` emette il token di caricamento solo con sessione valida, in Production, con tipo `application/zip` e limite di 1 GB. Il browser carica sul Blob; `api/mods/upload-forward.ts` legge il Blob in streaming, lo inoltra con `uploadMod` e lo cancella a fine inoltro, anche in caso di errore. Il token del Blob sta solo nelle variabili d'ambiente (§8). Quote Hobby: 1 GB di storage, 10 GB di trasferimento e 2.000 operazioni avanzate al mese; l'inoltro entro i 300 s di una funzione Hobby e le quote reali sono da verificare (V-17).
 - **Rischio accettato (D-36 e D-112)**: l'interfaccia resta HTTP semplice e ora la sessione del sito può fermare la partita; la sessione di 30 giorni con dialogo di conferma è mitigata da `Origin`, Production, stato riletto e cooldown.
-- **Test** (`tests/giants-control.test.ts`): con `fetch` finto, ogni funzione emette solo richieste della lista, con il corpo atteso e sempre `POST`; `startServer` non invia nulla se mancano i campi; nomi non validi, metodi e percorsi diversi vengono rifiutati; `save_settings` e `delete_log` non compaiono nel codice di produzione. `tests/guards.test.ts`: `Origin`, Production, stato incoerente e cooldown.
+- **Test** (`tests/giants-control.test.ts`): con `fetch` finto, ogni funzione emette solo richieste della lista, con il corpo atteso e sempre `POST`; `startServer` non invia nulla se mancano i campi; nomi non validi, metodi e percorsi diversi vengono rifiutati; `save_settings` e `delete_log` non compaiono nel codice di produzione. `tests/server/guards.test.ts`: `Origin`, Production e cooldown; `tests/api/server-commands.test.ts`: stato incoerente, errori e risposte.
 
 ---
 
@@ -617,7 +626,7 @@ Durante l'avvio compare sotto la riga lo `StartupPanel`, a tutta larghezza: barr
 
 Il colore non è mai l'unico indicatore: ogni stato ha anche icona ed etichetta [P-08].
 
-**Comandi della partita e delle mod [D-111, R-44, R-45]**: i pulsanti Avvia, Ferma e Riavvia stanno nel pannello «Stato del server» della Home, abilitati secondo la tabella di R-44; attiva, disattiva, elimina e installa stanno nella pagina Mod. Ogni azione apre un dialogo semplice (2A) con giocatori online e ora dell'ultimo salvataggio (per le mod, l'elenco di quelle usate dal salvataggio in evidenza); in Preview e in locale i pulsanti sono disattivati con la spiegazione. L'aspetto dei pulsanti e del dialogo è una scelta di design: prima del codice si prepara l'artefatto con le proposte (D-98).
+**Comandi della partita e delle mod [D-111, R-44, R-45]**: i pulsanti Avvia, Ferma e Riavvia stanno nella schermata «Stato del server» (i dettagli a tutto schermo che si aprono dalla scheda Stato, in una scheda «Comandi della partita») e si mostrano secondo la tabella di R-44: dove lo stato non ammette comandi non ci sono pulsanti ma il motivo scritto; dopo un comando riuscito restano spenti finché lo stato cambia, al massimo 3 minuti (D-114); attiva, disattiva, elimina e installa stanno nella pagina Mod. Ogni azione apre un dialogo semplice (2A) con giocatori online e ora dell'ultimo salvataggio (per le mod, l'elenco di quelle usate dal salvataggio in evidenza); in Preview e in locale i pulsanti sono disattivati con la spiegazione. L'aspetto dei pulsanti e del dialogo è una scelta di design: prima del codice si prepara l'artefatto con le proposte (D-98).
 
 ### 9.5 Stile [D-29, D-94, D-11]
 
