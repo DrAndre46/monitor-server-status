@@ -369,7 +369,13 @@ describe('StatusKpi: comandi Riavvia e Ferma nei dettagli (R-44, D-111)', () => 
   };
 
   it('l’ultimo salvataggio dell’analisi arriva al dialogo di conferma', async () => {
-    commandStore.dialog.set({ command: 'stop', phase: 'confirm', message: null, notSent: false });
+    commandStore.dialog.set({
+      command: 'stop',
+      phase: 'confirm',
+      settings: null,
+      message: null,
+      notSent: false,
+    });
     const element = await render(status('IN_GIOCO', { commandsEnabled: true }), false, null, {
       savedAt: today(21, 5),
       analyzedAt: today(21, 22),

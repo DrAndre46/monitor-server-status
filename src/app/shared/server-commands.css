@@ -38,6 +38,28 @@
   font: var(--type-caption);
 }
 
+/* 3B: riquadro «Avvio richiesto 0:40 fa» dopo Avvia. Le cifre della stessa larghezza: il tempo non salta */
+.requested {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg);
+  font-variant-numeric: tabular-nums;
+}
+
+.requested-text {
+  display: grid;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.requested-title {
+  font: var(--type-label);
+}
+
 /* 2A: dialogo centrato, con il velo scuro dietro (la pagina resta visibile) */
 .dialog {
   width: min(26rem, calc(100% - 2 * var(--space-4)));
@@ -117,6 +139,39 @@
 
 .btn.text {
   border-color: transparent;
+}
+
+/* 2B: riepilogo delle impostazioni lette da GIANTS, in un riquadro sul fondo della pagina */
+.settings {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg);
+}
+
+.settings-title {
+  color: var(--text-muted);
+  font: var(--type-label);
+}
+
+.settings-list {
+  display: grid;
+  gap: var(--space-1);
+  margin: 0;
+}
+
+.setting {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-3);
+  font: var(--type-support);
+}
+
+.setting dd {
+  margin: 0;
+  text-align: right;
 }
 
 /* Azione che toglie la partita ai giocatori: piena, con il colore d'errore */

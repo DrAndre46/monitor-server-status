@@ -3,6 +3,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { EnvironmentInjector, createEnvironmentInjector } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { StartSettings } from '../../../shared/api-types';
 import {
   COMMAND_COOLDOWN_SEC,
   COMMAND_HOLD_MS,
@@ -12,8 +13,21 @@ import {
 } from './command-store';
 
 const URLS: Record<DialogCommand, string> = {
+  start: '/api/server/start',
   stop: '/api/server/stop',
   restart: '/api/server/restart',
+};
+
+const SETTINGS_URL = '/api/server/start-settings';
+
+const SETTINGS: StartSettings = {
+  slot: 1,
+  mapName: 'Illschwang',
+  isNewGame: false,
+  language: 'Italiano',
+  autoSaveMinutes: 20,
+  pauseIfEmpty: true,
+  crossplay: false,
 };
 
 describe('CommandStore', () => {
@@ -38,13 +52,19 @@ describe('CommandStore', () => {
     vi.useRealTimers();
   });
 
+  // Apre la conferma; Avvia legge prima le impostazioni dalla pagina GIANTS, e il test le fa arrivare
+  function open(command: DialogCommand): void {
+    store.ask(command);
+    if (command === 'start') http.expectOne(SETTINGS_URL).flush(SETTINGS);
+  }
+
   // Conferma e risponde con un errore dell'API nella forma { error, message, retryAfterSec }
   function failWith(
     command: DialogCommand,
     status: number,
     body: { error: string; message: string; retryAfterSec?: number },
   ): void {
-    store.ask(command);
+    open(command);
     store.confirm();
     http.expectOne(URLS[command]).flush(body, { status, statusText: 'errore' });
   }
@@ -60,10 +80,13 @@ describe('CommandStore', () => {
     expect(store.dialog()).toEqual({
       command: 'stop',
       phase: 'confirm',
+      settings: null,
       message: null,
       notSent: false,
     });
     http.expectNone(URLS.stop);
+    // Solo Avvia legge le impostazioni
+    http.expectNone(SETTINGS_URL);
   });
 
   it('ask non fa nulla con un dialogo già aperto', () => {
@@ -89,10 +112,10 @@ describe('CommandStore', () => {
     http.expectNone(URLS.restart);
   });
 
-  it.each(['stop', 'restart'] as const)(
+  it.each(['start', 'stop', 'restart'] as const)(
     '%s: confirm fa una POST senza corpo e il dialogo resta aperto fino all’esito',
     (command) => {
-      store.ask(command);
+      open(command);
       store.confirm();
 
       const request = http.expectOne(URLS[command]);
@@ -103,7 +126,13 @@ describe('CommandStore', () => {
 
       request.flush(null, { status: 204, statusText: 'No Content' });
 
-      expect(store.dialog()).toEqual({ command, phase: 'done', message: null, notSent: false });
+      expect(store.dialog()).toEqual({
+        command,
+        phase: 'done',
+        settings: null,
+        message: null,
+        notSent: false,
+      });
       expect(store.sending()).toBe(false);
     },
   );
@@ -160,7 +189,7 @@ describe('CommandStore', () => {
   describe('attesa dello stato nuovo dopo un comando riuscito (D-114)', () => {
     // Come i pulsanti: lo store sa lo stato del server perché glielo dicono a ogni aggiornamento
     function succeed(command: DialogCommand = 'stop'): void {
-      store.ask(command);
+      open(command);
       store.confirm();
       http.expectOne(URLS[command]).flush(null, { status: 204, statusText: 'No Content' });
       store.dismiss();
@@ -232,6 +261,234 @@ describe('CommandStore', () => {
     });
   });
 
+  describe('Avvia (T-50, D-115)', () => {
+    it('ask legge le impostazioni dalla pagina GIANTS, senza inviare nessun comando', () => {
+      store.ask('start');
+
+      expect(store.dialog()).toEqual({
+        command: 'start',
+        phase: 'confirm',
+        settings: { phase: 'loading' },
+        message: null,
+        notSent: false,
+      });
+      const read = http.expectOne(SETTINGS_URL);
+      expect(read.request.method).toBe('GET');
+      http.expectNone(URLS.start);
+      // Una lettura non apre nessuna attesa
+      expect(store.cooldownSec()).toBe(0);
+    });
+
+    it('a lettura finita il dialogo ha le impostazioni da mostrare', () => {
+      open('start');
+
+      expect(store.dialog()?.phase).toBe('confirm');
+      expect(store.dialog()?.settings).toEqual({ phase: 'loaded', value: SETTINGS });
+    });
+
+    it('confirm non fa nulla finché le impostazioni non sono lette', () => {
+      store.ask('start');
+      store.confirm();
+
+      http.expectNone(URLS.start);
+      expect(store.dialog()?.phase).toBe('confirm');
+      expect(store.cooldownSec()).toBe(0);
+      http.expectOne(SETTINGS_URL);
+    });
+
+    it('confirm manda la POST di Avvia e in invio le impostazioni non servono più', () => {
+      open('start');
+      store.confirm();
+
+      expect(store.dialog()).toEqual({
+        command: 'start',
+        phase: 'sending',
+        settings: null,
+        message: null,
+        notSent: false,
+      });
+      expect(http.expectOne(URLS.start).request.method).toBe('POST');
+      expect(store.cooldownSec()).toBe(COMMAND_COOLDOWN_SEC);
+    });
+
+    it('una lettura che fallisce dice il motivo e Avvia non parte', () => {
+      store.ask('start');
+      http.expectOne(SETTINGS_URL).flush(
+        {
+          error: 'COMMAND_FAILED',
+          message: 'La pagina del server non ha le impostazioni attese: nessun comando inviato.',
+        },
+        { status: 502, statusText: 'Bad Gateway' },
+      );
+
+      expect(store.dialog()?.phase).toBe('confirm');
+      expect(store.dialog()?.settings).toEqual({
+        phase: 'error',
+        message: 'La pagina del server non ha le impostazioni attese: nessun comando inviato.',
+      });
+      store.confirm();
+      http.expectNone(URLS.start);
+      expect(store.cooldownSec()).toBe(0);
+    });
+
+    it('partita già avviata (409): il testo dell’API', () => {
+      store.ask('start');
+      http
+        .expectOne(SETTINGS_URL)
+        .flush(
+          { error: 'STATE_CONFLICT', message: 'La partita risulta già avviata.' },
+          { status: 409, statusText: 'Conflict' },
+        );
+
+      expect(store.dialog()?.settings).toEqual({
+        phase: 'error',
+        message: 'La partita risulta già avviata.',
+      });
+    });
+
+    it('rete assente nella lettura: dice di controllare la connessione', () => {
+      store.ask('start');
+      http.expectOne(SETTINGS_URL).error(new ProgressEvent('error'), { status: 0 });
+
+      expect(store.dialog()?.settings).toEqual({
+        phase: 'error',
+        message: 'Impossibile contattare il sito: controlla la connessione.',
+      });
+    });
+
+    it('nessuna risposta in 30 s nella lettura: errore, senza dire che il comando potrebbe essere partito', () => {
+      store.ask('start');
+      http.expectOne(SETTINGS_URL);
+
+      vi.advanceTimersByTime(COMMAND_TIMEOUT_MS);
+
+      const settings = store.dialog()?.settings;
+      expect(settings?.phase).toBe('error');
+      expect(settings?.phase === 'error' ? settings.message : '').not.toContain('potrebbe');
+    });
+
+    it('risposta senza la forma dell’API nella lettura: testo generico', () => {
+      store.ask('start');
+      http.expectOne(SETTINGS_URL).flush('<html>errore</html>', { status: 500, statusText: 'KO' });
+
+      expect(store.dialog()?.settings).toEqual({
+        phase: 'error',
+        message: 'Non sono riuscito a leggere le impostazioni dalla pagina del server.',
+      });
+    });
+
+    it('401 nella lettura: il dialogo si chiude, di avvisi se ne occupa l’interceptor', () => {
+      store.ask('start');
+      http
+        .expectOne(SETTINGS_URL)
+        .flush(
+          { error: 'UNAUTHENTICATED', message: 'Accesso richiesto.' },
+          { status: 401, statusText: 'Unauthorized' },
+        );
+
+      expect(store.dialog()).toBeNull();
+    });
+
+    it('chiudere il dialogo durante la lettura annulla la richiesta', () => {
+      store.ask('start');
+      const read = http.expectOne(SETTINGS_URL);
+      store.dismiss();
+
+      expect(read.cancelled).toBe(true);
+      expect(store.dialog()).toBeNull();
+    });
+
+    it('riaprendo il dialogo si rilegge: le impostazioni non si tengono da una volta all’altra', () => {
+      open('start');
+      store.dismiss();
+      store.ask('start');
+
+      expect(store.dialog()?.settings).toEqual({ phase: 'loading' });
+      http.expectOne(SETTINGS_URL).flush({ ...SETTINGS, slot: 2 });
+      expect(store.dialog()?.settings).toEqual({
+        phase: 'loaded',
+        value: { ...SETTINGS, slot: 2 },
+      });
+    });
+
+    it('un errore della POST dopo la conferma è quello dei comandi: il comando potrebbe essere partito', () => {
+      failWith('start', 502, {
+        error: 'COMMAND_FAILED',
+        message: 'Il server non ha confermato il comando: controlla lo stato prima di riprovare.',
+      });
+
+      expect(store.dialog()?.phase).toBe('failed');
+      expect(store.dialog()?.settings).toBeNull();
+      expect(store.dialog()?.notSent).toBe(false);
+    });
+
+    it('distruggendo lo store la lettura in corso si annulla', () => {
+      store.ask('start');
+      const read = http.expectOne(SETTINGS_URL);
+
+      injector?.destroy();
+      injector = undefined;
+
+      expect(read.cancelled).toBe(true);
+    });
+  });
+
+  describe('comando in attesa, per «Avvio richiesto 0:40 fa» (3B)', () => {
+    it('all’inizio non c’è nessun comando in attesa', () => {
+      expect(store.pending()).toBeNull();
+    });
+
+    it('dopo Avvia dice quale comando è partito e da quanti secondi', () => {
+      store.observeState('FERMA');
+      open('start');
+      store.confirm();
+      http.expectOne(URLS.start).flush(null, { status: 204, statusText: 'No Content' });
+
+      expect(store.pending()).toEqual({ command: 'start', elapsedSec: 0 });
+      vi.advanceTimersByTime(40_000);
+      expect(store.pending()).toEqual({ command: 'start', elapsedSec: 40 });
+    });
+
+    it('vale anche per Ferma e Riavvia: sta all’interfaccia decidere cosa mostrare', () => {
+      store.observeState('IN_GIOCO');
+      open('stop');
+      store.confirm();
+      http.expectOne(URLS.stop).flush(null, { status: 204, statusText: 'No Content' });
+
+      expect(store.pending()?.command).toBe('stop');
+    });
+
+    it('finisce quando lo stato cambia', () => {
+      store.observeState('FERMA');
+      open('start');
+      store.confirm();
+      http.expectOne(URLS.start).flush(null, { status: 204, statusText: 'No Content' });
+
+      store.observeState('IN_AVVIO');
+
+      expect(store.pending()).toBeNull();
+    });
+
+    it('se lo stato non cambia finisce dopo 3 minuti', () => {
+      store.observeState('FERMA');
+      open('start');
+      store.confirm();
+      http.expectOne(URLS.start).flush(null, { status: 204, statusText: 'No Content' });
+
+      vi.advanceTimersByTime(COMMAND_HOLD_MS - 1000);
+      expect(store.pending()?.elapsedSec).toBe(179);
+      vi.advanceTimersByTime(1000);
+      expect(store.pending()).toBeNull();
+    });
+
+    it('un comando fallito non lascia nessun comando in attesa', () => {
+      store.observeState('FERMA');
+      failWith('start', 502, { error: 'COMMAND_FAILED', message: 'Errore.' });
+
+      expect(store.pending()).toBeNull();
+    });
+  });
+
   describe('errori', () => {
     it('accesso rifiutato dal pannello: messaggio dell’API, comando non inviato, attesa che resta', () => {
       failWith('stop', 502, {
@@ -242,6 +499,7 @@ describe('CommandStore', () => {
       expect(store.dialog()).toEqual({
         command: 'stop',
         phase: 'failed',
+        settings: null,
         message: 'Accesso al pannello del server rifiutato.',
         notSent: true,
       });

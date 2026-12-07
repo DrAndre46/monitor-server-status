@@ -1,19 +1,30 @@
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { DestroyRef, Injectable, computed, inject, signal } from '@angular/core';
 import { TimeoutError, timeout, type Subscription } from 'rxjs';
-import type { ApiError, ServerState } from '../../../shared/api-types';
+import type { ApiError, ServerState, StartSettings } from '../../../shared/api-types';
 import type { ServerCommand } from '../../../shared/commands';
 import { readApiMessage } from './auth';
 
-/** I comandi con un pulsante in T-49; Avvia arriva con T-50. */
-export type DialogCommand = Extract<ServerCommand, 'stop' | 'restart'>;
+/** I tre comandi dal sito: Ferma e Riavvia (T-49), Avvia (T-50). */
+export type DialogCommand = ServerCommand;
 
 /** Le quattro schermate del dialogo: conferma, invio, fatto, errore (D-111, 02-design.md §6.5). */
 export type CommandPhase = 'confirm' | 'sending' | 'done' | 'failed';
 
+/**
+ * Solo per Avvia, nella conferma: le impostazioni lette ora dalla pagina GIANTS (D-115). Finché non sono lette
+ * il comando non si può dare: il server le rilegge comunque, ma il dialogo deve mostrare cosa parte.
+ */
+export type StartSettingsState =
+  | { readonly phase: 'loading' }
+  | { readonly phase: 'loaded'; readonly value: StartSettings }
+  | { readonly phase: 'error'; readonly message: string };
+
 export interface CommandDialogState {
   readonly command: DialogCommand;
   readonly phase: CommandPhase;
+  /** Solo per Avvia: le impostazioni da mostrare nella conferma; null per gli altri comandi e dopo la conferma. */
+  readonly settings: StartSettingsState | null;
   /** Solo in `failed`: il testo dell'errore, in italiano e senza dati sensibili (P-04). */
   readonly message: string | null;
   /** Solo in `failed`: vero se si sa che il comando non è partito, così lo si può dire senza dubbi (P-09). */
@@ -21,9 +32,12 @@ export interface CommandDialogState {
 }
 
 const COMMAND_URLS: Readonly<Record<DialogCommand, string>> = {
+  start: '/api/server/start',
   stop: '/api/server/stop',
   restart: '/api/server/restart',
 };
+
+const START_SETTINGS_URL = '/api/server/start-settings';
 
 /** Attesa fra due comandi, come il cooldown del server (D-112). */
 export const COMMAND_COOLDOWN_SEC = 60;
@@ -48,6 +62,12 @@ const NETWORK_ERROR =
 const CLIENT_TIMEOUT_ERROR =
   'Il sito non ha risposto in tempo: il comando potrebbe essere partito lo stesso. Controlla lo stato prima di riprovare.';
 const GENERIC_ERROR = 'Comando non riuscito: controlla lo stato prima di riprovare.';
+
+// Leggere le impostazioni non cambia nulla sul server: in questi errori nessun comando è partito, sempre
+const SETTINGS_NETWORK_ERROR = 'Impossibile contattare il sito: controlla la connessione.';
+const SETTINGS_TIMEOUT_ERROR = 'Il sito non ha risposto in tempo mentre leggeva le impostazioni.';
+const SETTINGS_GENERIC_ERROR =
+  'Non sono riuscito a leggere le impostazioni dalla pagina del server.';
 
 // Errori dopo i quali si sa che il comando non è stato inviato a GIANTS: il server li dà prima di contattarlo
 // o perché il pannello ha rifiutato l'accesso. Per gli altri non si afferma nulla
@@ -90,9 +110,22 @@ function errorMessage(error: unknown): string {
   return readApiMessage(error) ?? GENERIC_ERROR;
 }
 
+function settingsErrorMessage(error: unknown): string {
+  if (error instanceof TimeoutError) return SETTINGS_TIMEOUT_ERROR;
+  if (error instanceof HttpErrorResponse && error.status === 0) return SETTINGS_NETWORK_ERROR;
+  return readApiMessage(error) ?? SETTINGS_GENERIC_ERROR;
+}
+
+/** Il comando appena inviato, finché si aspetta che lo stato cambi (D-114, D-115). */
+export interface PendingCommand {
+  readonly command: DialogCommand;
+  /** Secondi passati dall'invio, per «Avvio richiesto 0:40 fa». */
+  readonly elapsedSec: number;
+}
+
 /**
- * Comandi Ferma e Riavvia (R-44, D-111, D-112, 02-design.md §6.5): tiene il dialogo di conferma, la
- * richiesta in corso e il conto alla rovescia dei 60 s. Come lo StatusStore lo fornisce la AppShell, così
+ * Comandi Avvia, Ferma e Riavvia (R-44, D-111, D-112, D-115, 02-design.md §6.5): tiene il dialogo di conferma,
+ * le impostazioni di Avvia, la richiesta in corso e il conto alla rovescia dei 60 s. Come lo StatusStore lo fornisce la AppShell, così
  * un dialogo aperto non sopravvive al logout. Non rilegge lo stato dopo un comando: lo fa già il polling
  * ogni 60 s (D-55), e il feed GIANTS si rigenera con lo stesso passo. Per questo, dopo un comando riuscito,
  * tiene i pulsanti spenti finché lo stato (che gli arriva da `observeState`) non cambia (D-114).
@@ -105,13 +138,19 @@ export class CommandStore {
   // Fine dell'attesa, in millisecondi; l'orologio è un signal così il template scende da solo ogni secondo
   private readonly cooldownUntil = signal<number | null>(null);
   private readonly now = signal(Date.now());
-  // Dopo un comando riuscito: lo stato in cui è partito e fino a quando si aspetta che cambi
-  private readonly hold = signal<{ from: ServerState; until: number } | null>(null);
+  // Dopo un comando riuscito: quale, lo stato in cui è partito, da quando e fino a quando si aspetta che cambi
+  private readonly hold = signal<{
+    command: DialogCommand;
+    from: ServerState;
+    since: number;
+    until: number;
+  } | null>(null);
   // Ultimo stato del server visto dai pulsanti: il comando parte da quello
   private lastState: ServerState | null = null;
 
   private tickTimer: ReturnType<typeof setInterval> | undefined;
   private request: Subscription | undefined;
+  private settingsRequest: Subscription | undefined;
 
   /** Il dialogo aperto; null = chiuso. */
   readonly dialog = this.current.asReadonly();
@@ -129,11 +168,22 @@ export class CommandStore {
     return hold !== null && this.now() < hold.until;
   });
 
+  /** Il comando inviato e da quanto, finché i pulsanti restano spenti in attesa dello stato nuovo (D-115). */
+  readonly pending = computed<PendingCommand | null>(() => {
+    const hold = this.hold();
+    if (hold === null || this.now() >= hold.until) return null;
+    return {
+      command: hold.command,
+      elapsedSec: Math.max(0, Math.floor((this.now() - hold.since) / TICK_MS)),
+    };
+  });
+
   constructor() {
     inject(DestroyRef).onDestroy(() => {
       this.stopTick();
       // La risposta di una richiesta in corso non serve più a nessuno
       this.request?.unsubscribe();
+      this.settingsRequest?.unsubscribe();
     });
   }
 
@@ -147,20 +197,29 @@ export class CommandStore {
     if (hold !== null && state !== hold.from) this.hold.set(null);
   }
 
-  /** Apre la conferma. Non fa nulla con un dialogo già aperto, durante l'attesa o dopo un comando riuscito. */
+  /**
+   * Apre la conferma. Non fa nulla con un dialogo già aperto, durante l'attesa o dopo un comando riuscito.
+   * Per Avvia legge subito le impostazioni dalla pagina GIANTS, da mostrare nel dialogo (D-115).
+   */
   ask(command: DialogCommand): void {
     if (this.current() !== null || this.cooldownSec() > 0 || this.holding()) return;
-    this.current.set({ command, phase: 'confirm', message: null, notSent: false });
+    const settings: StartSettingsState | null = command === 'start' ? { phase: 'loading' } : null;
+    this.current.set({ command, phase: 'confirm', settings, message: null, notSent: false });
+    if (command === 'start') this.loadStartSettings();
   }
 
-  /** «Ferma la partita» / «Riavvia la partita»: invia il comando. Un solo invio alla volta. */
+  /**
+   * «Avvia la partita» / «Ferma la partita» / «Riavvia la partita»: invia il comando. Un solo invio alla volta.
+   * Avvia parte solo con le impostazioni lette, le stesse che l'utente ha davanti.
+   */
   confirm(): void {
     const dialog = this.current();
     if (dialog?.phase !== 'confirm') return;
+    if (dialog.settings !== null && dialog.settings.phase !== 'loaded') return;
     const { command } = dialog;
     // Lo stato in cui parte il comando, quello che l'utente aveva davanti
     const from = this.lastState;
-    this.current.set({ ...dialog, phase: 'sending' });
+    this.current.set({ ...dialog, phase: 'sending', settings: null });
     // L'attesa parte dal clic: il server la rinnova a ogni accesso a GIANTS, anche se fallisce (D-81)
     this.startCooldown(Date.now() + COMMAND_COOLDOWN_SEC * TICK_MS);
     this.request = this.http
@@ -168,8 +227,8 @@ export class CommandStore {
       .pipe(timeout(COMMAND_TIMEOUT_MS))
       .subscribe({
         next: () => {
-          if (from !== null) this.startHold(from);
-          this.finish({ command, phase: 'done', message: null, notSent: false });
+          if (from !== null) this.startHold(command, from);
+          this.finish({ command, phase: 'done', settings: null, message: null, notSent: false });
         },
         error: (error: unknown) => this.fail(command, error),
       });
@@ -178,7 +237,36 @@ export class CommandStore {
   /** Chiude il dialogo, ma non durante l'invio: la risposta non si può perdere. */
   dismiss(): void {
     if (this.sending()) return;
+    // Le impostazioni di Avvia ancora in lettura non servono più
+    this.settingsRequest?.unsubscribe();
+    this.settingsRequest = undefined;
     this.current.set(null);
+  }
+
+  private loadStartSettings(): void {
+    this.settingsRequest?.unsubscribe();
+    this.settingsRequest = this.http
+      .get<StartSettings>(START_SETTINGS_URL)
+      .pipe(timeout(COMMAND_TIMEOUT_MS))
+      .subscribe({
+        next: (value) => this.setSettings({ phase: 'loaded', value }),
+        error: (error: unknown) => {
+          // Il 401 lo gestisce l'interceptor, che riporta al login (R-02)
+          if (error instanceof HttpErrorResponse && error.status === 401) {
+            this.settingsRequest = undefined;
+            this.current.set(null);
+            return;
+          }
+          this.setSettings({ phase: 'error', message: settingsErrorMessage(error) });
+        },
+      });
+  }
+
+  private setSettings(settings: StartSettingsState): void {
+    this.settingsRequest = undefined;
+    const dialog = this.current();
+    if (dialog?.phase !== 'confirm' || dialog.command !== 'start') return;
+    this.current.set({ ...dialog, settings });
   }
 
   private fail(command: DialogCommand, error: unknown): void {
@@ -196,6 +284,7 @@ export class CommandStore {
     this.finish({
       command,
       phase: 'failed',
+      settings: null,
       message: errorMessage(error),
       notSent: api !== null && NOT_SENT.has(api.code),
     });
@@ -211,8 +300,9 @@ export class CommandStore {
     this.startTick();
   }
 
-  private startHold(from: ServerState): void {
-    this.hold.set({ from, until: Date.now() + COMMAND_HOLD_MS });
+  private startHold(command: DialogCommand, from: ServerState): void {
+    const since = Date.now();
+    this.hold.set({ command, from, since, until: since + COMMAND_HOLD_MS });
     this.startTick();
   }
 

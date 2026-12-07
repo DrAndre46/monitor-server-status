@@ -1,6 +1,6 @@
 import { signal, type WritableSignal } from '@angular/core';
 import { vi, type Mock } from 'vitest';
-import { CommandStore, type CommandDialogState } from './command-store';
+import { CommandStore, type CommandDialogState, type PendingCommand } from './command-store';
 
 /**
  * CommandStore finto per i test dei componenti: i signal si impostano a mano e i metodi sono spie, così
@@ -10,6 +10,7 @@ export interface FakeCommandStore {
   readonly dialog: WritableSignal<CommandDialogState | null>;
   readonly cooldownSec: WritableSignal<number>;
   readonly holding: WritableSignal<boolean>;
+  readonly pending: WritableSignal<PendingCommand | null>;
   readonly observeState: Mock;
   readonly ask: Mock;
   readonly confirm: Mock;
@@ -21,6 +22,7 @@ export function fakeCommandStore(): FakeCommandStore {
     dialog: signal<CommandDialogState | null>(null),
     cooldownSec: signal(0),
     holding: signal(false),
+    pending: signal<PendingCommand | null>(null),
     observeState: vi.fn(),
     ask: vi.fn(),
     confirm: vi.fn(),
