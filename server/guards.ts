@@ -33,6 +33,28 @@ export function hasSameOrigin(request: Request): boolean {
   }
 }
 
+/**
+ * Lettura che contatta GIANTS (le impostazioni di Avvia, T-50): solo `GET`, sessione valida e solo in
+ * Production, per non contattare GIANTS da Preview o dal locale (P-03). Niente `Origin` (il browser non lo
+ * manda sui `GET` della stessa origine) e niente attesa: non cambia nulla sul server.
+ */
+export function guardRead(
+  request: Request,
+  config: Config,
+  env: EnvSource = process.env,
+): GuardResult {
+  if (request.method !== 'GET') {
+    return {
+      ok: false,
+      response: new Response(null, { status: 405, headers: apiHeaders({ Allow: 'GET' }) }),
+    };
+  }
+  const session = requireSession(request, config);
+  if (!session.ok) return session;
+  if (!commandsEnabled(env)) return { ok: false, response: errorResponse('COMMANDS_DISABLED') };
+  return { ok: true };
+}
+
 /** Metodo, sessione, `Origin`, Production e attesa: se uno manca, la risposta da restituire così com'è. */
 export function guardCommand(
   request: Request,

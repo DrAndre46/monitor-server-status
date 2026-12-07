@@ -123,7 +123,17 @@ describe('il rilevatore di segreti', () => {
 // --- Le API e i loro scenari --------------------------------------------------------------------
 
 type Endpoint =
-  'login' | 'logout' | 'session' | 'status' | 'map' | 'mods' | 'analyze' | 'stop' | 'restart';
+  | 'login'
+  | 'logout'
+  | 'session'
+  | 'status'
+  | 'map'
+  | 'mods'
+  | 'analyze'
+  | 'stop'
+  | 'restart'
+  | 'start'
+  | 'startSettings';
 
 const ROUTES: Readonly<Record<Endpoint, { file: string; method: 'GET' | 'POST'; path: string }>> = {
   login: { file: 'api/login.ts', method: 'POST', path: '/api/login' },
@@ -135,6 +145,12 @@ const ROUTES: Readonly<Record<Endpoint, { file: string; method: 'GET' | 'POST'; 
   analyze: { file: 'api/log/analyze.ts', method: 'POST', path: '/api/log/analyze' },
   stop: { file: 'api/server/stop.ts', method: 'POST', path: '/api/server/stop' },
   restart: { file: 'api/server/restart.ts', method: 'POST', path: '/api/server/restart' },
+  start: { file: 'api/server/start.ts', method: 'POST', path: '/api/server/start' },
+  startSettings: {
+    file: 'api/server/start-settings.ts',
+    method: 'GET',
+    path: '/api/server/start-settings',
+  },
 };
 
 type Handler = (request: Request) => Response | Promise<Response>;
@@ -160,6 +176,10 @@ async function loadHandler(endpoint: Endpoint): Promise<Handler> {
       return (await import('../api/server/stop')).POST;
     case 'restart':
       return (await import('../api/server/restart')).POST;
+    case 'start':
+      return (await import('../api/server/start')).POST;
+    case 'startSettings':
+      return (await import('../api/server/start-settings')).GET;
   }
 }
 
@@ -167,6 +187,9 @@ const fixtures = fileURLToPath(new URL('./fixtures', import.meta.url));
 const FEED_XML = readFileSync(`${fixtures}/feed-acceso.xml`);
 const LOGS_PAGE = readFileSync(`${fixtures}/logs-page.html`);
 const SAVEGAME_XML = readFileSync(`${fixtures}/careerSavegame.xml`);
+// Pagina iniziale dell'interfaccia GIANTS a partita ferma (con il modulo di avvio) e in corso (T-50)
+const HOME_STOPPED = readFileSync(`${fixtures}/game-page-stopped.html`);
+const HOME_RUNNING = readFileSync(`${fixtures}/game-page-running.html`);
 // Forma del feed senza partita DA VERIFICARE (V-1): nome e mappa vuoti (§4.1, D-51)
 const FEED_NO_GAME = '<Server name="" mapName="" version="1.0.0.0"/>';
 // Immagine minima che inizia con la firma di un JPG (FF D8 FF): il resto non conta per il proxy
@@ -232,6 +255,8 @@ interface World {
   savegame?: Reply;
   map?: Reply;
   login?: Reply;
+  /** Pagina iniziale (GET `/index.html?lang=en`, dopo il login): il modulo letto da Avvia (T-50). */
+  home?: Reply;
   /** Risposta al comando (POST `/index.html`, T-49). */
   command?: Reply;
   logs?: Reply;
@@ -250,14 +275,24 @@ function stubFetch(world: World): void {
     '/logs.html': world.logs ?? ok(LOGS_PAGE),
   };
   const commandReply = world.command ?? commandOk;
+  const homeReply = world.home ?? ok(HOME_STOPPED);
   vi.stubGlobal(
     'fetch',
     vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
       const url = new URL(String(input));
-      // Il login è un GET e il comando una POST sullo stesso percorso (§6.4, §6.5)
-      const isCommand = url.pathname === '/index.html' && init?.method === 'POST';
+      // Sullo stesso percorso: il login (GET con `login=true`), la pagina iniziale (GET) e il
+      // comando (POST) (§6.4, §6.5)
+      const isIndex = url.pathname === '/index.html';
+      const isCommand = isIndex && init?.method === 'POST';
+      const isHome = isIndex && init?.method !== 'POST' && !url.searchParams.has('login');
       const reply =
-        url.origin === BASE_URL ? (isCommand ? commandReply : replies[url.pathname]) : undefined;
+        url.origin !== BASE_URL
+          ? undefined
+          : isCommand
+            ? commandReply
+            : isHome
+              ? homeReply
+              : replies[url.pathname];
       if (reply === undefined)
         throw new Error(`Richiesta non prevista: ${url.origin}${url.pathname}`);
       return reply(init);
@@ -720,6 +755,259 @@ const SCENARIOS: readonly Scenario[] = [
       },
     ];
   }),
+  // POST /api/server/start (T-50): con il feed a partita ferma, poi login, pagina iniziale e comando
+  ...((): Scenario[] => {
+    const what = ROUTES.start.path;
+    const endpoint = 'start';
+    const stopped = (world: World = {}): World => ({ feed: ok(FEED_NO_GAME), ...world });
+    return [
+      { name: `${what} non autenticato`, endpoint, status: 401, signedOut: true, world: stopped() },
+      { name: `${what} riuscito`, endpoint, status: 204, world: stopped() },
+      {
+        name: `${what} con un Origin di un altro sito`,
+        endpoint,
+        status: 403,
+        origin: 'https://altro.invalid',
+        world: stopped(),
+      },
+      { name: `${what} senza Origin`, endpoint, status: 403, origin: null, world: stopped() },
+      {
+        name: `${what} in Preview (comandi disattivati)`,
+        endpoint,
+        status: 403,
+        env: { VERCEL_ENV: 'preview' },
+        world: stopped(),
+      },
+      {
+        name: `${what} durante l’attesa dopo l’ultimo comando`,
+        endpoint,
+        status: 429,
+        cookies: [commandCooldownValue],
+        world: stopped(),
+      },
+      { name: `${what} con la partita già in corso`, endpoint, status: 409, world: {} },
+      {
+        name: `${what} con il feed non raggiungibile (stato Irraggiungibile)`,
+        endpoint,
+        status: 409,
+        world: { feed: networkFailure },
+      },
+      {
+        name: `${what} con il feed che risponde 500`,
+        endpoint,
+        status: 502,
+        world: { feed: httpError(500) },
+      },
+      {
+        name: `${what} con il feed che reindirizza`,
+        endpoint,
+        status: 502,
+        world: { feed: redirect },
+      },
+      {
+        name: `${what} con un feed che non è XML`,
+        endpoint,
+        status: 500,
+        world: { feed: garbage },
+      },
+      {
+        name: `${what} con il login GIANTS rifiutato (401)`,
+        endpoint,
+        status: 502,
+        world: stopped({ login: httpError(401) }),
+      },
+      {
+        name: `${what} con GIANTS non raggiungibile al login`,
+        endpoint,
+        status: 502,
+        world: stopped({ login: networkFailure }),
+      },
+      {
+        name: `${what} con la pagina iniziale che dà un errore di rete`,
+        endpoint,
+        status: 502,
+        world: stopped({ home: networkFailure }),
+      },
+      {
+        name: `${what} con la pagina iniziale che risponde 500`,
+        endpoint,
+        status: 502,
+        world: stopped({ home: httpError(500) }),
+      },
+      {
+        name: `${what} con la pagina iniziale che reindirizza altrove`,
+        endpoint,
+        status: 502,
+        world: stopped({ home: redirect }),
+      },
+      {
+        name: `${what} con una pagina iniziale senza il modulo di avvio`,
+        endpoint,
+        status: 502,
+        world: stopped({ home: garbage }),
+      },
+      {
+        name: `${what} con la pagina di accesso al posto della pagina iniziale`,
+        endpoint,
+        status: 502,
+        world: stopped({ home: loginPageWithCredentials }),
+      },
+      {
+        name: `${what} con la pagina iniziale troppo grande`,
+        endpoint,
+        status: 502,
+        world: stopped({ home: tooLarge }),
+      },
+      {
+        name: `${what} con la pagina iniziale che dice partita in corso`,
+        endpoint,
+        status: 409,
+        world: stopped({ home: ok(HOME_RUNNING) }),
+      },
+      {
+        name: `${what} con GIANTS che non risponde alla pagina iniziale (timeout)`,
+        endpoint,
+        status: 504,
+        world: stopped({ home: hangs }),
+        fakeTime: true,
+      },
+      {
+        name: `${what} con il comando che dà un errore di rete`,
+        endpoint,
+        status: 502,
+        world: stopped({ command: networkFailure }),
+      },
+      {
+        name: `${what} con il comando che risponde 500`,
+        endpoint,
+        status: 502,
+        world: stopped({ command: httpError(500) }),
+      },
+      {
+        name: `${what} con il comando che reindirizza altrove`,
+        endpoint,
+        status: 502,
+        world: stopped({ command: redirect }),
+      },
+      {
+        name: `${what} con la pagina di accesso al posto della risposta`,
+        endpoint,
+        status: 502,
+        world: stopped({ command: loginPageWithCredentials }),
+      },
+      {
+        name: `${what} con GIANTS che non risponde al comando (timeout)`,
+        endpoint,
+        status: 504,
+        world: stopped({ command: hangs }),
+        fakeTime: true,
+      },
+      {
+        name: `${what} con GIANTS_WEB_PASSWORD mancante (config mancante)`,
+        endpoint,
+        status: 500,
+        env: { GIANTS_WEB_PASSWORD: undefined },
+        world: stopped(),
+      },
+      {
+        name: `errore imprevisto in ${what}`,
+        endpoint,
+        status: 500,
+        world: stopped(),
+        crash: { module: '../server/auth/require-session', name: 'requireSession' },
+      },
+      {
+        name: `errore imprevisto nell’analisi della pagina iniziale in ${what}`,
+        endpoint,
+        // Dentro lo scambio con GIANTS ogni errore diventa un errore GIANTS: risposta 502 generica
+        status: 502,
+        world: stopped(),
+        crash: { module: '../core/giants/parse-home-page', name: 'parseHomePage' },
+      },
+    ];
+  })(),
+  // GET /api/server/start-settings (T-50): login e pagina iniziale, senza Origin né attesa
+  ...((): Scenario[] => {
+    const what = ROUTES.startSettings.path;
+    const endpoint = 'startSettings';
+    return [
+      { name: `${what} non autenticato`, endpoint, status: 401, signedOut: true },
+      { name: `${what} riuscito`, endpoint, status: 200 },
+      {
+        name: `${what} in Preview (comandi disattivati)`,
+        endpoint,
+        status: 403,
+        env: { VERCEL_ENV: 'preview' },
+      },
+      {
+        name: `${what} con la partita già in corso`,
+        endpoint,
+        status: 409,
+        world: { home: ok(HOME_RUNNING) },
+      },
+      {
+        name: `${what} con il login GIANTS rifiutato (401)`,
+        endpoint,
+        status: 502,
+        world: { login: httpError(401) },
+      },
+      {
+        name: `${what} con GIANTS non raggiungibile al login`,
+        endpoint,
+        status: 502,
+        world: { login: networkFailure },
+      },
+      {
+        name: `${what} con la pagina iniziale che dà un errore di rete`,
+        endpoint,
+        status: 502,
+        world: { home: networkFailure },
+      },
+      {
+        name: `${what} con la pagina iniziale che risponde 500`,
+        endpoint,
+        status: 502,
+        world: { home: httpError(500) },
+      },
+      {
+        name: `${what} con la pagina iniziale che reindirizza altrove`,
+        endpoint,
+        status: 502,
+        world: { home: redirect },
+      },
+      {
+        name: `${what} con una pagina iniziale senza il modulo di avvio`,
+        endpoint,
+        status: 502,
+        world: { home: garbage },
+      },
+      {
+        name: `${what} con la pagina di accesso al posto della pagina iniziale`,
+        endpoint,
+        status: 502,
+        world: { home: loginPageWithCredentials },
+      },
+      {
+        name: `${what} con GIANTS che non risponde alla pagina iniziale (timeout)`,
+        endpoint,
+        status: 504,
+        world: { home: hangs },
+        fakeTime: true,
+      },
+      {
+        name: `${what} con GIANTS_WEB_PASSWORD mancante (config mancante)`,
+        endpoint,
+        status: 500,
+        env: { GIANTS_WEB_PASSWORD: undefined },
+      },
+      {
+        name: `errore imprevisto in ${what}`,
+        endpoint,
+        status: 500,
+        crash: { module: '../server/auth/require-session', name: 'requireSession' },
+      },
+    ];
+  })(),
   // Errori imprevisti: l'eccezione ha un messaggio pieno di segreti, la risposta resta generica (§4.4)
   ...(['session', 'status', 'mods', 'map', 'analyze'] as const).map((endpoint): Scenario => ({
     name: `errore imprevisto in ${ROUTES[endpoint].path}`,
@@ -799,7 +1087,8 @@ function buildRequest(scenario: Scenario, client: string): Request {
   if (scenario.body !== undefined) headers.set('content-type', 'application/json');
   // I comandi controllano `Origin` (D-112): il browser lo manda su ogni POST del sito
   const origin = scenario.origin === undefined ? 'https://sito.example' : scenario.origin;
-  if (origin !== null && (scenario.endpoint === 'stop' || scenario.endpoint === 'restart')) {
+  const isCommand = ['stop', 'restart', 'start'].includes(scenario.endpoint);
+  if (origin !== null && isCommand) {
     headers.set('origin', origin);
   }
   return new Request(`https://sito.example${route.path}`, {

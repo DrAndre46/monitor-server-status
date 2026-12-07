@@ -1,10 +1,10 @@
-// Protezioni dei comandi (T-49; P-12, D-112; 02-design.md §6.5): metodo, sessione, Origin, Production, attesa.
+// Protezioni dei comandi (T-49, T-50; P-12, D-112; 02-design.md §6.5): metodo, sessione, Origin, Production, attesa.
 // Valori tutti inventati (P-04).
 import { describe, expect, it } from 'vitest';
 import { COMMAND_COOLDOWN, cooldownCookie } from '../../server/auth/cooldown';
 import { SESSION_COOKIE_NAME, createSessionToken } from '../../server/auth/session';
 import type { Config } from '../../server/config';
-import { commandsEnabled, guardCommand, hasSameOrigin } from '../../server/guards';
+import { commandsEnabled, guardCommand, guardRead, hasSameOrigin } from '../../server/guards';
 import type { ApiError } from '../../shared/api-types';
 
 const SECRET = 'segreto-finto-della-sessione-0123456789';
@@ -161,5 +161,42 @@ describe('guardCommand', () => {
     expect(guardCommand(commandRequest({ cookies: [cookie] }), CONFIG, PRODUCTION, NOW)).toEqual({
       ok: true,
     });
+  });
+});
+
+describe('guardRead (le impostazioni di Avvia, T-50)', () => {
+  const read = (options: Options = {}) =>
+    commandRequest({ method: 'GET', origin: null, ...options });
+
+  it('lascia passare un GET con sessione in Production, senza Origin e senza attesa', () => {
+    expect(guardRead(read(), CONFIG, PRODUCTION)).toEqual({ ok: true });
+    // Anche durante l'attesa dei comandi: leggere non cambia nulla sul server
+    const cookie = cooldownCookie(SECRET, NOW - 5_000, COMMAND_COOLDOWN).split(';')[0] ?? '';
+    expect(guardRead(read({ cookies: [cookie] }), CONFIG, PRODUCTION)).toEqual({ ok: true });
+  });
+
+  it.each(['POST', 'PUT', 'DELETE'])(
+    'con il metodo %s risponde 405 con Allow: GET',
+    async (method) => {
+      const result = guardRead(read({ method }), CONFIG, PRODUCTION);
+      if (result.ok) throw new Error('doveva rifiutare');
+      expect(result.response.status).toBe(405);
+      expect(result.response.headers.get('Allow')).toBe('GET');
+    },
+  );
+
+  it('senza sessione risponde 401', async () => {
+    const result = await refusal(guardRead(read({ session: false }), CONFIG, PRODUCTION));
+    expect(result.status).toBe(401);
+    expect(result.body?.error).toBe('UNAUTHENTICATED');
+  });
+
+  it.each([
+    ['Preview', { VERCEL_ENV: 'preview' }],
+    ['locale', {}],
+  ])('in %s risponde 403 COMMANDS_DISABLED: non si contatta GIANTS', async (_case, env) => {
+    const result = await refusal(guardRead(read(), CONFIG, env));
+    expect(result.status).toBe(403);
+    expect(result.body?.error).toBe('COMMANDS_DISABLED');
   });
 });

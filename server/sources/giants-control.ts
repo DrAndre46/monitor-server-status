@@ -1,13 +1,19 @@
-// Comandi di scrittura sull'interfaccia web GIANTS (T-49; R-44, P-03, P-04, P-12; D-108, D-112;
+// Comandi di scrittura sull'interfaccia web GIANTS (T-49, T-50; R-44, P-03, P-04, P-12; D-108, D-112;
 // 02-design.md §6.5). È l'unico modulo che scrive sul server di gioco; la lettura sta in giants-web.ts.
 // Riusa il login di giants-web.ts (D-78): ogni comando riceve la sessione già aperta.
 // Solo le richieste di `COMMANDS` possono partire e ognuna passa da `assertAllowedCommand` prima di
 // aprire la connessione: non esiste una funzione generica «invia richiesta» (P-12). Qui non ci sono né
-// l'invio del form di configurazione né l'eliminazione dei log: P-12 li vieta, e un test lo verifica.
+// il pulsante «Save» del form di configurazione né l'eliminazione dei log: P-12 li vieta, e un test lo verifica.
 // Gli errori si scrivono da zero: mai indirizzo, utente, password, cookie, né il messaggio o la `cause`
 // dell'errore di fetch, che possono contenerli (P-04). Questo modulo non scrive log.
 // Nessun tentativo automatico: se una richiesta fallisce, l'errore sale a chi chiama (D-112).
 
+import {
+  NEW_GAME_FIELDS,
+  START_FIELD_NAMES,
+  START_FIELD_PATTERNS,
+  type StartFields,
+} from '../../core/giants/parse-home-page';
 import type { Config } from '../config';
 import {
   GIANTS_TIMEOUT_MS,
@@ -30,7 +36,7 @@ const LOGIN_FORM = /<input\b[^>]*\b(?:type\s*=\s*["']?password\b|name\s*=\s*["']
 
 // --- Lista chiusa (§6.5, P-12) ----------------------------------------------------------------
 
-export type ControlCommand = 'stopServer' | 'restartServer';
+export type ControlCommand = 'stopServer' | 'restartServer' | 'startServer';
 
 interface CommandTemplate {
   readonly method: 'POST';
@@ -41,11 +47,13 @@ interface CommandTemplate {
   readonly fields: Readonly<Record<string, string>>;
 }
 
-const COMMAND_NAMES: readonly ControlCommand[] = ['stopServer', 'restartServer'];
+const COMMAND_NAMES: readonly ControlCommand[] = ['stopServer', 'restartServer', 'startServer'];
 
 /**
- * Le sole richieste di scrittura di T-49. Corpi e indirizzo copiano il form «configuration» della pagina
- * della partita in corso, che ha solo i due pulsanti Stop e Restart (campioni del 2026-12-04).
+ * Le sole richieste di scrittura. Corpi e indirizzo copiano il form «configuration» della pagina: a partita
+ * in corso ha solo i pulsanti Stop e Restart; a partita ferma ha Start e i campi delle impostazioni
+ * (campioni del 2026-12-04 e 05). Per `startServer` `fields` è la parte fissa (il pulsante): gli altri campi
+ * li legge dalla pagina `parseHomePage` e li controlla `isAllowedStartBody`.
  */
 const COMMANDS: Readonly<Record<ControlCommand, CommandTemplate>> = {
   stopServer: {
@@ -60,7 +68,51 @@ const COMMANDS: Readonly<Record<ControlCommand, CommandTemplate>> = {
     query: { lang: 'en' },
     fields: { restart_server: 'Restart' },
   },
+  startServer: {
+    method: 'POST',
+    path: '/index.html',
+    query: { lang: 'en' },
+    fields: { start_server: 'Start' },
+  },
 };
+
+// I campi che partono sempre con Avvia: tutti tranne la partita nuova e la casella del crossplay (una
+// casella non segnata non parte, come in un browser)
+const ALWAYS_SENT: readonly string[] = START_FIELD_NAMES.filter(
+  (name) => !(NEW_GAME_FIELDS as readonly string[]).includes(name) && name !== 'crossplay_allowed',
+);
+
+/**
+ * Il corpo di Avvia è ammesso solo se ha `start_server=Start` e, per il resto, soltanto i campi del form
+ * di avvio che il sito conosce, ciascuno una volta, con un valore della forma attesa: i campi che partono
+ * sempre ci sono tutti, e i quattro della partita nuova ci sono tutti o nessuno. Altro (per esempio
+ * il pulsante Save, `stop_server` o un campo sconosciuto) lo rifiuta (P-12).
+ */
+function isAllowedStartBody(body: URLSearchParams): boolean {
+  const entries = [...body];
+  const names = entries.map(([name]) => name);
+  if (new Set(names).size !== names.length) return false;
+  const fixed = COMMANDS.startServer.fields;
+  const known: readonly string[] = START_FIELD_NAMES;
+  const valid = entries.every(([name, value]) => {
+    if (Object.hasOwn(fixed, name)) return fixed[name] === value;
+    const pattern = known.includes(name)
+      ? START_FIELD_PATTERNS[name as (typeof START_FIELD_NAMES)[number]]
+      : undefined;
+    return pattern?.test(value) === true;
+  });
+  if (!valid || !names.includes('start_server')) return false;
+  if (!ALWAYS_SENT.every((name) => names.includes(name))) return false;
+  const newGame = NEW_GAME_FIELDS.filter((name) => names.includes(name)).length;
+  return newGame === 0 || newGame === NEW_GAME_FIELDS.length;
+}
+
+// Il corpo di Avvia varia con la pagina: lo controlla `isAllowedStartBody`; gli altri hanno corpo fisso
+function bodyMatches(name: ControlCommand, body: URLSearchParams): boolean {
+  return name === 'startServer'
+    ? isAllowedStartBody(body)
+    : sameEntries(body, COMMANDS[name].fields);
+}
 
 /**
  * Controlla che una richiesta sia esattamente una della lista chiusa: stessa origine di GIANTS_BASE_URL,
@@ -76,7 +128,7 @@ export function assertAllowedCommand(
   if (url.username !== '' || url.password !== '' || url.hash !== '') {
     forbid("credenziali o frammento nell'indirizzo");
   }
-  // I due comandi hanno lo stesso metodo e percorso: li distingue il corpo
+  // I comandi hanno lo stesso metodo e percorso: li distingue il corpo
   const candidates = COMMAND_NAMES.filter(
     (candidate) =>
       COMMANDS[candidate].method === request.method && COMMANDS[candidate].path === url.pathname,
@@ -87,7 +139,7 @@ export function assertAllowedCommand(
     (candidate) =>
       sameEntries(url.searchParams, COMMANDS[candidate].query) &&
       body !== null &&
-      sameEntries(body, COMMANDS[candidate].fields),
+      bodyMatches(candidate, body),
   );
   if (name === undefined) forbid("parametri dell'indirizzo o campi del corpo diversi");
   return name;
@@ -133,6 +185,7 @@ interface GiantsControlErrorDetails {
 const COMMAND_LABELS: Readonly<Record<ControlCommand, string>> = {
   stopServer: 'ferma la partita',
   restartServer: 'riavvia la partita',
+  startServer: 'avvia la partita',
 };
 
 /** Errore tipizzato dei comandi: l'endpoint lo traduce in GIANTS_LOGIN_FAILED, TIMEOUT o COMMAND_FAILED. */
@@ -201,6 +254,23 @@ export function restartServer(
 }
 
 /**
+ * Avvia la partita (R-44, D-108, T-50). `fields` sono i campi che la pagina GIANTS ha nel form di avvio,
+ * letti da `homePage` e rimandati invariati; si aggiunge il pulsante Start. Se i campi non sono quelli
+ * attesi la richiesta non parte (`FORBIDDEN_REQUEST`). Non si riprova mai da soli.
+ */
+export function startServer(
+  config: Pick<Config, 'giantsBaseUrl'>,
+  session: GiantsSession,
+  fields: StartFields,
+  deps: GiantsDeps = {},
+): Promise<void> {
+  const body = new URLSearchParams();
+  for (const [name, value] of fields) body.append(name, value);
+  for (const [name, value] of Object.entries(COMMANDS.startServer.fields)) body.append(name, value);
+  return send('startServer', config, session, deps, body);
+}
+
+/**
  * Invia un comando della lista chiusa e ne legge l'esito, tutto entro il timeout. `assertAllowedCommand`
  * viene prima di `fetch`: una richiesta non ammessa non parte mai.
  */
@@ -209,6 +279,7 @@ async function send(
   config: Pick<Config, 'giantsBaseUrl'>,
   session: GiantsSession,
   deps: GiantsDeps,
+  body: URLSearchParams = new URLSearchParams(COMMANDS[name].fields),
 ): Promise<void> {
   const template = COMMANDS[name];
   const url = new URL(template.path, config.giantsBaseUrl);
@@ -216,7 +287,7 @@ async function send(
   const request: OutgoingRequest = {
     method: template.method,
     url,
-    body: new URLSearchParams(template.fields),
+    body,
   };
   assertAllowedCommand(request, config.giantsBaseUrl);
 

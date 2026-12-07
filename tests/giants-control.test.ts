@@ -1,4 +1,4 @@
-// Comandi di scrittura sull'interfaccia GIANTS (T-49; P-12, P-04, D-108, D-112; 02-design.md §6.5).
+// Comandi di scrittura sull'interfaccia GIANTS (T-49, T-50; P-12, P-04, D-108, D-112; 02-design.md §6.5).
 // Il fetch è sempre finto: nessun test contatta il server di gioco (P-03). Valori tutti inventati.
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
@@ -19,6 +19,7 @@ import {
   GiantsControlError,
   assertAllowedCommand,
   restartServer,
+  startServer,
   stopServer,
   type GiantsControlErrorReason,
 } from '../server/sources/giants-control';
@@ -51,6 +52,26 @@ const GAME_PAGE =
   '<html><body><form name="configuration" action="index.html?lang=en" method="POST">' +
   '<input type="submit" name="stop_server" value="Stop">' +
   '<input type="submit" name="restart_server" value="Restart"></form></body></html>';
+
+// Campi di Avvia come li legge `parseHomePage` dal fixture a partita ferma con lo slot 1 (T-50)
+const START_FIELDS = [
+  ['savegame', '1'],
+  ['mp_language', 'it'],
+  ['auto_save_interval', '20'],
+  ['stats_interval', '60'],
+  ['pause_game_if_empty', '2'],
+] as const;
+// I quattro campi che partono solo con uno slot vuoto (partita nuova)
+const NEW_GAME_FIELDS = [
+  ['map_start', 'FS25_Illschwang.zip_Illschwang'],
+  ['initialMoney', '100000'],
+  ['initialLoan', '0'],
+  ['economicDifficulty', '3'],
+] as const;
+const START_BODY: Record<string, string> = {
+  ...Object.fromEntries(START_FIELDS),
+  start_server: 'Start',
+};
 
 type FetchImpl = (input: string | URL | Request, init?: RequestInit) => Promise<Response>;
 type FetchMock = Mock<typeof fetch>;
@@ -155,12 +176,13 @@ function listFiles(dir: string): string[] {
   });
 }
 
-describe('modulo: solo Ferma e Riavvia', () => {
-  it('esporta solo i due comandi, il controllo puro e l’errore', () => {
+describe('modulo: solo Ferma, Riavvia e Avvia', () => {
+  it('esporta solo i tre comandi, il controllo puro e l’errore', () => {
     expect(Object.keys(giantsControl).sort()).toEqual([
       'GiantsControlError',
       'assertAllowedCommand',
       'restartServer',
+      'startServer',
       'stopServer',
     ]);
   });
@@ -186,13 +208,16 @@ describe('assertAllowedCommand: la lista chiusa', () => {
   const stop = { stop_server: 'Stop' };
   const restart = { restart_server: 'Restart' };
 
-  it('ammette solo Ferma e Riavvia, esattamente come in §6.5', () => {
+  it('ammette solo Ferma, Riavvia e Avvia, esattamente come in §6.5', () => {
     expect(assertAllowedCommand({ method: 'POST', url: index(), body: form(stop) }, BASE)).toBe(
       'stopServer',
     );
     expect(assertAllowedCommand({ method: 'POST', url: index(), body: form(restart) }, BASE)).toBe(
       'restartServer',
     );
+    expect(
+      assertAllowedCommand({ method: 'POST', url: index(), body: form(START_BODY) }, BASE),
+    ).toBe('startServer');
   });
 
   const forbidden: [string, OutgoingRequest][] = [
@@ -271,6 +296,61 @@ describe('assertAllowedCommand: la lista chiusa', () => {
       },
     ],
     ['frammento', { method: 'POST', url: at('/index.html?lang=en#mods'), body: form(stop) }],
+    // Avvia: solo i campi del form di avvio che il sito conosce, con valori della forma attesa
+    [
+      'Avvia senza i campi',
+      { method: 'POST', url: index(), body: form({ start_server: 'Start' }) },
+    ],
+    [
+      'Avvia con un valore del pulsante diverso',
+      { method: 'POST', url: index(), body: form({ ...START_BODY, start_server: 'Altro' }) },
+    ],
+    [
+      'Avvia con un campo sconosciuto',
+      { method: 'POST', url: index(), body: form({ ...START_BODY, game_name: 'x' }) },
+    ],
+    [
+      'Avvia con il pulsante Save',
+      {
+        method: 'POST',
+        url: index(),
+        body: form({ ...START_BODY, ['save' + '_settings']: 'Save' }),
+      },
+    ],
+    [
+      'Avvia con Stop',
+      { method: 'POST', url: index(), body: form({ ...START_BODY, stop_server: 'Stop' }) },
+    ],
+    [
+      'Avvia con un valore fuori forma',
+      { method: 'POST', url: index(), body: form({ ...START_BODY, stats_interval: '60; x' }) },
+    ],
+    [
+      'Avvia con la partita nuova a metà',
+      { method: 'POST', url: index(), body: form({ ...START_BODY, map_start: 'default_MapUS' }) },
+    ],
+    [
+      'Avvia senza un campo sempre attivo',
+      {
+        method: 'POST',
+        url: index(),
+        body: form(
+          Object.fromEntries(Object.entries(START_BODY).filter(([name]) => name !== 'mp_language')),
+        ),
+      },
+    ],
+    [
+      'Avvia con un campo ripetuto',
+      {
+        method: 'POST',
+        url: index(),
+        body: new URLSearchParams([...new URLSearchParams(START_BODY), ['savegame', '2']]),
+      },
+    ],
+    [
+      'Avvia con un parametro in più nell’indirizzo',
+      { method: 'POST', url: index('lang=en&x=1'), body: form(START_BODY) },
+    ],
   ];
 
   it.each(forbidden)('rifiuta: %s', (_case, request) => {
@@ -284,9 +364,30 @@ describe('assertAllowedCommand: la lista chiusa', () => {
   });
 });
 
+describe('assertAllowedCommand: i campi di Avvia', () => {
+  const index = new URL('/index.html?lang=en', BASE);
+  const allowed = (fields: Record<string, string>) =>
+    assertAllowedCommand({ method: 'POST', url: index, body: new URLSearchParams(fields) }, BASE);
+
+  it('ammette la partita nuova con tutti e quattro i campi', () => {
+    expect(allowed({ ...START_BODY, ...Object.fromEntries(NEW_GAME_FIELDS) })).toBe('startServer');
+  });
+
+  it('ammette la casella crossplay segnata, e non la richiede', () => {
+    expect(allowed({ ...START_BODY, crossplay_allowed: 'on' })).toBe('startServer');
+    expect(allowed(START_BODY)).toBe('startServer');
+  });
+});
+
 describe.each([
   ['stopServer', stopServer, { stop_server: 'Stop' }],
   ['restartServer', restartServer, { restart_server: 'Restart' }],
+  [
+    'startServer',
+    (config: typeof CONFIG, session: Awaited<ReturnType<typeof newSession>>, deps: object) =>
+      startServer(config, session, START_FIELDS, deps),
+    START_BODY,
+  ],
 ] as const)('%s', (_name, command, fields) => {
   it('invia una sola POST /index.html?lang=en con il corpo fisso e il cookie di sessione', async () => {
     const session = await newSession();
@@ -396,5 +497,54 @@ describe.each([
     await vi.advanceTimersByTimeAsync(GIANTS_TIMEOUT_MS);
     await pending;
     expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('startServer: i campi', () => {
+  it('manda i campi letti dalla pagina e poi il pulsante Start, nell’ordine del form', async () => {
+    const session = await newSession();
+    const fetchMock = fakeFetch(async () => new Response(GAME_PAGE));
+    await startServer(CONFIG, session, START_FIELDS, { fetch: fetchMock });
+    expect([...(sent(fetchMock).body ?? [])]).toEqual([...START_FIELDS, ['start_server', 'Start']]);
+  });
+
+  it('con la partita nuova manda anche mappa, soldi, prestito e difficoltà', async () => {
+    const session = await newSession();
+    const fetchMock = fakeFetch(async () => new Response(GAME_PAGE));
+    const fields = [START_FIELDS[0], ...NEW_GAME_FIELDS, ...START_FIELDS.slice(1)];
+    await startServer(CONFIG, session, fields, { fetch: fetchMock });
+    expect(Object.fromEntries(sent(fetchMock).body ?? [])).toEqual({
+      ...START_BODY,
+      ...Object.fromEntries(NEW_GAME_FIELDS),
+    });
+  });
+
+  it.each([
+    ['nessun campo', []],
+    ['un campo in meno', START_FIELDS.slice(1)],
+    ['la partita nuova a metà', [...START_FIELDS, NEW_GAME_FIELDS[0]]],
+    ['un valore fuori forma', [...START_FIELDS.slice(0, 4), ['pause_game_if_empty', 'x y']]],
+    ['un campo ripetuto', [...START_FIELDS, START_FIELDS[0]]],
+  ])('con %s non invia nulla (FORBIDDEN_REQUEST)', async (_case, fields) => {
+    const session = await newSession();
+    const fetchMock = fakeFetch(async () => new Response(GAME_PAGE));
+    const error = await expectControlError(
+      startServer(CONFIG, session, fields as never, { fetch: fetchMock }),
+      'FORBIDDEN_REQUEST',
+    );
+    expect(error.command).toBeNull();
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('un campo non della lista (anche se arrivasse dal form) non parte mai', async () => {
+    const session = await newSession();
+    const fetchMock = fakeFetch(async () => new Response(GAME_PAGE));
+    await expectControlError(
+      startServer(CONFIG, session, [...START_FIELDS, ['game_name', 'x']] as never, {
+        fetch: fetchMock,
+      }),
+      'FORBIDDEN_REQUEST',
+    );
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 });
