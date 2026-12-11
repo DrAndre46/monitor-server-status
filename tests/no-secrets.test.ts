@@ -255,6 +255,15 @@ const loginOk: Reply = () =>
 
 const commandOk: Reply = () => new Response('<html><body>ok</body></html>');
 
+/** Una pagina (o una risposta «cattiva») per ogni lettura, nell'ordine; finite resta l'ultima. */
+function homeSequence(pages: readonly (BodyInit | Reply)[]): Reply {
+  let reads = 0;
+  return (init) => {
+    const page = pages[Math.min(reads++, pages.length - 1)] ?? '';
+    return typeof page === 'function' ? page(init) : new Response(page);
+  };
+}
+
 type PingBehavior = 'connect' | 'refuse' | 'unknown-error';
 
 interface World {
@@ -264,6 +273,8 @@ interface World {
   login?: Reply;
   /** Pagina iniziale (GET `/index.html?lang=en`, dopo il login): il modulo letto da Avvia (T-50). */
   home?: Reply;
+  /** Le pagine iniziali una dopo l'altra, l'ultima ripetuta: prima e dopo il comando (D-117). Con `home` vale `home`. */
+  homes?: readonly (BodyInit | Reply)[];
   /** Risposta al comando (POST `/index.html`, T-49). */
   command?: Reply;
   logs?: Reply;
@@ -282,7 +293,7 @@ function stubFetch(world: World): void {
     '/logs.html': world.logs ?? ok(LOGS_PAGE),
   };
   const commandReply = world.command ?? commandOk;
-  const homeReply = world.home ?? ok(HOME_STOPPED);
+  const homeReply = world.home ?? homeSequence(world.homes ?? [HOME_STOPPED]);
   vi.stubGlobal(
     'fetch',
     vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
@@ -651,7 +662,9 @@ const SCENARIOS: readonly Scenario[] = [
   // POST /api/server/stop e /api/server/restart (T-49): gli stessi scenari per tutti e due
   ...(['stop', 'restart'] as const).flatMap((endpoint): Scenario[] => {
     const what = ROUTES[endpoint].path;
-    return [
+    // Prima del comando la pagina GIANTS mostra Stop e Restart; dopo Ferma mostra Start (D-117)
+    const homes = endpoint === 'stop' ? [HOME_RUNNING, HOME_STOPPED] : [HOME_RUNNING];
+    const scenarios: Scenario[] = [
       { name: `${what} non autenticato`, endpoint, status: 401, signedOut: true },
       { name: `${what} riuscito`, endpoint, status: 204 },
       {
@@ -764,13 +777,56 @@ const SCENARIOS: readonly Scenario[] = [
         status: 500,
         crash: { module: '../core/feed/parse-feed', name: 'parseFeed' },
       },
+      {
+        name: `${what} con la pagina iniziale che dà un errore di rete`,
+        endpoint,
+        status: 502,
+        world: { home: networkFailure },
+      },
+      {
+        name: `${what} con la pagina iniziale che dice partita già ferma`,
+        endpoint,
+        status: 409,
+        world: { home: ok(HOME_STOPPED) },
+      },
+      {
+        name: `${what} con la pagina di accesso al posto della pagina iniziale`,
+        endpoint,
+        status: 502,
+        world: { home: loginPageWithCredentials },
+      },
     ];
+    // Ferma verifica l'esito sulla pagina: se non cambia, GIANTS ha risposto ma non ha eseguito
+    if (endpoint === 'stop') {
+      scenarios.push(
+        {
+          name: `${what} con GIANTS che risponde ma non ferma la partita`,
+          endpoint,
+          status: 502,
+          world: { homes: [HOME_RUNNING] },
+          fakeTime: true,
+        },
+        {
+          name: `${what} con la pagina illeggibile dopo il comando`,
+          endpoint,
+          status: 502,
+          world: { homes: [HOME_RUNNING, httpError(500)] },
+          fakeTime: true,
+        },
+      );
+    }
+    return scenarios.map((scenario) => ({ ...scenario, world: { homes, ...scenario.world } }));
   }),
   // POST /api/server/start (T-50): con il feed a partita ferma, poi login, pagina iniziale e comando
   ...((): Scenario[] => {
     const what = ROUTES.start.path;
     const endpoint = 'start';
-    const stopped = (world: World = {}): World => ({ feed: ok(FEED_NO_GAME), ...world });
+    // Dopo Avvia la pagina GIANTS mostra Stop e Restart: la verifica (D-117) la legge così
+    const stopped = (world: World = {}): World => ({
+      feed: ok(FEED_NO_GAME),
+      homes: [HOME_STOPPED, HOME_RUNNING],
+      ...world,
+    });
     return withPageSecrets([
       { name: `${what} non autenticato`, endpoint, status: 401, signedOut: true, world: stopped() },
       { name: `${what} riuscito`, endpoint, status: 204, world: stopped() },
@@ -832,6 +888,20 @@ const SCENARIOS: readonly Scenario[] = [
         endpoint,
         status: 502,
         world: stopped({ login: networkFailure }),
+      },
+      {
+        name: `${what} con GIANTS che risponde ma non avvia la partita`,
+        endpoint,
+        status: 502,
+        world: stopped({ homes: [HOME_STOPPED] }),
+        fakeTime: true,
+      },
+      {
+        name: `${what} con la pagina illeggibile dopo il comando`,
+        endpoint,
+        status: 502,
+        world: stopped({ homes: [HOME_STOPPED, httpError(500)] }),
+        fakeTime: true,
       },
       {
         name: `${what} con la pagina iniziale che dà un errore di rete`,

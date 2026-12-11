@@ -38,6 +38,19 @@ const LOGIN_FORM = /<input\b[^>]*\b(?:type\s*=\s*["']?password\b|name\s*=\s*["']
 
 export type ControlCommand = 'stopServer' | 'restartServer' | 'startServer';
 
+/**
+ * Cosa ha risposto GIANTS al comando, solo per il log e per la verifica (D-117). Lo stato (303 a qualunque
+ * `POST`, eseguito o no: log Webserver dell'11/12) non dice se il comando è stato eseguito.
+ */
+export interface CommandReceipt {
+  readonly status: number;
+  /** Solo il percorso del rimando sullo stesso host (mai parametri né indirizzo), se ha una forma nota. */
+  readonly redirectPath: string | null;
+}
+
+// Un percorso innocuo da scrivere in un log: lettere, cifre e pochi segni
+const SAFE_PATH = /^\/[A-Za-z0-9._/-]{0,64}$/;
+
 interface CommandTemplate {
   readonly method: 'POST';
   readonly path: string;
@@ -240,7 +253,7 @@ export function stopServer(
   config: Pick<Config, 'giantsBaseUrl'>,
   session: GiantsSession,
   deps: GiantsDeps = {},
-): Promise<void> {
+): Promise<CommandReceipt> {
   return send('stopServer', config, session, deps);
 }
 
@@ -249,7 +262,7 @@ export function restartServer(
   config: Pick<Config, 'giantsBaseUrl'>,
   session: GiantsSession,
   deps: GiantsDeps = {},
-): Promise<void> {
+): Promise<CommandReceipt> {
   return send('restartServer', config, session, deps);
 }
 
@@ -263,7 +276,7 @@ export function startServer(
   session: GiantsSession,
   fields: StartFields,
   deps: GiantsDeps = {},
-): Promise<void> {
+): Promise<CommandReceipt> {
   const body = new URLSearchParams();
   for (const [name, value] of fields) body.append(name, value);
   for (const [name, value] of Object.entries(COMMANDS.startServer.fields)) body.append(name, value);
@@ -280,7 +293,7 @@ async function send(
   session: GiantsSession,
   deps: GiantsDeps,
   body: URLSearchParams = new URLSearchParams(COMMANDS[name].fields),
-): Promise<void> {
+): Promise<CommandReceipt> {
   const template = COMMANDS[name];
   const url = new URL(template.path, config.giantsBaseUrl);
   for (const [key, value] of Object.entries(template.query)) url.searchParams.append(key, value);
@@ -296,9 +309,7 @@ async function send(
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), deps.timeoutMs ?? GIANTS_TIMEOUT_MS);
   try {
-    const headers = new Headers();
-    const cookieHeader = sessionCookieHeader(session);
-    if (cookieHeader !== null) headers.set('Cookie', cookieHeader);
+    const headers = formHeaders(request.url, sessionCookieHeader(session));
     // `manual`: nessun reindirizzamento si segue, nemmeno sullo stesso host (D-76)
     const response = await doFetch(request.url, {
       method: request.method,
@@ -307,7 +318,7 @@ async function send(
       redirect: 'manual',
       signal: controller.signal,
     });
-    await checkResponse(response, name, request.url);
+    return await checkResponse(response, name, request.url);
   } catch (error) {
     throw toControlError(error, controller.signal, name);
   } finally {
@@ -316,11 +327,37 @@ async function send(
 }
 
 /**
- * Esito di un comando: 2xx o reindirizzamento sullo stesso host (si legge solo lo stato, la destinazione
- * non si chiede mai) valgono «inviato». Lo stato vero della partita lo dà poi il feed, non questa
- * risposta (R-44). Una pagina di accesso al posto della risposta vuol dire sessione non valida.
+ * Gli header di un `POST` di un form premuto in Chrome: `Content-Type` senza `;charset=UTF-8` (quello di
+ * `fetch`), `Origin` e `Referer` della pagina del form. Il log Webserver di GIANTS dell'11/12 mostra che il
+ * `POST` di `fetch`, con gli stessi indirizzo, campi e cookie ma senza questi header (e senza User-Agent),
+ * otteneva il `303` e non veniva eseguito (D-117). Quale header conti non è verificato: si copiano tutti. Indirizzo e corpo restano
+ * quelli della lista chiusa (P-12): qui cambiano solo gli header.
  */
-async function checkResponse(response: Response, name: ControlCommand, url: URL): Promise<void> {
+function formHeaders(url: URL, cookieHeader: string | null): Headers {
+  const headers = new Headers();
+  headers.set('Content-Type', 'application/x-www-form-urlencoded');
+  headers.set('Origin', url.origin);
+  headers.set('Referer', url.href);
+  headers.set('Accept', 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8');
+  headers.set('Accept-Language', 'en');
+  // Il log di GIANTS mostra il User-Agent dei browser e niente per il sito: ne diamo uno che dice chi siamo
+  // e ha il token che hanno tutti i browser
+  headers.set('User-Agent', 'Mozilla/5.0 (compatible; FS25-Monitor)');
+  if (cookieHeader !== null) headers.set('Cookie', cookieHeader);
+  return headers;
+}
+
+/**
+ * Esito di un comando: 2xx o reindirizzamento sullo stesso host (si legge solo lo stato, la destinazione
+ * non si chiede mai) valgono «inviato», cioè GIANTS ha risposto: non che abbia eseguito il comando. Lo stato
+ * vero lo dà la pagina GIANTS riletta dopo (D-117) e poi il feed (R-44). Una pagina di accesso al posto
+ * della risposta vuol dire sessione non valida.
+ */
+async function checkResponse(
+  response: Response,
+  name: ControlCommand,
+  url: URL,
+): Promise<CommandReceipt> {
   const { status } = response;
   if (status === 401 || status === 403) {
     await discardBody(response);
@@ -328,13 +365,11 @@ async function checkResponse(response: Response, name: ControlCommand, url: URL)
   }
   if (response.type === 'opaqueredirect' || (status >= 300 && status < 400)) {
     await discardBody(response);
-    if (
-      response.type === 'opaqueredirect' ||
-      pointsElsewhere(response.headers.get('Location'), url)
-    ) {
+    const location = response.headers.get('Location');
+    if (response.type === 'opaqueredirect' || pointsElsewhere(location, url)) {
       throw new GiantsControlError('REDIRECT', { command: name, status });
     }
-    return;
+    return { status, redirectPath: safePathOf(location, url) };
   }
   if (!response.ok) {
     await discardBody(response);
@@ -342,6 +377,18 @@ async function checkResponse(response: Response, name: ControlCommand, url: URL)
   }
   if (LOGIN_FORM.test(await readPrefix(response, LOGIN_SCAN_BYTES))) {
     throw new GiantsControlError('LOGIN_FAILED', { command: name });
+  }
+  return { status, redirectPath: null };
+}
+
+// Il solo percorso del rimando, e solo se ha una forma innocua: niente parametri, indirizzo né frammento
+function safePathOf(location: string | null, url: URL): string | null {
+  if (location === null) return null;
+  try {
+    const { pathname } = new URL(location, url);
+    return SAFE_PATH.test(pathname) ? pathname : null;
+  } catch {
+    return null;
   }
 }
 

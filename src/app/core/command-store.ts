@@ -43,10 +43,11 @@ const START_SETTINGS_URL = '/api/server/start-settings';
 export const COMMAND_COOLDOWN_SEC = 60;
 
 /**
- * Oltre questo tempo la richiesta si annulla. Il server può impiegare fino a circa 21 s (feed, login e
- * comando, ciascuno con il suo limite): 30 s lasciano un margine, come per l'analisi del log.
+ * Oltre questo tempo la richiesta si annulla. Di solito il server impiega 5-15 s: feed, login, pagina GIANTS,
+ * comando e, dopo Ferma o Avvia, le letture della pagina per verificare l'esito, che aspettano fino a 11 s
+ * (D-117). 45 s lasciano il margine per un GIANTS lento senza dire «non ha risposto» prima della risposta vera.
  */
-export const COMMAND_TIMEOUT_MS = 30_000;
+export const COMMAND_TIMEOUT_MS = 45_000;
 
 /**
  * Dopo un comando riuscito i pulsanti restano spenti finché lo stato non cambia, al massimo per tanto: il

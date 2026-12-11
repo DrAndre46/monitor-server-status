@@ -411,13 +411,63 @@ describe.each([
     expect(request.url.search).not.toContain('password');
   });
 
+  it('manda gli header di un form premuto in Chrome: Content-Type senza charset, Origin e Referer (D-117)', async () => {
+    const session = await newSession();
+    const fetchMock = fakeFetch(async () => new Response(GAME_PAGE));
+    await command(CONFIG, session, { fetch: fetchMock });
+
+    const { headers, url } = sent(fetchMock);
+    // `fetch` mette da solo `;charset=UTF-8` solo se manca il Content-Type: qui c'è e non ha charset
+    expect(headers.get('Content-Type')).toBe('application/x-www-form-urlencoded');
+    expect(headers.get('Origin')).toBe(BASE);
+    expect(headers.get('Referer')).toBe(url.href);
+    expect(headers.get('Referer')).toBe(`${BASE}/index.html?lang=en`);
+    expect(headers.get('Accept')).toContain('text/html');
+    expect(headers.get('Accept-Language')).toBe('en');
+    expect(headers.get('User-Agent')).toBe('Mozilla/5.0 (compatible; FS25-Monitor)');
+    expect(headers.get('Cookie')).toBe(`SessionID=${COOKIE_VALUE}`);
+  });
+
+  it('restituisce lo stato HTTP della risposta, senza rimando se non c’è', async () => {
+    const session = await newSession();
+    const fetchMock = fakeFetch(async () => new Response(GAME_PAGE));
+    await expect(command(CONFIG, session, { fetch: fetchMock })).resolves.toEqual({
+      status: 200,
+      redirectPath: null,
+    });
+  });
+
   it('accetta un reindirizzamento sullo stesso host, senza seguirlo', async () => {
     const session = await newSession();
     const fetchMock = fakeFetch(
       async () => new Response(null, { status: 302, headers: { Location: '/index.html?lang=en' } }),
     );
-    await expect(command(CONFIG, session, { fetch: fetchMock })).resolves.toBeUndefined();
+    // Del rimando si tiene solo il percorso: mai i parametri né l'indirizzo
+    await expect(command(CONFIG, session, { fetch: fetchMock })).resolves.toEqual({
+      status: 302,
+      redirectPath: '/index.html',
+    });
     expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ['con il 303 di GIANTS', 303, '/index.html?lang=en', '/index.html'],
+    ['con un indirizzo intero sullo stesso host', 303, `${BASE}/index.html?lang=en`, '/index.html'],
+    ['senza destinazione', 303, null, null],
+    ['con un percorso fuori forma', 303, '/index.html;x=%20y', null],
+  ] as const)('il rimando %s dà il percorso %s', async (_case, status, location, redirectPath) => {
+    const session = await newSession();
+    const fetchMock = fakeFetch(
+      async () =>
+        new Response(null, {
+          status,
+          headers: location === null ? {} : { Location: location },
+        }),
+    );
+    await expect(command(CONFIG, session, { fetch: fetchMock })).resolves.toEqual({
+      status,
+      redirectPath,
+    });
   });
 
   it('legge solo l’inizio di una pagina grande e chiude la connessione', async () => {

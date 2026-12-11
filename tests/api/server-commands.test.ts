@@ -109,6 +109,8 @@ interface Giants {
   login?: Reply;
   /** Risposta alla pagina iniziale (GET `/index.html?lang=en`, T-50). */
   home?: Reply;
+  /** Le pagine iniziali una dopo l'altra, l'ultima ripetuta: prima e dopo il comando (D-117). Con `home` vale `home`. */
+  homes?: readonly string[];
   /** Risposta al comando (POST `/index.html`). */
   command?: Reply;
 }
@@ -130,6 +132,11 @@ const homeReturns =
   (html: string): Reply =>
   () =>
     new Response(html);
+/** Una pagina per ogni lettura, nell'ordine; finite le pagine resta l'ultima. */
+function homeSequence(pages: readonly string[]): Reply {
+  let reads = 0;
+  return () => new Response(pages[Math.min(reads++, pages.length - 1)]);
+}
 const hangs: Reply = () =>
   new Promise<Response>(() => {
     // Mai risolta: il client GIANTS la interrompe con il suo timeout
@@ -146,6 +153,7 @@ function abortable(reply: Promise<Response>, signal: AbortSignal | null | undefi
 /** fetch finto: smista per metodo e percorso, come l'interfaccia vera, e ricorda cosa ha ricevuto. */
 function giantsThat(replies: Giants = {}) {
   const requests: Seen[] = [];
+  const homeReply = replies.home ?? homeSequence(replies.homes ?? [HOME_STOPPED]);
   const fetch = vi.fn<typeof globalThis.fetch>(async (input, init) => {
     const url = new URL(String(input));
     const method = init?.method ?? 'GET';
@@ -162,7 +170,7 @@ function giantsThat(replies: Giants = {}) {
       if (url.pathname === '/index.html' && url.searchParams.has('login')) {
         return replies.login ?? loginOk;
       }
-      if (url.pathname === '/index.html') return replies.home ?? homeReturns(HOME_STOPPED);
+      if (url.pathname === '/index.html') return homeReply;
       return () => new Response('non trovato', { status: 404 });
     })();
     return abortable(Promise.resolve(reply()), init?.signal);
@@ -183,6 +191,7 @@ function commandCooldownOf(response: Response): string | undefined {
 }
 
 let errorLog: MockInstance<typeof console.error>;
+let infoLog: MockInstance<typeof console.info>;
 
 // Nome e password della partita, come li scrive il form della pagina GIANTS (valori finti del fixture):
 // Avvia li rimanda a GIANTS, ma al browser e ai log non devono arrivare mai (D-116)
@@ -191,13 +200,15 @@ const PAGE_VALUES = ['Partita di prova', 'finta-admin-1', 'finta-gioco-2'];
 /** Corpo, header e log degli errori non devono contenere nessun valore segreto. */
 async function expectNoSecrets(response: Response): Promise<void> {
   const headers = [...response.headers].map(([name, value]) => `${name}: ${value}`).join('\n');
-  const text = (await response.clone().text()) + headers + JSON.stringify(errorLog.mock.calls);
+  const logs = JSON.stringify([...errorLog.mock.calls, ...infoLog.mock.calls]);
+  const text = (await response.clone().text()) + headers + logs;
   for (const secret of [...SECRETS, ...PAGE_VALUES]) expect(text).not.toContain(secret);
 }
 
 beforeEach(() => {
   for (const [name, value] of Object.entries(ENV)) vi.stubEnv(name, value);
   errorLog = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+  infoLog = vi.spyOn(console, 'info').mockImplementation(() => undefined);
   // Solo l'orologio è finto: i timer veri servono al timeout del client GIANTS
   vi.useFakeTimers({ toFake: ['Date'] });
   vi.setSystemTime(T0);
@@ -216,19 +227,27 @@ describe.each([
   ['stop', stop, 'stop_server=Stop', FEED_PLAYING],
   ['restart', restart, 'restart_server=Restart', FEED_WAITING],
 ] as const)('POST /api/server/%s', (name, handler, expectedBody, feed) => {
-  it('con tutto in regola: legge il feed, entra, manda il comando, risponde 204 e apre l’attesa', async () => {
-    const { requests } = giantsThat({ feed: feedReturns(feed) });
+  // Prima del comando la pagina GIANTS mostra Stop e Restart; dopo Ferma mostra Start (D-117)
+  const homes = name === 'stop' ? [HOME_RUNNING, HOME_STOPPED] : [HOME_RUNNING];
+  const giants = (replies: Giants = {}) => giantsThat({ homes, ...replies });
+
+  it('con tutto in regola: legge il feed, entra, legge la pagina, manda il comando, risponde 204 e apre l’attesa', async () => {
+    const { requests } = giants({ feed: feedReturns(feed) });
     const response = await handler(commandRequest({ command: name }));
 
     expect(response.status).toBe(204);
     expect(response.headers.get('Cache-Control')).toBe('no-store');
-    // Prima lo stato, poi il login, poi il comando: nient'altro
+    // Stato dal feed, login, pagina iniziale, comando; solo Ferma rilegge la pagina per verificare (D-117)
     expect(requests.map((request) => `${request.method} ${request.url.pathname}`)).toEqual([
       `GET ${FEED_STARTING_PATH}`,
       'GET /index.html',
+      'GET /index.html',
       'POST /index.html',
+      ...(name === 'stop' ? ['GET /index.html'] : []),
     ]);
-    const command = requests[2];
+    expect(requests[1]?.url.searchParams.has('login')).toBe(true);
+    expect(requests[2]?.url.search).toBe('?lang=en');
+    const command = requests[3];
     expect(command?.url.search).toBe('?lang=en');
     expect(command?.body).toBe(expectedBody);
     expect(command?.cookie).toBe(`SessionID=${GIANTS_COOKIE}`);
@@ -240,7 +259,7 @@ describe.each([
   });
 
   it('senza sessione risponde 401 e non contatta nessuno', async () => {
-    const { fetch } = giantsThat();
+    const { fetch } = giants();
     const response = await handler(commandRequest({ command: name, session: false }));
     expect(response.status).toBe(401);
     expect((await readError(response)).error).toBe('UNAUTHENTICATED');
@@ -251,7 +270,7 @@ describe.each([
     ['sbagliato', 'https://altro.example'],
     ['mancante', null],
   ])('con un Origin %s risponde 403 e non contatta nessuno', async (_case, origin) => {
-    const { fetch } = giantsThat();
+    const { fetch } = giants();
     const response = await handler(commandRequest({ command: name, origin }));
     expect(response.status).toBe(403);
     expect((await readError(response)).error).toBe('FORBIDDEN_ORIGIN');
@@ -262,7 +281,7 @@ describe.each([
     'con VERCEL_ENV=«%s» risponde 403 COMMANDS_DISABLED e non contatta nessuno',
     async (env) => {
       vi.stubEnv('VERCEL_ENV', env);
-      const { fetch } = giantsThat();
+      const { fetch } = giants();
       const response = await handler(commandRequest({ command: name }));
       expect(response.status).toBe(403);
       expect((await readError(response)).error).toBe('COMMANDS_DISABLED');
@@ -276,7 +295,7 @@ describe.each([
       if (key !== 'VERCEL_ENV') vi.stubEnv(key, value);
     }
     vi.stubEnv('VERCEL_ENV', undefined as unknown as string);
-    const { fetch } = giantsThat();
+    const { fetch } = giants();
     const response = await handler(commandRequest({ command: name }));
     expect(response.status).toBe(403);
     expect((await readError(response)).error).toBe('COMMANDS_DISABLED');
@@ -284,7 +303,7 @@ describe.each([
   });
 
   it('entro 60 s dall’ultimo comando risponde 429 e non contatta nessuno', async () => {
-    const { fetch } = giantsThat();
+    const { fetch } = giants();
     const cookie = cooldownCookie(SECRET, T0 - 10_000, COMMAND_COOLDOWN).split(';')[0] ?? '';
     const response = await handler(commandRequest({ command: name, cookies: [cookie] }));
     expect(response.status).toBe(429);
@@ -296,7 +315,7 @@ describe.each([
   });
 
   it('con la partita ferma risponde 409 e non entra in GIANTS né apre l’attesa', async () => {
-    const { requests } = giantsThat({ feed: feedReturns(FEED_NO_GAME) });
+    const { requests } = giants({ feed: feedReturns(FEED_NO_GAME) });
     const response = await handler(commandRequest({ command: name }));
     expect(response.status).toBe(409);
     const body = await readError(response);
@@ -308,10 +327,39 @@ describe.each([
     await expectNoSecrets(response);
   });
 
+  it('con la pagina GIANTS che mostra già la partita ferma risponde 409 e non manda il comando', async () => {
+    const { posts } = giants({ feed: feedReturns(feed), home: homeReturns(HOME_STOPPED) });
+    const response = await handler(commandRequest({ command: name }));
+    expect(response.status).toBe(409);
+    const body = await readError(response);
+    expect(body.error).toBe('STATE_CONFLICT');
+    expect(body.message).toBe('La partita risulta già ferma: nessun comando inviato.');
+    expect(posts()).toHaveLength(0);
+    // GIANTS è stato contattato: l'attesa di 60 s parte
+    expect(commandCooldownOf(response)).toBeDefined();
+    await expectNoSecrets(response);
+  });
+
+  it('scrive nel log una riga con lo stato HTTP e il rimando di GIANTS, senza segreti', async () => {
+    giants({
+      feed: feedReturns(feed),
+      command: () =>
+        new Response(null, { status: 303, headers: { Location: '/index.html?lang=en' } }),
+    });
+    const response = await handler(commandRequest({ command: name }));
+    expect(response.status).toBe(204);
+    const line = String(infoLog.mock.calls[0]?.[0]);
+    expect(line).toContain(
+      `Comando ${name}: GIANTS ha risposto con lo stato HTTP 303 verso /index.html`,
+    );
+    expect(line).not.toContain('lang=en');
+    await expectNoSecrets(response);
+  });
+
   it('se il feed non risponde lo stato è Irraggiungibile: 409 senza comando', async () => {
     vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] });
     vi.setSystemTime(T0);
-    const { requests } = giantsThat({ feed: hangs });
+    const { requests } = giants({ feed: hangs });
     const pending = handler(commandRequest({ command: name }));
     await vi.advanceTimersByTimeAsync(FEED_TIMEOUT_MS);
     const response = await pending;
@@ -324,7 +372,7 @@ describe.each([
   });
 
   it('se il feed risponde con un errore dà 502 FEED_UNAVAILABLE senza comando', async () => {
-    const { requests } = giantsThat({ feed: () => new Response('errore', { status: 500 }) });
+    const { requests } = giants({ feed: () => new Response('errore', { status: 500 }) });
     const response = await handler(commandRequest({ command: name }));
     expect(response.status).toBe(502);
     expect((await readError(response)).error).toBe('FEED_UNAVAILABLE');
@@ -334,7 +382,7 @@ describe.each([
   });
 
   it('con il login rifiutato dà 502 GIANTS_LOGIN_FAILED, senza comando, e apre l’attesa', async () => {
-    const { posts } = giantsThat({ login: () => new Response('vietato', { status: 403 }) });
+    const { posts } = giants({ login: () => new Response('vietato', { status: 403 }) });
     const response = await handler(commandRequest({ command: name }));
     expect(response.status).toBe(502);
     expect((await readError(response)).error).toBe('GIANTS_LOGIN_FAILED');
@@ -345,7 +393,7 @@ describe.each([
   });
 
   it('con la pagina di accesso al posto della risposta dà 502 GIANTS_LOGIN_FAILED', async () => {
-    giantsThat({ command: () => new Response(LOGIN_PAGE) });
+    giants({ command: () => new Response(LOGIN_PAGE) });
     const response = await handler(commandRequest({ command: name }));
     expect(response.status).toBe(502);
     expect((await readError(response)).error).toBe('GIANTS_LOGIN_FAILED');
@@ -354,7 +402,7 @@ describe.each([
   });
 
   it('se GIANTS risponde con un errore dà 502 COMMAND_FAILED, un solo tentativo e apre l’attesa', async () => {
-    const { posts } = giantsThat({ command: () => new Response('errore', { status: 500 }) });
+    const { posts } = giants({ command: () => new Response('errore', { status: 500 }) });
     const response = await handler(commandRequest({ command: name }));
     expect(response.status).toBe(502);
     const body = await readError(response);
@@ -369,7 +417,7 @@ describe.each([
   it('se il login non risponde in tempo dà 504 e dice che nessun comando è partito', async () => {
     vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] });
     vi.setSystemTime(T0);
-    const { posts } = giantsThat({ login: hangs });
+    const { posts } = giants({ login: hangs });
     const pending = handler(commandRequest({ command: name }));
     await vi.advanceTimersByTimeAsync(GIANTS_TIMEOUT_MS);
     const response = await pending;
@@ -384,7 +432,7 @@ describe.each([
   it('se GIANTS non risponde in tempo dà 504 e dice che il comando potrebbe essere partito', async () => {
     vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] });
     vi.setSystemTime(T0);
-    const { posts } = giantsThat({ command: hangs });
+    const { posts } = giants({ command: hangs });
     const pending = handler(commandRequest({ command: name }));
     await vi.advanceTimersByTimeAsync(GIANTS_TIMEOUT_MS);
     const response = await pending;
@@ -399,7 +447,7 @@ describe.each([
 
   it('un errore imprevisto dà 500 senza segreti e senza aprire l’attesa', async () => {
     vi.stubEnv('SESSION_SECRET', '');
-    giantsThat();
+    giants();
     const response = await handler(commandRequest({ command: name }));
     expect(response.status).toBe(500);
     expect((await readError(response)).error).toBe('INTERNAL');
@@ -427,7 +475,8 @@ describe('POST /api/server/start', () => {
   const startRequest = (options: CommandRequestOptions = {}) =>
     commandRequest({ command: 'start', ...options });
   // Con la partita ferma il feed è senza partita (V-1) e la pagina GIANTS ha il form di avvio
-  const stopped = { feed: feedReturns(FEED_NO_GAME) };
+  // Dopo Avvia la pagina mostra Stop e Restart: la verifica la legge così (D-117)
+  const stopped = { feed: feedReturns(FEED_NO_GAME), homes: [HOME_STOPPED, HOME_RUNNING] };
 
   it('a partita ferma legge il feed, entra, legge la pagina, manda i campi del form e risponde 204', async () => {
     const { requests } = giantsThat(stopped);
@@ -435,12 +484,13 @@ describe('POST /api/server/start', () => {
 
     expect(response.status).toBe(204);
     expect(response.headers.get('Cache-Control')).toBe('no-store');
-    // Stato dal feed, login, pagina iniziale, comando: nient'altro
+    // Stato dal feed, login, pagina iniziale, comando, e la pagina riletta per verificare (D-117)
     expect(requests.map((request) => `${request.method} ${request.url.pathname}`)).toEqual([
       `GET ${FEED_STARTING_PATH}`,
       'GET /index.html',
       'GET /index.html',
       'POST /index.html',
+      'GET /index.html',
     ]);
     expect(requests[1]?.url.searchParams.has('login')).toBe(true);
     expect(requests[2]?.url.search).toBe('?lang=en');
@@ -460,7 +510,7 @@ describe('POST /api/server/start', () => {
       '<option value="1" selected="selected">',
       '<option value="1">',
     ).replace('<option value="3">', '<option value="3" selected="selected">');
-    const { posts } = giantsThat({ ...stopped, home: homeReturns(html) });
+    const { posts } = giantsThat({ ...stopped, homes: [html, HOME_RUNNING] });
     const response = await start(startRequest());
     expect(response.status).toBe(204);
     expect(posts()[0]?.body).toBe(
@@ -471,7 +521,7 @@ describe('POST /api/server/start', () => {
   it('non manda mai Save né le credenziali del form, e solo POST sul comando', async () => {
     const { requests } = giantsThat(stopped);
     await start(startRequest());
-    const body = requests.at(-1)?.body ?? '';
+    const body = requests.find((request) => request.method === 'POST')?.body ?? '';
     expect(body).not.toContain('save' + '_settings');
     expect(body).not.toContain('stop_server');
     expect(requests.filter((request) => request.method === 'POST')).toHaveLength(1);
@@ -658,6 +708,137 @@ describe('POST /api/server/start', () => {
     expect(response.status).toBe(504);
     expect((await readError(response)).message).toContain('potrebbe essere partito');
     expect(posts()).toHaveLength(1);
+  });
+});
+
+// --- Verifica dell'esito sulla pagina GIANTS (D-117) -------------------------------------------------
+
+/** Con i timer finti: lascia passare il tempo delle attese e dei limiti, poi restituisce la risposta. */
+async function afterWaiting(pending: Promise<Response>): Promise<Response> {
+  await vi.advanceTimersByTimeAsync(15_000);
+  return pending;
+}
+
+function useFakeTimers(): void {
+  vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] });
+  vi.setSystemTime(T0);
+}
+
+describe('verifica dell’esito di Ferma e Avvia (D-117)', () => {
+  const stopRequest = () => commandRequest({ command: 'stop' });
+  const startRequest = () => commandRequest({ command: 'start' });
+
+  it('Ferma: aspetta che la pagina mostri la partita ferma, poi risponde 204', async () => {
+    useFakeTimers();
+    // Pagina prima del comando, poi tre letture dopo: in corso, in corso, ferma
+    const { requests } = giantsThat({
+      feed: feedReturns(FEED_PLAYING),
+      homes: [HOME_RUNNING, HOME_RUNNING, HOME_RUNNING, HOME_STOPPED],
+    });
+    const response = await afterWaiting(stop(stopRequest()));
+    expect(response.status).toBe(204);
+    const pages = requests.filter((request) => request.url.search === '?lang=en');
+    expect(pages.filter((request) => request.method === 'GET')).toHaveLength(4);
+    expect(String(infoLog.mock.calls[0]?.[0])).toContain(
+      'pagina nelle letture: in corso, in corso, ferma',
+    );
+    await expectNoSecrets(response);
+  });
+
+  it('Ferma: se la pagina mostra ancora la partita in corso dà 502 COMMAND_FAILED, un solo comando, e apre l’attesa', async () => {
+    useFakeTimers();
+    const { requests, posts } = giantsThat({
+      feed: feedReturns(FEED_PLAYING),
+      homes: [HOME_RUNNING],
+    });
+    const response = await afterWaiting(stop(stopRequest()));
+    expect(response.status).toBe(502);
+    const body = await readError(response);
+    expect(body.error).toBe('COMMAND_FAILED');
+    expect(body.message).toContain('non ha eseguito il comando');
+    expect(body.message).toContain('9 secondi');
+    expect(body.message).toContain('ancora in corso');
+    expect(body.message).toContain('prima di riprovare');
+    // Nessun nuovo comando (D-112): un POST e quattro letture dopo, più quella di prima
+    expect(posts()).toHaveLength(1);
+    const reads = requests.filter((r) => r.method === 'GET' && r.url.search === '?lang=en');
+    expect(reads).toHaveLength(5);
+    expect(commandCooldownOf(response)).toBeDefined();
+    expect(String(infoLog.mock.calls[0]?.[0])).toContain(
+      'pagina nelle letture: in corso, in corso, in corso, in corso',
+    );
+    await expectNoSecrets(response);
+  });
+
+  it('Ferma: una lettura che fallisce dopo il comando vale «non ancora», non un errore', async () => {
+    useFakeTimers();
+    let reads = 0;
+    giantsThat({
+      feed: feedReturns(FEED_PLAYING),
+      home: () => {
+        reads += 1;
+        if (reads === 1) return new Response(HOME_RUNNING);
+        return reads === 2 ? new Response('errore', { status: 500 }) : new Response(HOME_STOPPED);
+      },
+    });
+    const response = await afterWaiting(stop(stopRequest()));
+    expect(response.status).toBe(204);
+    expect(String(infoLog.mock.calls[0]?.[0])).toContain(
+      'pagina nelle letture: illeggibile, ferma',
+    );
+  });
+
+  it('Ferma: con una lettura dopo il comando che non risponde non aspetta oltre il limite', async () => {
+    useFakeTimers();
+    let reads = 0;
+    const { posts } = giantsThat({
+      feed: feedReturns(FEED_PLAYING),
+      home: () => {
+        reads += 1;
+        return reads === 1 ? new Response(HOME_RUNNING) : new Promise<Response>(() => undefined);
+      },
+    });
+    const pending = stop(stopRequest());
+    // Ogni lettura può durare fino a 8 s: superato il limite di 11 s non se ne fanno altre
+    await vi.advanceTimersByTimeAsync(60_000);
+    const response = await pending;
+    expect(response.status).toBe(502);
+    expect((await readError(response)).error).toBe('COMMAND_FAILED');
+    expect(posts()).toHaveLength(1);
+    expect(reads).toBeLessThanOrEqual(4);
+  });
+
+  it('Avvia: risponde 204 se la pagina, dopo il comando, mostra la partita avviata', async () => {
+    useFakeTimers();
+    giantsThat({
+      feed: feedReturns(FEED_NO_GAME),
+      homes: [HOME_STOPPED, HOME_STOPPED, HOME_RUNNING],
+    });
+    const response = await afterWaiting(start(startRequest()));
+    expect(response.status).toBe(204);
+    expect(String(infoLog.mock.calls[0]?.[0])).toContain('pagina nelle letture: ferma, in corso');
+    await expectNoSecrets(response);
+  });
+
+  it('Avvia: se la pagina mostra ancora la partita ferma dà 502 COMMAND_FAILED e un solo comando', async () => {
+    useFakeTimers();
+    const { posts } = giantsThat({ feed: feedReturns(FEED_NO_GAME), homes: [HOME_STOPPED] });
+    const response = await afterWaiting(start(startRequest()));
+    expect(response.status).toBe(502);
+    const body = await readError(response);
+    expect(body.error).toBe('COMMAND_FAILED');
+    expect(body.message).toContain('non ha eseguito il comando');
+    expect(body.message).toContain('ancora ferma');
+    expect(posts()).toHaveLength(1);
+    expect(commandCooldownOf(response)).toBeDefined();
+    await expectNoSecrets(response);
+  });
+
+  it('Riavvia non rilegge la pagina dopo il comando: non c’è un esito da verificare', async () => {
+    const { requests } = giantsThat({ feed: feedReturns(FEED_WAITING), homes: [HOME_RUNNING] });
+    const response = await restart(commandRequest({ command: 'restart' }));
+    expect(response.status).toBe(204);
+    expect(requests.at(-1)?.method).toBe('POST');
   });
 });
 

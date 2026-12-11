@@ -1,8 +1,9 @@
-// Flusso comune dei comandi Ferma, Riavvia e Avvia (T-49, T-50; R-44, P-12; D-108, D-112, D-115;
+// Flusso comune dei comandi Ferma, Riavvia e Avvia (T-49, T-50; R-44, P-12; D-108, D-112, D-115, D-117;
 // 02-design.md §6.5). Le tre API (`api/server/stop.ts`, `restart.ts`, `start.ts`) chiamano solo
 // `handleCommand`; l'API che mostra le impostazioni di Avvia chiama `handleStartSettings`.
-// Ordine: protezioni (`guards.ts`) → stato riletto dal feed → login admin → (solo Avvia) pagina iniziale,
-// che dice se la partita è ferma e con quali campi parte → comando.
+// Ordine: protezioni (`guards.ts`) → stato riletto dal feed → login admin → pagina iniziale, che dice se la
+// partita è ferma (e con quali campi parte, per Avvia) → comando → per Ferma e Avvia, verifica sulla stessa
+// pagina che GIANTS abbia eseguito il comando: il suo `303` arriva a qualunque `POST`, eseguito o no (D-117).
 // Ogni richiesta che arriva a GIANTS apre l'attesa di 60 s, anche se poi fallisce (come D-81).
 // Nessun tentativo automatico dopo un errore (D-112). Password e cookie non escono mai: il client dà errori
 // a testo fisso e redact() è una seconda protezione (P-04).
@@ -21,8 +22,9 @@ import {
   restartServer,
   startServer,
   stopServer,
+  type CommandReceipt,
 } from './sources/giants-control';
-import { GiantsWebError, homePage, login } from './sources/giants-web';
+import { GiantsWebError, homePage, login, type GiantsSession } from './sources/giants-web';
 
 export type HandledCommand = ServerCommand;
 
@@ -38,6 +40,22 @@ function notSentText(base: string, stage: Stage, retry = false): string {
 }
 
 const ALREADY_RUNNING = 'La partita risulta già avviata';
+const ALREADY_STOPPED = 'La partita risulta già ferma';
+
+/**
+ * Dopo Ferma e Avvia si rilegge la pagina GIANTS: subito, come fa il browser dopo il `303`, e poi dopo queste
+ * attese (in ms), finché non mostra lo stato voluto. Il tempo totale resta sotto il limite di 30 s del
+ * browser (`COMMAND_TIMEOUT_MS`): le attese danno 9 s e nessuna lettura parte oltre `VERIFY_BUDGET_MS`.
+ */
+const VERIFY_WAITS_MS: readonly number[] = [0, 2000, 3000, 4000];
+const VERIFY_BUDGET_MS = 11_000;
+
+type Verified = 'STOPPED' | 'RUNNING';
+const SEEN_WORDS: Readonly<Record<Verified | 'UNKNOWN', string>> = {
+  STOPPED: 'ferma',
+  RUNNING: 'in corso',
+  UNKNOWN: 'illeggibile',
+};
 
 export async function handleCommand(request: Request, command: HandledCommand): Promise<Response> {
   let config: Config | undefined;
@@ -88,28 +106,36 @@ async function readState(config: Config): Promise<ServerState | Response> {
 }
 
 /**
- * Login, per Avvia la pagina iniziale, e comando, in questo ordine (§6.5). Non rifiuta mai: ogni errore
- * diventa una risposta. `sent` dice se il comando è già partito: prima, un errore vuol dire che non si è
- * mosso nulla e lo si scrive; dopo, non si sa (P-09).
+ * Login, pagina iniziale e comando, in questo ordine (§6.5), poi la verifica (D-117). Non rifiuta mai: ogni
+ * errore diventa una risposta. `sent` dice se il comando è già partito: prima, un errore vuol dire che non si
+ * è mosso nulla e lo si scrive; dopo, non si sa (P-09).
  */
 async function runCommand(command: HandledCommand, config: Config): Promise<Response> {
   let sent = false;
   try {
     const session = await login(config);
+    // Lo stato vero lo dice la pagina GIANTS: Avvia ha il form di Start, gli altri Stop e Restart (D-115)
+    const page = await homePage(config, session);
     if (command === 'start') {
-      // Lo stato vero lo dice la pagina GIANTS: il form di Start c'è solo a partita ferma (D-115)
-      const page = await homePage(config, session);
       if (page.kind === 'RUNNING') {
         return errorResponse('STATE_CONFLICT', {
           message: notSentText(ALREADY_RUNNING, 'before'),
         });
       }
       sent = true;
-      await startServer(config, session, page.fields);
-    } else {
-      sent = true;
-      await (command === 'stop' ? stopServer : restartServer)(config, session);
+      const receipt = await startServer(config, session, page.fields);
+      return await verified(command, 'RUNNING', receipt, config, session);
     }
+    if (page.kind === 'STOPPED') {
+      return errorResponse('STATE_CONFLICT', { message: notSentText(ALREADY_STOPPED, 'before') });
+    }
+    sent = true;
+    if (command === 'stop') {
+      const receipt = await stopServer(config, session);
+      return await verified(command, 'STOPPED', receipt, config, session);
+    }
+    // Riavvia: la pagina non dice se il riavvio è partito (resta in corso prima e dopo), quindi si registra solo la risposta
+    logReceipt(command, await restartServer(config, session), []);
     return new Response(null, { status: 204, headers: apiHeaders() });
   } catch (error) {
     if (error instanceof GiantsWebError || error instanceof GiantsControlError) {
@@ -117,6 +143,70 @@ async function runCommand(command: HandledCommand, config: Config): Promise<Resp
     }
     return internalErrorResponse(error, config);
   }
+}
+
+/**
+ * Rilegge la pagina GIANTS finché mostra lo stato voluto: 204 se lo mostra, altrimenti `COMMAND_FAILED` che
+ * dice che GIANTS ha risposto ma non ha eseguito (finora). Un errore di lettura vale «non ancora».
+ */
+async function verified(
+  command: HandledCommand,
+  expected: Verified,
+  receipt: CommandReceipt,
+  config: Config,
+  session: GiantsSession,
+): Promise<Response> {
+  const seen: (Verified | 'UNKNOWN')[] = [];
+  const startedAt = Date.now();
+  let confirmed = false;
+  for (const wait of VERIFY_WAITS_MS) {
+    if (wait > 0) {
+      if (Date.now() - startedAt + wait > VERIFY_BUDGET_MS) break;
+      await new Promise((resolve) => setTimeout(resolve, wait));
+    }
+    const kind = await readKind(config, session);
+    seen.push(kind);
+    if (kind === expected) {
+      confirmed = true;
+      break;
+    }
+  }
+  logReceipt(command, receipt, seen);
+  if (confirmed) return new Response(null, { status: 204, headers: apiHeaders() });
+  const seconds = Math.max(1, Math.round((Date.now() - startedAt) / 1000));
+  const unit = seconds === 1 ? 'secondo' : 'secondi';
+  const still = expected === 'STOPPED' ? 'ancora in corso' : 'ancora ferma';
+  return errorResponse('COMMAND_FAILED', {
+    message: `GIANTS ha risposto, ma non ha eseguito il comando: dopo ${String(seconds)} ${unit} la partita risulta ${still}. Controlla lo stato tra poco prima di riprovare.`,
+  });
+}
+
+/** Lo stato mostrato dalla pagina GIANTS adesso; `UNKNOWN` se non si riesce a leggerla. */
+async function readKind(config: Config, session: GiantsSession): Promise<Verified | 'UNKNOWN'> {
+  try {
+    return (await homePage(config, session)).kind;
+  } catch (error) {
+    if (error instanceof GiantsWebError) return 'UNKNOWN';
+    throw error;
+  }
+}
+
+/**
+ * Una riga nel log della funzione per ogni comando: stato HTTP e percorso del rimando di GIANTS e cosa ha
+ * mostrato la pagina nelle letture successive. Solo numeri e parole fisse: nessun indirizzo, utente, password
+ * o cookie (P-04). Serve a capire cosa risponde GIANTS quando un comando non ha effetto (D-117).
+ */
+function logReceipt(
+  command: HandledCommand,
+  receipt: CommandReceipt,
+  seen: readonly (Verified | 'UNKNOWN')[],
+): void {
+  const redirect = receipt.redirectPath === null ? '' : ` verso ${receipt.redirectPath}`;
+  const words = seen.map((kind) => SEEN_WORDS[kind]).join(', ');
+  const pages = seen.length === 0 ? '' : `; pagina nelle letture: ${words}`;
+  console.info(
+    `Comando ${command}: GIANTS ha risposto con lo stato HTTP ${String(receipt.status)}${redirect}${pages}`,
+  );
 }
 
 /** Errore del client GIANTS → errore dell'API (§3.2, §6.5). */
