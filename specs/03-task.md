@@ -458,6 +458,15 @@ Tutti i task con 🔒 scrivono sul server di gioco: si provano solo in produzion
   - Test: nessuno.
   - Dipende da: nessuno (serve prima di T-53)
 
+- [ ] **T-56 · Rilascio v1.2: comandi Ferma, Avvia e Riavvia in produzione** 🔒 👤
+  - Esito (2026-12-11): `npm audit fix` (`css-what` 8.1.0, libreria di sviluppo), `npm run check` verde (1407 test node e 646 di componenti). `release/v1.2` (`ac4d684`: `dev` a `2a42300` più il commit che lascia solo ciò che serve, D-104) pushato dopo il via di Andrea («Procedi con il rilascio su main») e provato su una copia estratta (`npm ci`, build identico a quello di `dev`, tipi di app, node e API puliti, `npm audit` a zero). Rispetto a `main` cambiano 31 file, tutti di produzione, nessuno tolto. La PR #15 `release/v1.2` → `main` l'ha unita Andrea con un merge commit: **`main` = `acf1265`**, albero uguale a `release/v1.2`. Su `dev` `main` è registrato con `git merge -s ours origin/main` (`5811ea1`, nessun file cambiato). Nessuna env nuova: i comandi dipendono solo da `VERCEL_ENV=production`. Da fare: prova in produzione di Andrea.
+  - Requisiti: P-12, R-44, D-104, D-108…D-118
+  - File: `package-lock.json`, branch `release/v1.2` con la PR #15 verso `main`, questo file
+  - Completato quando: una copia estratta del branch di rilascio passa `npm ci`, build e controllo dei tipi e contiene solo i file di D-104; la PR `release/v1.2` → `main` è unita da Andrea con un merge commit; in produzione lo smoke test passa (accesso, Home, Utenti online, Mod, Log, uscita, header e grafici con la CSP) e `/api/status` ha `commandsEnabled: true`, quindi i pulsanti della schermata «Stato del server» sono accesi; dopo il rilascio `dev` registra `main` con `git merge -s ours origin/main`.
+  - Test: smoke test manuale in produzione. Ferma, Avvia e Riavvia solo a partita ferma, senza giocatori, con l'ok di Andrea e di Davide; Riavvia non è mai stato provato dal vivo.
+  - Dipende da: T-49, T-50, T-54
+  - 🔒 La prova dei comandi contatta l'interfaccia GIANTS: serve il permesso di Andrea (P-03). 👤 I push e il merge della PR li decide e li fa Andrea.
+
 ---
 
 ## Dipendenze (sintesi)
@@ -477,6 +486,7 @@ Avvio        T-28 chiuso senza farlo (D-105)
 Chiusura     tutti tranne T-28 → T-29 (sicurezza e accessibilità);  T-29 → T-40 (rilascio v1, D-90, D-91)
 Rifinitura   T-29 → T-41 (D-94);  T-41 → T-42, T-43;  T-42 + T-43 → T-44;  T-42 → T-45 (D-100);  T-44 → T-46 (D-103);  T-46 → T-48 → T-47 (rilascio, D-104, D-106)
 Comandi      T-16 + T-48 → T-49 → T-50;  T-49 + T-27 → T-51 → T-52;  T-52 + T-55 (👤) → T-53;  T-54 (👤) prima di ogni prova reale (D-108…D-113)
+Rilascio v1.2  T-49 + T-50 + T-54 → T-56 (comandi in produzione, D-104)
 ```
 
 ## Checklist del primo deploy (T-15, T-16)
