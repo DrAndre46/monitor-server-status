@@ -17,6 +17,10 @@ import { SESSION_COOKIE_NAME, createSessionToken } from '../server/auth/session'
 // Stabile anche dopo `vi.resetModules()`: ogni scenario importa di nuovo gli handler, quindi parte senza stato
 const { createConnection } = vi.hoisted(() => ({ createConnection: vi.fn() }));
 vi.mock('node:net', () => ({ createConnection }));
+// I comandi partono con `formFetch` (node:http, D-118): qui si manda al fetch finto, come le altre richieste
+vi.mock('../server/sources/form-fetch', () => ({
+  formFetch: (...args: Parameters<typeof fetch>) => globalThis.fetch(...args),
+}));
 
 // --- Valori finti -------------------------------------------------------------------------------
 

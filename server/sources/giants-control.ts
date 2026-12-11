@@ -15,6 +15,7 @@ import {
   type StartFields,
 } from '../../core/giants/parse-home-page';
 import type { Config } from '../config';
+import { formFetch } from './form-fetch';
 import {
   GIANTS_TIMEOUT_MS,
   sessionCookieHeader,
@@ -44,12 +45,19 @@ export type ControlCommand = 'stopServer' | 'restartServer' | 'startServer';
  */
 export interface CommandReceipt {
   readonly status: number;
-  /** Solo il percorso del rimando sullo stesso host (mai parametri né indirizzo), se ha una forma nota. */
+  /** Solo il percorso del rimando sullo stesso host (mai indirizzo né parametri), se ha una forma nota. */
   readonly redirectPath: string | null;
+  /**
+   * Il numero del parametro `x-status` del rimando (Chrome ottiene `x-status=-2` quando GIANTS esegue Stop),
+   * se il rimando ce l'ha e ha la forma di un numero; `null` altrimenti (D-118).
+   */
+  readonly xStatus: string | null;
 }
 
 // Un percorso innocuo da scrivere in un log: lettere, cifre e pochi segni
 const SAFE_PATH = /^\/[A-Za-z0-9._/-]{0,64}$/;
+// Il solo parametro del rimando che si scrive in un log: un numero corto, con il segno
+const SAFE_X_STATUS = /^-?\d{1,4}$/;
 
 interface CommandTemplate {
   readonly method: 'POST';
@@ -304,7 +312,8 @@ async function send(
   };
   assertAllowedCommand(request, config.giantsBaseUrl);
 
-  const doFetch = deps.fetch ?? fetch;
+  // I comandi partono con `formFetch`, che scrive gli header come Chrome (D-118); i test passano il loro fetch
+  const doFetch = deps.fetch ?? formFetch;
   // AbortController + setTimeout, come in giants-web.ts: il timeout vale anche per la lettura della risposta
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), deps.timeoutMs ?? GIANTS_TIMEOUT_MS);
@@ -327,11 +336,11 @@ async function send(
 }
 
 /**
- * Gli header di un `POST` di un form premuto in Chrome: `Content-Type` senza `;charset=UTF-8` (quello di
- * `fetch`), `Origin` e `Referer` della pagina del form. Il log Webserver di GIANTS dell'11/12 mostra che il
- * `POST` di `fetch`, con gli stessi indirizzo, campi e cookie ma senza questi header (e senza User-Agent),
- * otteneva il `303` e non veniva eseguito (D-117). Quale header conti non è verificato: si copiano tutti. Indirizzo e corpo restano
- * quelli della lista chiusa (P-12): qui cambiano solo gli header.
+ * Gli header di un `POST` di un form premuto in Chrome (cattura DevTools dell'11/12): `Content-Type` senza
+ * `;charset=UTF-8` (quello di `fetch`), `Origin` e `Referer` della pagina del form, `User-Agent`, `Accept`.
+ * Nomi in maiuscole e ordine di Chrome li mette `formFetch`: il webserver di GIANTS non riconosce
+ * `content-length` in minuscolo e ignora il corpo (D-118). Indirizzo e corpo restano quelli della lista chiusa
+ * (P-12): qui cambiano solo gli header.
  */
 function formHeaders(url: URL, cookieHeader: string | null): Headers {
   const headers = new Headers();
@@ -340,6 +349,8 @@ function formHeaders(url: URL, cookieHeader: string | null): Headers {
   headers.set('Referer', url.href);
   headers.set('Accept', 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8');
   headers.set('Accept-Language', 'en');
+  headers.set('Cache-Control', 'max-age=0');
+  headers.set('Upgrade-Insecure-Requests', '1');
   // Il log di GIANTS mostra il User-Agent dei browser e niente per il sito: ne diamo uno che dice chi siamo
   // e ha il token che hanno tutti i browser
   headers.set('User-Agent', 'Mozilla/5.0 (compatible; FS25-Monitor)');
@@ -369,7 +380,7 @@ async function checkResponse(
     if (response.type === 'opaqueredirect' || pointsElsewhere(location, url)) {
       throw new GiantsControlError('REDIRECT', { command: name, status });
     }
-    return { status, redirectPath: safePathOf(location, url) };
+    return { status, redirectPath: safePathOf(location, url), xStatus: xStatusOf(location, url) };
   }
   if (!response.ok) {
     await discardBody(response);
@@ -378,7 +389,7 @@ async function checkResponse(
   if (LOGIN_FORM.test(await readPrefix(response, LOGIN_SCAN_BYTES))) {
     throw new GiantsControlError('LOGIN_FAILED', { command: name });
   }
-  return { status, redirectPath: null };
+  return { status, redirectPath: null, xStatus: null };
 }
 
 // Il solo percorso del rimando, e solo se ha una forma innocua: niente parametri, indirizzo né frammento
@@ -387,6 +398,17 @@ function safePathOf(location: string | null, url: URL): string | null {
   try {
     const { pathname } = new URL(location, url);
     return SAFE_PATH.test(pathname) ? pathname : null;
+  } catch {
+    return null;
+  }
+}
+
+// Il valore di `x-status` nel rimando, solo se è un numero corto (il resto dell'indirizzo non si legge mai)
+function xStatusOf(location: string | null, url: URL): string | null {
+  if (location === null) return null;
+  try {
+    const value = new URL(location, url).searchParams.get('x-status');
+    return value !== null && SAFE_X_STATUS.test(value) ? value : null;
   } catch {
     return null;
   }

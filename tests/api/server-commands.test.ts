@@ -16,6 +16,11 @@ import { SESSION_COOKIE_NAME, createSessionToken } from '../../server/auth/sessi
 import { FEED_TIMEOUT_MS } from '../../server/sources/feed';
 import { GIANTS_TIMEOUT_MS } from '../../server/sources/giants-web';
 
+// I comandi partono con `formFetch` (node:http, D-118): qui si manda al fetch finto, come le altre richieste
+vi.mock('../../server/sources/form-fetch', () => ({
+  formFetch: (...args: Parameters<typeof fetch>) => globalThis.fetch(...args),
+}));
+
 const USER = 'utente-finto';
 const SECRET = 'segreto-finto-della-sessione-0123456789';
 const GIANTS_PASSWORD = 'password-admin-finta';
@@ -350,8 +355,26 @@ describe.each([
     expect(response.status).toBe(204);
     const line = String(infoLog.mock.calls[0]?.[0]);
     expect(line).toContain(
-      `Comando ${name}: GIANTS ha risposto con lo stato HTTP 303 verso /index.html`,
+      `Comando ${name}: GIANTS ha risposto con lo stato HTTP 303 verso /index.html, senza x-status`,
     );
+    expect(line).not.toContain('lang=en');
+    await expectNoSecrets(response);
+  });
+
+  // Chrome ottiene `x-status=-2` quando GIANTS esegue il comando: il numero finisce nel log, il resto del rimando no (D-118)
+  it('scrive nel log il numero di x-status del rimando, e solo quello', async () => {
+    giants({
+      feed: feedReturns(feed),
+      command: () =>
+        new Response(null, {
+          status: 303,
+          headers: { Location: 'index.html?lang=en&x-status=-2' },
+        }),
+    });
+    const response = await handler(commandRequest({ command: name }));
+    expect(response.status).toBe(204);
+    const line = String(infoLog.mock.calls[0]?.[0]);
+    expect(line).toContain('verso /index.html, x-status -2');
     expect(line).not.toContain('lang=en');
     await expectNoSecrets(response);
   });

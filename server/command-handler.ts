@@ -206,10 +206,12 @@ function logReceipt(
   seen: readonly (Verified | 'UNKNOWN')[],
 ): void {
   const redirect = receipt.redirectPath === null ? '' : ` verso ${receipt.redirectPath}`;
+  // Chrome ottiene `x-status=-2` quando GIANTS esegue Stop: la sua assenza dice che il corpo non è stato letto (D-118)
+  const xStatus = receipt.xStatus === null ? ', senza x-status' : `, x-status ${receipt.xStatus}`;
   const words = seen.map((kind) => SEEN_WORDS[kind]).join(', ');
   const pages = seen.length === 0 ? '' : `; pagina nelle letture: ${words}`;
   console.info(
-    `Comando ${command}: GIANTS ha risposto con lo stato HTTP ${String(receipt.status)}${redirect}${pages}`,
+    `Comando ${command}: GIANTS ha risposto con lo stato HTTP ${String(receipt.status)}${redirect}${xStatus}${pages}`,
   );
 }
 

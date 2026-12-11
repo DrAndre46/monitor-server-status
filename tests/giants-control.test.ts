@@ -426,6 +426,8 @@ describe.each([
     expect(headers.get('Accept-Language')).toBe('en');
     expect(headers.get('User-Agent')).toBe('Mozilla/5.0 (compatible; FS25-Monitor)');
     expect(headers.get('Cookie')).toBe(`SessionID=${COOKIE_VALUE}`);
+    expect(headers.get('Cache-Control')).toBe('max-age=0');
+    expect(headers.get('Upgrade-Insecure-Requests')).toBe('1');
   });
 
   it('restituisce lo stato HTTP della risposta, senza rimando se non c’è', async () => {
@@ -434,6 +436,7 @@ describe.each([
     await expect(command(CONFIG, session, { fetch: fetchMock })).resolves.toEqual({
       status: 200,
       redirectPath: null,
+      xStatus: null,
     });
   });
 
@@ -446,6 +449,7 @@ describe.each([
     await expect(command(CONFIG, session, { fetch: fetchMock })).resolves.toEqual({
       status: 302,
       redirectPath: '/index.html',
+      xStatus: null,
     });
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
@@ -467,7 +471,27 @@ describe.each([
     await expect(command(CONFIG, session, { fetch: fetchMock })).resolves.toEqual({
       status,
       redirectPath,
+      xStatus: null,
     });
+  });
+
+  // Chrome ottiene `x-status=-2` quando GIANTS esegue Stop (cattura DevTools dell'11/12): il sito lo scrive nel log (D-118)
+  it.each([
+    ['«-2» come nel Chrome di Andrea', 'index.html?lang=en&x-status=-2', '-2'],
+    ['zero', '/index.html?lang=en&x-status=0', '0'],
+    ['nessun parametro', 'index.html?lang=en', null],
+    ['un valore che non è un numero', '/index.html?lang=en&x-status=abc', null],
+    ['un numero troppo lungo', '/index.html?lang=en&x-status=123456789', null],
+    ['un valore che contiene altro', '/index.html?x-status=-2%26password%3D1', null],
+  ] as const)('legge x-status dal rimando: %s', async (_case, location, xStatus) => {
+    const session = await newSession();
+    const fetchMock = fakeFetch(
+      async () => new Response(null, { status: 303, headers: { Location: location } }),
+    );
+    const receipt = await command(CONFIG, session, { fetch: fetchMock });
+    expect(receipt.xStatus).toBe(xStatus);
+    // Del rimando resta sempre solo il percorso, mai i parametri
+    expect(JSON.stringify(receipt)).not.toContain('lang=en');
   });
 
   it('legge solo l’inizio di una pagina grande e chiude la connessione', async () => {
