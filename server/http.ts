@@ -34,6 +34,7 @@ const ERROR_DETAILS: Readonly<Record<ApiErrorCode, { status: number; message: st
     status: 502,
     message: 'Il server non ha confermato il comando: controlla lo stato prima di riprovare.',
   },
+  INVALID_REQUEST: { status: 400, message: 'Richiesta non valida.' },
   INTERNAL: { status: 500, message: 'Errore interno: riprova più tardi.' },
 };
 

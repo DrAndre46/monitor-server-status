@@ -20,6 +20,7 @@ export interface ApiError {
     | 'COMMANDS_DISABLED' // comandi disattivati fuori da Production (D-112)
     | 'STATE_CONFLICT' // comando incoerente con lo stato riletto dal server (R-44)
     | 'COMMAND_FAILED' // GIANTS non ha confermato il comando (R-44)
+    | 'INVALID_REQUEST' // corpo della richiesta mancante o fuori forma (R-45)
     | 'INTERNAL';
   message: string; // in italiano, senza dati sensibili [R-05]
   retryAfterSec?: number;
@@ -105,6 +106,41 @@ export interface ModInfo {
   version: string;
   hash: string;
   isDlc: boolean; // prefisso pdlc_
+}
+
+/** Una mod presente sul server, come la elenca la pagina Mod di GIANTS: attiva o no (R-45, T-51). */
+export interface InstalledMod {
+  /** Nome del file, per esempio `FS25_Crai2.zip`: è l'identificativo per le azioni. */
+  file: string;
+  title: string;
+  version: string;
+  author: string;
+  /** Come lo scrive GIANTS, per esempio «79.44 MB». */
+  size: string;
+  active: boolean;
+  /** false = non viene da ModHub (GIANTS la segna «Use at your own risk»). */
+  modHub: boolean;
+  /** Numero di problemi che GIANTS segnala nei file della mod; 0 = nessuno. */
+  issues: number;
+  /**
+   * `null` = si può disattivare ed eliminare. Altrimenti GIANTS non lo permette perché altre mod attive la
+   * richiedono: sono i loro file (vuoto se GIANTS non dice quali).
+   */
+  neededBy: string[] | null;
+}
+
+/** Risposta di `GET /api/mods/installed`: l'elenco letto da GIANTS e le mod del salvataggio (R-45). */
+export interface InstalledModsResponse {
+  checkedAt: string;
+  mods: InstalledMod[];
+  /** Nomi tecnici (senza `.zip`) delle mod del salvataggio; null = salvataggio non letto. */
+  savegameMods: string[] | null;
+}
+
+/** Risposta di `POST /api/mods/activate|deactivate|delete`: l'elenco riletto da GIANTS dopo l'azione. */
+export interface ModsActionResponse {
+  checkedAt: string;
+  mods: InstalledMod[];
 }
 
 export interface ModsResponse {
