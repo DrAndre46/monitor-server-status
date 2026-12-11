@@ -255,7 +255,7 @@ Come giocatore voglio capire a colpo d'occhio se posso entrare a giocare.
 
 ## 6b. Comandi del server
 
-### R-44 · Controllo della partita [D-108, D-111, D-112, D-114, D-115]
+### R-44 · Controllo della partita [D-108, D-111, D-112, D-114, D-115, D-117]
 - Il sistema DEVE offrire nella schermata «Stato del server» (i dettagli che si aprono dalla scheda Stato della Home) i pulsanti **Avvia**, **Ferma** e **Riavvia**, mostrati secondo lo stato [D-114]. «sì» = il pulsante c'è; «no» = non si mostra, e al suo posto un testo dice perché non ci sono comandi:
 
 | Stato | Avvia | Ferma | Riavvia |
@@ -267,6 +267,7 @@ Come giocatore voglio capire a colpo d'occhio se posso entrare a giocare.
 - Ogni azione DEVE aprire un dialogo di conferma con i giocatori online e l'ora dell'ultimo salvataggio; per Ferma e Riavvia DEVE dire che i giocatori verranno disconnessi. Il dialogo di Avvia DEVE mostrare anche le impostazioni lette in quel momento dalla pagina GIANTS e restare con Avvia spento finché non sono lette [D-115].
 - Il server DEVE rileggere lo stato prima di agire e rifiutare un'azione incoerente (per esempio Avvia con la partita già in avvio) e una seconda azione entro 60 s dalla precedente.
 - **Avvia** DEVE inviare le impostazioni correnti lette dalla pagina in quel momento, invariate, compresi nome della partita e password che il form già contiene [D-116]; questi valori NON DEVONO uscire dal server (né nelle risposte né nei log). SE mancano i campi attesi, o ce n'è uno sconosciuto o di forma diversa, ALLORA il sistema NON DEVE inviare Start e DEVE mostrare un errore [D-115].
+- Il sito NON DEVE dire «comando inviato» solo perché GIANTS ha risposto: GIANTS risponde `303` a ogni `POST`, eseguito o no. Dopo Ferma e Avvia DEVE rileggere la pagina GIANTS e rispondere con successo solo se mostra lo stato voluto; altrimenti DEVE dire che GIANTS ha risposto ma non ha eseguito il comando [D-117].
 - Dopo un comando riuscito i pulsanti DEVONO restare spenti finché lo stato mostrato cambia, al massimo 3 minuti: il dato può essere ancora quello di prima e senza questa attesa lo stesso comando si potrebbe dare due volte [D-114]. Con un dato vecchio (ultimo aggiornamento fallito) i pulsanti DEVONO essere spenti.
 - Dopo Avvia il sistema DEVE mostrare «Avvio richiesto» con il tempo trascorso finché lo stato non cambia [D-115]. Dopo l'azione il sistema DEVE mostrare lo stato reale (In avvio con l'avanzamento, R-10). SE un passo fallisce, ALLORA nessun tentativo automatico: per esempio Ferma riuscito e Avvia fallito lasciano «Partita ferma» con il pulsante Avvia e l'errore in italiano, senza credenziali né indirizzo.
 - I comandi DEVONO funzionare solo in Production; in Preview e in locale i pulsanti sono disattivati e il server rifiuta la richiesta.
@@ -325,4 +326,5 @@ Non vanno proposti né implementati:
 | V-14 | Avvia dalla pagina vera: campi presenti nel form di configurazione (nome della partita, password) e risposta dopo Start | **Campi verificati, 2026-12-11 (D-116)**: sulla pagina salvata a partita ferma il form ha anche `game_name`, `admin_password` e `game_password`, già valorizzati; il sito li rimanda com'erano. **Resta da vedere** la risposta dopo Start: prima prova autorizzata, partita ferma e senza giocatori, con l'ok di Andrea e di Davide (T-54) | R-44 |
 | V-15 | L'id numerico del catalogo ModHub coincide con `mod_id` dei link di farming-simulator.com | **Chiusa, 2026-12-05**: Andrea ha confrontato una mod del catalogo con il suo link e coincidono | R-45 |
 | V-16 | Installare da ModHub è una POST `startmoddownload=<id>` e come si vede l'esito (la mod compare tra le inattive) | prova autorizzata con una mod piccola (T-52) | R-45 |
+| V-18 | Quale differenza tra il `POST` di `fetch` e quello di Chrome fa sì che GIANTS lo ignori (`Content-Type` con charset, `Origin`, `Referer`, altro) | **Aperta, 2026-12-11 (D-117)**: il log Webserver mostra il `POST` del sito con `303` e senza effetto; ora si mandano gli header di Chrome tutti insieme. Si chiude con la prova reale di Ferma (T-54): se la pagina mostra la partita ferma, basta; altrimenti si guarda cosa risponde la pagina nelle righe di log di D-117 e si prova la differenza successiva | R-44 |
 | V-17 | Inoltro di uno zip a GIANTS in streaming entro i 300 s di una funzione Hobby, velocità verso GIANTS e quote Blob reali | prova con uno zip da 50-100 MB, poi uno più grande (T-53) | R-46 |
