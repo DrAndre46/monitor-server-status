@@ -32,3 +32,38 @@ export function commandRefusal(state: ServerState, command: ServerCommand): stri
       return command === 'start' ? 'La partita è già avviata.' : '';
   }
 }
+
+// --- Mod (R-45, D-109) -------------------------------------------------------------------------
+
+/** Le azioni sulle mod: si fanno solo a partita ferma. */
+export type ModAction = 'activate' | 'deactivate' | 'delete';
+
+/** Attiva e Disattiva: al massimo 5 mod per volta (D-109). Elimina ne tocca una. */
+export const MAX_MODS_PER_ACTION = 5;
+
+/**
+ * Nome del file di una mod: un `.zip` con lettere, cifre, `_`, `-`, `.`; mai `/` né `\`, e non comincia con un
+ * punto. Le 1026 mod del campione del 5/12 lo rispettano tutte. La stessa regola vale per il browser e per il
+ * server prima di costruire il corpo di un comando (§6.5): i pacchetti DLC (`.dlc`) non passano mai.
+ */
+export const MOD_FILE_PATTERN = /^[A-Za-z0-9_][A-Za-z0-9_.-]{0,115}\.zip$/;
+
+/** Le mod si cambiano solo a partita ferma (R-45). */
+export function isModActionAllowed(state: ServerState): boolean {
+  return state === 'FERMA';
+}
+
+/** Perché le mod non si possono cambiare ora, per il messaggio all'utente; vuoto se si può (P-04). */
+export function modActionRefusal(state: ServerState): string {
+  switch (state) {
+    case 'FERMA':
+      return '';
+    case 'IN_ATTESA':
+    case 'IN_GIOCO':
+      return 'Le mod si cambiano a partita ferma: ferma prima la partita.';
+    case 'IN_AVVIO':
+      return 'La partita si sta avviando: le mod si cambiano a partita ferma.';
+    case 'IRRAGGIUNGIBILE':
+      return 'Il server non risponde: nessuna modifica alle mod.';
+  }
+}

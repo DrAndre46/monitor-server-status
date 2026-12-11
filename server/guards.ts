@@ -2,7 +2,7 @@
 // Si applicano prima di toccare GIANTS, in questo ordine: metodo POST, sessione valida, `Origin` del sito,
 // solo Production, attesa di 60 s dall'ultimo comando. Lo stato del server si rilegge dopo, in
 // `command-handler.ts`. Funzioni senza I/O: ricevono richiesta, config ed env, e non leggono mai l'ora.
-import { COMMAND_COOLDOWN, checkCooldown } from './auth/cooldown';
+import { COMMAND_COOLDOWN, checkCooldown, type CooldownScope } from './auth/cooldown';
 import { requireSession } from './auth/require-session';
 import type { Config, EnvSource } from './config';
 import { apiHeaders, errorResponse } from './http';
@@ -55,12 +55,16 @@ export function guardRead(
   return { ok: true };
 }
 
-/** Metodo, sessione, `Origin`, Production e attesa: se uno manca, la risposta da restituire così com'è. */
+/**
+ * Metodo, sessione, `Origin`, Production e attesa: se uno manca, la risposta da restituire così com'è.
+ * L'attesa è quella dei comandi del server, o di un altro conto (le azioni sulle mod, T-51).
+ */
 export function guardCommand(
   request: Request,
   config: Config,
   env: EnvSource = process.env,
   now: number = Date.now(),
+  scope: CooldownScope = COMMAND_COOLDOWN,
 ): GuardResult {
   if (request.method !== 'POST') {
     return {
@@ -72,7 +76,7 @@ export function guardCommand(
   if (!session.ok) return session;
   if (!hasSameOrigin(request)) return { ok: false, response: errorResponse('FORBIDDEN_ORIGIN') };
   if (!commandsEnabled(env)) return { ok: false, response: errorResponse('COMMANDS_DISABLED') };
-  const cooldown = checkCooldown(request, config.sessionSecret, now, COMMAND_COOLDOWN);
+  const cooldown = checkCooldown(request, config.sessionSecret, now, scope);
   if (!cooldown.allowed) {
     return {
       ok: false,

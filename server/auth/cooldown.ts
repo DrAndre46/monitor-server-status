@@ -31,6 +31,15 @@ export const COMMAND_COOLDOWN: CooldownScope = {
   path: '/api/server',
 };
 
+/**
+ * Azioni sulle mod (T-51, D-109): un conto suo, per tutte le azioni di `/api/mods/…`, separato dai comandi del
+ * server e dall'analisi. Il cookie viaggia solo verso `/api/mods`: è un altro percorso di `/api/server`.
+ */
+export const MOD_COOLDOWN: CooldownScope = {
+  cookieName: 'fs25_mod_cooldown',
+  path: '/api/mods',
+};
+
 // Come il cookie di sessione: lo script della pagina non lo legge, e non parte da altri siti
 const attributes = (scope: CooldownScope): string =>
   `Path=${scope.path}; HttpOnly; Secure; SameSite=Lax`;

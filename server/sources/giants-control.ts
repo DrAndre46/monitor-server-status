@@ -1,5 +1,5 @@
-// Comandi di scrittura sull'interfaccia web GIANTS (T-49, T-50; R-44, P-03, P-04, P-12; D-108, D-112;
-// 02-design.md §6.5). È l'unico modulo che scrive sul server di gioco; la lettura sta in giants-web.ts.
+// Comandi di scrittura sull'interfaccia web GIANTS (T-49, T-50, T-51; R-44, R-45, P-03, P-04, P-12; D-108,
+// D-109, D-112; 02-design.md §6.5). È l'unico modulo che scrive sul server di gioco; la lettura sta in giants-web.ts.
 // Riusa il login di giants-web.ts (D-78): ogni comando riceve la sessione già aperta.
 // Solo le richieste di `COMMANDS` possono partire e ognuna passa da `assertAllowedCommand` prima di
 // aprire la connessione: non esiste una funzione generica «invia richiesta» (P-12). Qui non ci sono né
@@ -14,6 +14,7 @@ import {
   START_FIELD_PATTERNS,
   type StartFields,
 } from '../../core/giants/parse-home-page';
+import { MAX_MODS_PER_ACTION, MOD_FILE_PATTERN } from '../../shared/commands';
 import type { Config } from '../config';
 import { formFetch } from './form-fetch';
 import {
@@ -37,7 +38,14 @@ const LOGIN_FORM = /<input\b[^>]*\b(?:type\s*=\s*["']?password\b|name\s*=\s*["']
 
 // --- Lista chiusa (§6.5, P-12) ----------------------------------------------------------------
 
-export type ControlCommand = 'stopServer' | 'restartServer' | 'startServer';
+export type ControlCommand =
+  | 'stopServer'
+  | 'restartServer'
+  | 'startServer'
+  | 'activateMods'
+  | 'deactivateMods'
+  | 'deleteActiveMod'
+  | 'deleteInactiveMod';
 
 /**
  * Cosa ha risposto GIANTS al comando, solo per il log e per la verifica (D-117). Lo stato (303 a qualunque
@@ -64,11 +72,22 @@ interface CommandTemplate {
   readonly path: string;
   /** Parametri dell'indirizzo con nome e valore fissi. */
   readonly query: Readonly<Record<string, string>>;
-  /** Campi del corpo con nome e valore fissi: gli stessi che manda il pulsante della pagina GIANTS. */
+  /**
+   * Campi del corpo con nome e valore fissi: gli stessi che manda il pulsante della pagina GIANTS. Per Elimina
+   * non ce ne sono: il pulsante ha il nome fisso e come valore il file (`deleteactive=<file>`).
+   */
   readonly fields: Readonly<Record<string, string>>;
 }
 
-const COMMAND_NAMES: readonly ControlCommand[] = ['stopServer', 'restartServer', 'startServer'];
+const COMMAND_NAMES: readonly ControlCommand[] = [
+  'stopServer',
+  'restartServer',
+  'startServer',
+  'activateMods',
+  'deactivateMods',
+  'deleteActiveMod',
+  'deleteInactiveMod',
+];
 
 /**
  * Le sole richieste di scrittura. Corpi e indirizzo copiano il form «configuration» della pagina: a partita
@@ -95,6 +114,32 @@ const COMMANDS: Readonly<Record<ControlCommand, CommandTemplate>> = {
     query: { lang: 'en' },
     fields: { start_server: 'Start' },
   },
+  // Mod (T-51, R-45): i form `ActiveMods` e `InactiveMods` della pagina iniziale, e il form della pagina Mod
+  activateMods: {
+    method: 'POST',
+    path: '/index.html',
+    query: { lang: 'en' },
+    fields: { activate_mods: 'Activate' },
+  },
+  deactivateMods: {
+    method: 'POST',
+    path: '/index.html',
+    query: { lang: 'en' },
+    fields: { deactivate_mods: 'Deactivate' },
+  },
+  deleteActiveMod: { method: 'POST', path: '/mods.html', query: { lang: 'en' }, fields: {} },
+  deleteInactiveMod: { method: 'POST', path: '/mods.html', query: { lang: 'en' }, fields: {} },
+};
+
+// Nome del campo che segna una mod: una casella per file (`modactivate_<file>=on`, come la manda Chrome per una
+// casella senza `value`); per Elimina il pulsante `deleteactive|deleteinactive` ha il file come valore
+const MOD_FIELD_PREFIX: Readonly<Record<'activateMods' | 'deactivateMods', string>> = {
+  activateMods: 'modactivate_',
+  deactivateMods: 'moddeactivate_',
+};
+const DELETE_FIELD: Readonly<Record<'deleteActiveMod' | 'deleteInactiveMod', string>> = {
+  deleteActiveMod: 'deleteactive',
+  deleteInactiveMod: 'deleteinactive',
 };
 
 // I campi che partono sempre con Avvia: tutti tranne la partita nuova e la casella del crossplay (una
@@ -128,11 +173,67 @@ function isAllowedStartBody(body: URLSearchParams): boolean {
   return newGame === 0 || newGame === NEW_GAME_FIELDS.length;
 }
 
-// Il corpo di Avvia varia con la pagina: lo controlla `isAllowedStartBody`; gli altri hanno corpo fisso
+/**
+ * Il corpo di Attiva e Disattiva: il pulsante fisso e da 1 a `MAX_MODS_PER_ACTION` caselle, ciascuna per un
+ * file diverso con un nome valido (`MOD_FILE_PATTERN`) e il valore `on`. Altro lo rifiuta (P-12).
+ */
+function isAllowedModsBody(
+  name: 'activateMods' | 'deactivateMods',
+  body: URLSearchParams,
+): boolean {
+  const prefix = MOD_FIELD_PREFIX[name];
+  const fixed = COMMANDS[name].fields;
+  const files: string[] = [];
+  let buttons = 0;
+  for (const [field, value] of body) {
+    if (Object.hasOwn(fixed, field)) {
+      if (fixed[field] !== value) return false;
+      buttons += 1;
+    } else if (field.startsWith(prefix) && value === 'on') {
+      files.push(field.slice(prefix.length));
+    } else {
+      return false;
+    }
+  }
+  return (
+    buttons === Object.keys(fixed).length &&
+    files.length >= 1 &&
+    files.length <= MAX_MODS_PER_ACTION &&
+    new Set(files).size === files.length &&
+    files.every((file) => MOD_FILE_PATTERN.test(file))
+  );
+}
+
+/** Il corpo di Elimina: un solo campo, il pulsante `deleteactive` o `deleteinactive` con il file come valore. */
+function isAllowedDeleteBody(
+  name: 'deleteActiveMod' | 'deleteInactiveMod',
+  body: URLSearchParams,
+): boolean {
+  const entries = [...body];
+  const [entry] = entries;
+  return (
+    entries.length === 1 &&
+    entry !== undefined &&
+    entry[0] === DELETE_FIELD[name] &&
+    MOD_FILE_PATTERN.test(entry[1])
+  );
+}
+
+// Il corpo di Avvia e quelli delle mod variano: li controllano funzioni apposta; gli altri hanno corpo fisso
 function bodyMatches(name: ControlCommand, body: URLSearchParams): boolean {
-  return name === 'startServer'
-    ? isAllowedStartBody(body)
-    : sameEntries(body, COMMANDS[name].fields);
+  switch (name) {
+    case 'startServer':
+      return isAllowedStartBody(body);
+    case 'activateMods':
+    case 'deactivateMods':
+      return isAllowedModsBody(name, body);
+    case 'deleteActiveMod':
+    case 'deleteInactiveMod':
+      return isAllowedDeleteBody(name, body);
+    case 'stopServer':
+    case 'restartServer':
+      return sameEntries(body, COMMANDS[name].fields);
+  }
 }
 
 /**
@@ -207,6 +308,10 @@ const COMMAND_LABELS: Readonly<Record<ControlCommand, string>> = {
   stopServer: 'ferma la partita',
   restartServer: 'riavvia la partita',
   startServer: 'avvia la partita',
+  activateMods: 'attiva le mod',
+  deactivateMods: 'disattiva le mod',
+  deleteActiveMod: 'elimina una mod attiva',
+  deleteInactiveMod: 'elimina una mod non attiva',
 };
 
 /** Errore tipizzato dei comandi: l'endpoint lo traduce in GIANTS_LOGIN_FAILED, TIMEOUT o COMMAND_FAILED. */
@@ -289,6 +394,67 @@ export function startServer(
   for (const [name, value] of fields) body.append(name, value);
   for (const [name, value] of Object.entries(COMMANDS.startServer.fields)) body.append(name, value);
   return send('startServer', config, session, deps, body);
+}
+
+/** Il timeout dei comandi sulle mod: più largo degli altri, perché eliminare un file può richiedere più tempo (V-19). */
+export const MOD_COMMAND_TIMEOUT_MS = 15_000;
+
+/**
+ * Attiva da 1 a 5 mod (R-45, D-109, T-51): il form `InactiveMods` della pagina iniziale con le caselle segnate.
+ * `files` sono nomi di file `.zip` (`MOD_FILE_PATTERN`): se non lo sono la richiesta non parte (`FORBIDDEN_REQUEST`).
+ * Non si riprova mai da soli; l'esito lo dice la pagina Mod riletta da chi chiama (D-117).
+ */
+export function activateMods(
+  config: Pick<Config, 'giantsBaseUrl'>,
+  session: GiantsSession,
+  files: readonly string[],
+  deps: GiantsDeps = {},
+): Promise<CommandReceipt> {
+  return sendMods('activateMods', config, session, files, deps);
+}
+
+/** Disattiva da 1 a 5 mod (R-45, D-109, T-51): il form `ActiveMods` della pagina iniziale. Vedi `activateMods`. */
+export function deactivateMods(
+  config: Pick<Config, 'giantsBaseUrl'>,
+  session: GiantsSession,
+  files: readonly string[],
+  deps: GiantsDeps = {},
+): Promise<CommandReceipt> {
+  return sendMods('deactivateMods', config, session, files, deps);
+}
+
+function sendMods(
+  name: 'activateMods' | 'deactivateMods',
+  config: Pick<Config, 'giantsBaseUrl'>,
+  session: GiantsSession,
+  files: readonly string[],
+  deps: GiantsDeps,
+): Promise<CommandReceipt> {
+  const body = new URLSearchParams();
+  for (const file of files) body.append(`${MOD_FIELD_PREFIX[name]}${file}`, 'on');
+  for (const [field, value] of Object.entries(COMMANDS[name].fields)) body.append(field, value);
+  return send(name, config, session, withModTimeout(deps), body);
+}
+
+/**
+ * Elimina un file di mod dal server (R-45, D-109, T-51): il pulsante del form della pagina Mod, `deleteactive`
+ * se la mod è attiva e `deleteinactive` se no. Una mod alla volta. Irreversibile: il file sparisce dal server.
+ */
+export function deleteMod(
+  config: Pick<Config, 'giantsBaseUrl'>,
+  session: GiantsSession,
+  file: string,
+  active: boolean,
+  deps: GiantsDeps = {},
+): Promise<CommandReceipt> {
+  const name = active ? 'deleteActiveMod' : 'deleteInactiveMod';
+  const body = new URLSearchParams([[DELETE_FIELD[name], file]]);
+  return send(name, config, session, withModTimeout(deps), body);
+}
+
+// Se chi chiama non ha scelto un tempo (i test lo scelgono) vale quello dei comandi sulle mod
+function withModTimeout(deps: GiantsDeps): GiantsDeps {
+  return { ...deps, timeoutMs: deps.timeoutMs ?? MOD_COMMAND_TIMEOUT_MS };
 }
 
 /**

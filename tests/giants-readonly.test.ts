@@ -15,15 +15,19 @@ import {
   type MockInstance,
 } from 'vitest';
 import { parseLogPage } from '../core/log/parse-log-page';
+import { MODS_PAGE } from './support/mods-page';
 import * as giantsWeb from '../server/sources/giants-web';
 import {
   GIANTS_MAX_BYTES,
   GIANTS_TIMEOUT_MS,
   GiantsWebError,
   assertAllowedRequest,
+  GIANTS_MODS_MAX_BYTES,
+  GIANTS_MODS_TIMEOUT_MS,
   homePage,
   login,
   logsPage,
+  modsPage,
   type GiantsWebErrorReason,
   type OutgoingRequest,
 } from '../server/sources/giants-web';
@@ -166,16 +170,19 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-describe('modulo: solo login, pagina dei log e pagina iniziale', () => {
-  it('esporta solo login, logsPage, homePage, il controllo puro, l’errore, i limiti di §6.4 e il cookie per giants-control', () => {
+describe('modulo: solo login, pagina dei log, pagina iniziale e pagina Mod', () => {
+  it('esporta solo login, logsPage, homePage, modsPage, il controllo puro, l’errore, i limiti di §6.4 e il cookie per giants-control', () => {
     expect(Object.keys(giantsWeb).sort()).toEqual([
       'GIANTS_MAX_BYTES',
+      'GIANTS_MODS_MAX_BYTES',
+      'GIANTS_MODS_TIMEOUT_MS',
       'GIANTS_TIMEOUT_MS',
       'GiantsWebError',
       'assertAllowedRequest',
       'homePage',
       'login',
       'logsPage',
+      'modsPage',
       'sessionCookieHeader',
     ]);
     expect(GIANTS_TIMEOUT_MS).toBe(8000);
@@ -231,6 +238,9 @@ describe('assertAllowedRequest: la lista chiusa', () => {
     expect(
       assertAllowedRequest({ method: 'GET', url: at('/index.html?lang=en'), body: null }, BASE),
     ).toBe('homePage');
+    expect(
+      assertAllowedRequest({ method: 'GET', url: at('/mods.html?lang=en'), body: null }, BASE),
+    ).toBe('modsPage');
   });
 
   const forbidden: [string, OutgoingRequest][] = [
@@ -268,8 +278,25 @@ describe('assertAllowedRequest: la lista chiusa', () => {
       { method: 'POST', url: at('/index.html?lang=en'), body: loginBody() },
     ],
     ['feed', { method: 'GET', url: at('/feed/dedicated-server-stats.xml'), body: null }],
-    ['percorso con ..', { method: 'GET', url: at('/logs.html/../mods.html?lang=en'), body: null }],
+    [
+      'percorso con ..',
+      { method: 'GET', url: at('/logs.html/../server.html?lang=en'), body: null },
+    ],
     ['maiuscole', { method: 'GET', url: at('/LOGS.html?lang=en'), body: null }],
+    ['pagina Mod senza lang', { method: 'GET', url: at('/mods.html'), body: null }],
+    [
+      'pagina Mod con un parametro in più',
+      { method: 'GET', url: at('/mods.html?lang=en&deleteactive=a.zip'), body: null },
+    ],
+    [
+      'eliminazione di una mod con un POST',
+      {
+        method: 'POST',
+        url: at('/mods.html?lang=en'),
+        body: new URLSearchParams({ deleteactive: 'a.zip' }),
+      },
+    ],
+    ['pagina di una mod', { method: 'GET', url: at('/mod.html?lang=en&mod_index=3'), body: null }],
     [
       'parametri nel percorso',
       { method: 'GET', url: at('/logs.html%3Fdelete_log=a?lang=en'), body: null },
@@ -723,6 +750,120 @@ describe('homePage', () => {
     const fetch = fakeFetch(async () => new Response(HOME_STOPPED));
     await expectGiantsError(
       homePage({ giantsBaseUrl: 'http://u:p@giants.example.test:8080' }, await newSession(), {
+        fetch,
+      }),
+      'FORBIDDEN_REQUEST',
+    );
+    expect(fetch).not.toHaveBeenCalled();
+  });
+});
+
+describe('modsPage', () => {
+  it('invia solo GET /mods.html?lang=en con il cookie del login e nessuna credenziale', async () => {
+    const session = await newSession();
+    const fetch = fakeFetch(async () => new Response(MODS_PAGE));
+    await modsPage(CONFIG, session, { fetch });
+
+    expect(fetch).toHaveBeenCalledTimes(1);
+    const request = sent(fetch);
+    expect(request.method).toBe('GET');
+    expect(request.url.href).toBe(`${BASE}/mods.html?lang=en`);
+    expect(request.body).toBeNull();
+    expect(request.headers.get('Cookie')).toBe(`SessionID=${COOKIE_VALUE}`);
+    expect(request.init?.redirect).toBe('manual');
+    const everything = [request.url.href, ...[...request.headers].flat()].join(' ');
+    expect(everything).not.toContain(CONFIG.giantsWebUser);
+    expect(everything).not.toContain('Password-Finta');
+    expectOnlyAllowed(fetch);
+  });
+
+  it('legge le mod della pagina', async () => {
+    const page = await modsPage(CONFIG, await newSession(), {
+      fetch: fakeFetch(async () => new Response(MODS_PAGE)),
+    });
+    expect(page.serverOnline).toBe(false);
+    expect(page.mods).toHaveLength(5);
+    expect(page.dlcCount).toBe(1);
+  });
+
+  it('legge tutta la pagina, che supera il limite di 8 MB dei log, ma non oltre il suo', async () => {
+    // La pagina vera pesa quasi 5 MB: qui 9 MB di riempitivo dopo l'elenco devono passare
+    const big = MODS_PAGE + 'x'.repeat(9 * 1024 * 1024);
+    const page = await modsPage(CONFIG, await newSession(), {
+      fetch: fakeFetch(async () => new Response(big)),
+    });
+    expect(page.mods).toHaveLength(5);
+    expect(GIANTS_MODS_MAX_BYTES).toBeGreaterThan(GIANTS_MAX_BYTES);
+
+    const tooBig = new Response(MODS_PAGE, {
+      headers: { 'Content-Length': String(GIANTS_MODS_MAX_BYTES + 1) },
+    });
+    await expectGiantsError(
+      modsPage(CONFIG, await newSession(), { fetch: fakeFetch(async () => tooBig) }),
+      'TOO_LARGE',
+    );
+  });
+
+  it('la pagina di accesso al posto della pagina Mod vuol dire accesso rifiutato', async () => {
+    const error = await expectGiantsError(
+      modsPage(CONFIG, await newSession(), {
+        fetch: fakeFetch(async () => new Response(LOGIN_PAGE)),
+      }),
+      'LOGIN_FAILED',
+    );
+    expect(error.request).toBe('modsPage');
+  });
+
+  it('un’altra pagina è un formato inatteso', async () => {
+    await expectGiantsError(
+      modsPage(CONFIG, await newSession(), {
+        fetch: fakeFetch(async () => new Response('<html><body>Status</body></html>')),
+      }),
+      'UNEXPECTED_PAGE',
+    );
+  });
+
+  it.each([
+    ['sullo stesso host', '/mods.html?lang=en'],
+    ['verso un altro host', 'http://altro.example.test/mods.html'],
+  ])('non segue nessun rimando: %s', async (_label, location) => {
+    const fetch = fakeFetch(
+      async () => new Response(null, { status: 302, headers: { Location: location } }),
+    );
+    await expectGiantsError(modsPage(CONFIG, await newSession(), { fetch }), 'REDIRECT');
+    expect(fetch).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([401, 403])('lo stato %i vuol dire accesso rifiutato', async (status) => {
+    const fetch = fakeFetch(async () => new Response('no', { status }));
+    await expectGiantsError(modsPage(CONFIG, await newSession(), { fetch }), 'LOGIN_FAILED');
+  });
+
+  it('con uno stato 500 dà HTTP_STATUS', async () => {
+    const fetch = fakeFetch(async () => new Response('errore', { status: 500 }));
+    await expectGiantsError(modsPage(CONFIG, await newSession(), { fetch }), 'HTTP_STATUS');
+  });
+
+  it('ha più tempo delle altre letture: si ferma dopo 25 s e non prima', async () => {
+    const session = await newSession();
+    vi.useFakeTimers();
+    const check = expectGiantsError(
+      modsPage(CONFIG, session, { fetch: hangingFetch() }),
+      'TIMEOUT',
+    );
+    expect(GIANTS_MODS_TIMEOUT_MS).toBe(25_000);
+    let settled = false;
+    void check.then(() => (settled = true));
+    await vi.advanceTimersByTimeAsync(GIANTS_TIMEOUT_MS);
+    expect(settled).toBe(false);
+    await vi.advanceTimersByTimeAsync(GIANTS_MODS_TIMEOUT_MS - GIANTS_TIMEOUT_MS);
+    await check;
+  });
+
+  it('controlla la richiesta prima di chiamare fetch', async () => {
+    const fetch = fakeFetch(async () => new Response(MODS_PAGE));
+    await expectGiantsError(
+      modsPage({ giantsBaseUrl: 'http://u:p@giants.example.test:8080' }, await newSession(), {
         fetch,
       }),
       'FORBIDDEN_REQUEST',

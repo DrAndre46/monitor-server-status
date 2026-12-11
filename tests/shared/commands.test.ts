@@ -1,7 +1,15 @@
 // Tabella dei comandi per stato (R-44, D-112): la stessa per i pulsanti e per il server.
 import { describe, expect, it } from 'vitest';
 import type { ServerState } from '../../shared/api-types';
-import { commandRefusal, isCommandAllowed, type ServerCommand } from '../../shared/commands';
+import {
+  MAX_MODS_PER_ACTION,
+  MOD_FILE_PATTERN,
+  commandRefusal,
+  isCommandAllowed,
+  isModActionAllowed,
+  modActionRefusal,
+  type ServerCommand,
+} from '../../shared/commands';
 
 const STATES: ServerState[] = ['FERMA', 'IN_ATTESA', 'IN_GIOCO', 'IN_AVVIO', 'IRRAGGIUNGIBILE'];
 const COMMANDS: ServerCommand[] = ['start', 'stop', 'restart'];
@@ -36,5 +44,51 @@ describe('commandRefusal', () => {
     expect(commandRefusal('IN_GIOCO', 'start')).toBe('La partita è già avviata.');
     expect(commandRefusal('IN_AVVIO', 'restart')).toContain('si sta avviando');
     expect(commandRefusal('IRRAGGIUNGIBILE', 'stop')).toContain('non risponde');
+  });
+});
+
+describe('azioni sulle mod (R-45, D-109)', () => {
+  it('si fanno solo a partita ferma', () => {
+    expect(STATES.filter((state) => isModActionAllowed(state))).toEqual(['FERMA']);
+  });
+
+  it('ogni stato non ammesso ha un motivo in italiano, e FERMA nessuno', () => {
+    expect(modActionRefusal('FERMA')).toBe('');
+    for (const state of STATES.filter((candidate) => !isModActionAllowed(candidate))) {
+      expect(modActionRefusal(state)).not.toBe('');
+    }
+    expect(modActionRefusal('IN_GIOCO')).toContain('ferma prima la partita');
+    expect(modActionRefusal('IN_ATTESA')).toContain('ferma prima la partita');
+    expect(modActionRefusal('IN_AVVIO')).toContain('si sta avviando');
+    expect(modActionRefusal('IRRAGGIUNGIBILE')).toContain('non risponde');
+  });
+
+  it('Attiva e Disattiva ammettono al massimo 5 mod per volta', () => {
+    expect(MAX_MODS_PER_ACTION).toBe(5);
+  });
+
+  it.each(['FS25_Crai2.zip', 'a.zip', 'FS25_Mod-1.2.zip', '_x.zip'])(
+    '«%s» è un nome di mod valido',
+    (name) => {
+      expect(MOD_FILE_PATTERN.test(name)).toBe(true);
+    },
+  );
+
+  it.each([
+    '',
+    '.zip',
+    'FS25_Crai2',
+    'FS25_Crai2.dlc',
+    'FS25_Crai2.zip.exe',
+    'FS25 Crai2.zip',
+    '../FS25_Crai2.zip',
+    'mods/FS25_Crai2.zip',
+    'a\\b.zip',
+    'FS25_Crai2.zip\n',
+    `${'a'.repeat(120)}.zip`,
+    '.hidden.zip',
+    'FS25_è.zip',
+  ])('«%s» non è un nome di mod valido', (name) => {
+    expect(MOD_FILE_PATTERN.test(name)).toBe(false);
   });
 });

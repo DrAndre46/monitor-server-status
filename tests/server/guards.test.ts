@@ -1,7 +1,7 @@
 // Protezioni dei comandi (T-49, T-50; P-12, D-112; 02-design.md §6.5): metodo, sessione, Origin, Production, attesa.
 // Valori tutti inventati (P-04).
 import { describe, expect, it } from 'vitest';
-import { COMMAND_COOLDOWN, cooldownCookie } from '../../server/auth/cooldown';
+import { COMMAND_COOLDOWN, MOD_COOLDOWN, cooldownCookie } from '../../server/auth/cooldown';
 import { SESSION_COOKIE_NAME, createSessionToken } from '../../server/auth/session';
 import type { Config } from '../../server/config';
 import { commandsEnabled, guardCommand, guardRead, hasSameOrigin } from '../../server/guards';
@@ -198,5 +198,36 @@ describe('guardRead (le impostazioni di Avvia, T-50)', () => {
     const result = await refusal(guardRead(read(), CONFIG, env));
     expect(result.status).toBe(403);
     expect(result.body?.error).toBe('COMMANDS_DISABLED');
+  });
+});
+
+describe('guardCommand con l’attesa delle mod (T-51, D-119)', () => {
+  it('con il conto delle mod fa attendere solo chi ha il suo cookie', async () => {
+    const mods = cooldownCookie(SECRET, NOW - 20_000, MOD_COOLDOWN).split(';')[0] ?? '';
+    const blocked = await refusal(
+      guardCommand(commandRequest({ cookies: [mods] }), CONFIG, PRODUCTION, NOW, MOD_COOLDOWN),
+    );
+    expect(blocked.status).toBe(429);
+    expect(blocked.body?.retryAfterSec).toBe(40);
+    // Lo stesso cookie non ferma i comandi del server, che contano a parte
+    expect(guardCommand(commandRequest({ cookies: [mods] }), CONFIG, PRODUCTION, NOW)).toEqual({
+      ok: true,
+    });
+    // E quello dei comandi del server non ferma le mod
+    const command = cooldownCookie(SECRET, NOW - 20_000, COMMAND_COOLDOWN).split(';')[0] ?? '';
+    expect(
+      guardCommand(commandRequest({ cookies: [command] }), CONFIG, PRODUCTION, NOW, MOD_COOLDOWN),
+    ).toEqual({ ok: true });
+  });
+
+  it('le altre protezioni valgono lo stesso: sessione, Origin, Production', async () => {
+    const withMod = (options: Options, env: Record<string, string> = PRODUCTION) =>
+      guardCommand(commandRequest(options), CONFIG, env, NOW, MOD_COOLDOWN);
+    expect((await refusal(withMod({ session: false }))).status).toBe(401);
+    expect((await refusal(withMod({ origin: 'https://altro.example' }))).status).toBe(403);
+    expect((await refusal(withMod({}, { VERCEL_ENV: 'preview' }))).body?.error).toBe(
+      'COMMANDS_DISABLED',
+    );
+    expect((await refusal(withMod({ method: 'GET' }))).status).toBe(405);
   });
 });

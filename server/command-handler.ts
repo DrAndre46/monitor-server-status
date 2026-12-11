@@ -81,8 +81,11 @@ export async function handleCommand(request: Request, command: HandledCommand): 
   }
 }
 
-/** Lo stato riletto dal feed, come `/api/status`; o la risposta di errore se il feed non si può leggere. */
-async function readState(config: Config): Promise<ServerState | Response> {
+/**
+ * Lo stato riletto dal feed, come `/api/status`; o la risposta di errore se il feed non si può leggere.
+ * Lo usano anche le azioni sulle mod (`mod-handler.ts`).
+ */
+export async function readState(config: Config): Promise<ServerState | Response> {
   let outcome: FeedOutcome;
   try {
     const { xml, responseMs } = await fetchFeed(config);

@@ -11,8 +11,9 @@ import { basename } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { inspect } from 'node:util';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { COMMAND_COOLDOWN, cooldownCookie } from '../server/auth/cooldown';
+import { COMMAND_COOLDOWN, MOD_COOLDOWN, cooldownCookie } from '../server/auth/cooldown';
 import { SESSION_COOKIE_NAME, createSessionToken } from '../server/auth/session';
+import { MODS_PAGE, removeMod, setActive, setOnline } from './support/mods-page';
 
 // Stabile anche dopo `vi.resetModules()`: ogni scenario importa di nuovo gli handler, quindi parte senza stato
 const { createConnection } = vi.hoisted(() => ({ createConnection: vi.fn() }));
@@ -137,7 +138,11 @@ type Endpoint =
   | 'stop'
   | 'restart'
   | 'start'
-  | 'startSettings';
+  | 'startSettings'
+  | 'modsInstalled'
+  | 'modActivate'
+  | 'modDeactivate'
+  | 'modDelete';
 
 const ROUTES: Readonly<Record<Endpoint, { file: string; method: 'GET' | 'POST'; path: string }>> = {
   login: { file: 'api/login.ts', method: 'POST', path: '/api/login' },
@@ -155,6 +160,11 @@ const ROUTES: Readonly<Record<Endpoint, { file: string; method: 'GET' | 'POST'; 
     method: 'GET',
     path: '/api/server/start-settings',
   },
+  // Le quattro rotte della gestione mod stanno in un solo file (D-119)
+  modsInstalled: { file: 'api/mods/[action].ts', method: 'GET', path: '/api/mods/installed' },
+  modActivate: { file: 'api/mods/[action].ts', method: 'POST', path: '/api/mods/activate' },
+  modDeactivate: { file: 'api/mods/[action].ts', method: 'POST', path: '/api/mods/deactivate' },
+  modDelete: { file: 'api/mods/[action].ts', method: 'POST', path: '/api/mods/delete' },
 };
 
 type Handler = (request: Request) => Response | Promise<Response>;
@@ -184,6 +194,12 @@ async function loadHandler(endpoint: Endpoint): Promise<Handler> {
       return (await import('../api/server/start')).POST;
     case 'startSettings':
       return (await import('../api/server/start-settings')).GET;
+    case 'modsInstalled':
+      return (await import('../api/mods/[action]')).GET;
+    case 'modActivate':
+    case 'modDeactivate':
+    case 'modDelete':
+      return (await import('../api/mods/[action]')).POST;
   }
 }
 
@@ -279,8 +295,12 @@ interface World {
   home?: Reply;
   /** Le pagine iniziali una dopo l'altra, l'ultima ripetuta: prima e dopo il comando (D-117). Con `home` vale `home`. */
   homes?: readonly (BodyInit | Reply)[];
-  /** Risposta al comando (POST `/index.html`, T-49). */
+  /** Risposta al comando (POST `/index.html` o `/mods.html`, T-49, T-51). */
   command?: Reply;
+  /** Le pagine Mod una dopo l'altra, l'ultima ripetuta: prima e dopo l'azione (T-51). Con `mods` vale `mods`. */
+  modsPages?: readonly (BodyInit | Reply)[];
+  /** Risposta alla pagina Mod (GET `/mods.html?lang=en`, dopo il login). */
+  mods?: Reply;
   logs?: Reply;
   ping?: PingBehavior;
 }
@@ -298,6 +318,7 @@ function stubFetch(world: World): void {
   };
   const commandReply = world.command ?? commandOk;
   const homeReply = world.home ?? homeSequence(world.homes ?? [HOME_STOPPED]);
+  const modsReply = world.mods ?? homeSequence(world.modsPages ?? [MODS_PAGE]);
   vi.stubGlobal(
     'fetch',
     vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
@@ -305,7 +326,8 @@ function stubFetch(world: World): void {
       // Sullo stesso percorso: il login (GET con `login=true`), la pagina iniziale (GET) e il
       // comando (POST) (§6.4, §6.5)
       const isIndex = url.pathname === '/index.html';
-      const isCommand = isIndex && init?.method === 'POST';
+      const isModsPage = url.pathname === '/mods.html';
+      const isCommand = (isIndex || isModsPage) && init?.method === 'POST';
       const isHome = isIndex && init?.method !== 'POST' && !url.searchParams.has('login');
       const reply =
         url.origin !== BASE_URL
@@ -314,7 +336,9 @@ function stubFetch(world: World): void {
             ? commandReply
             : isHome
               ? homeReply
-              : replies[url.pathname];
+              : isModsPage
+                ? modsReply
+                : replies[url.pathname];
       if (reply === undefined)
         throw new Error(`Richiesta non prevista: ${url.origin}${url.pathname}`);
       return reply(init);
@@ -378,6 +402,8 @@ const sessionToken = createSessionToken(ENV['AUTH_USER'] ?? '', ENV['SESSION_SEC
 const cooldownCookieValue = cooldownCookie(ENV['SESSION_SECRET'] ?? '').split(';')[0] ?? '';
 const commandCooldownValue =
   cooldownCookie(ENV['SESSION_SECRET'] ?? '', Date.now(), COMMAND_COOLDOWN).split(';')[0] ?? '';
+const modCooldownValue =
+  cooldownCookie(ENV['SESSION_SECRET'] ?? '', Date.now(), MOD_COOLDOWN).split(';')[0] ?? '';
 
 /** Aggiunge ai segnali di fuga i valori finti del form di avvio (nome e password della partita). */
 const withPageSecrets = (scenarios: Scenario[]): Scenario[] =>
@@ -1093,6 +1119,252 @@ const SCENARIOS: readonly Scenario[] = [
       },
     ]);
   })(),
+  // GET /api/mods/installed (T-51): login, pagina Mod e salvataggio, senza Origin né attesa
+  ...((): Scenario[] => {
+    const what = ROUTES.modsInstalled.path;
+    const endpoint = 'modsInstalled';
+    return [
+      { name: `${what} non autenticato`, endpoint, status: 401, signedOut: true },
+      { name: `${what} riuscito`, endpoint, status: 200 },
+      {
+        name: `${what} in Preview (comandi disattivati)`,
+        endpoint,
+        status: 403,
+        env: { VERCEL_ENV: 'preview' },
+      },
+      {
+        name: `${what} con il login GIANTS rifiutato (401)`,
+        endpoint,
+        status: 502,
+        world: { login: httpError(401) },
+      },
+      {
+        name: `${what} con GIANTS non raggiungibile al login`,
+        endpoint,
+        status: 502,
+        world: { login: networkFailure },
+      },
+      {
+        name: `${what} con la pagina Mod che dà un errore di rete`,
+        endpoint,
+        status: 502,
+        world: { mods: networkFailure },
+      },
+      {
+        name: `${what} con la pagina Mod che risponde 500`,
+        endpoint,
+        status: 502,
+        world: { mods: httpError(500) },
+      },
+      {
+        name: `${what} con la pagina Mod che reindirizza altrove`,
+        endpoint,
+        status: 502,
+        world: { mods: redirect },
+      },
+      {
+        name: `${what} con una pagina Mod troppo grande`,
+        endpoint,
+        status: 502,
+        world: { mods: tooLarge },
+      },
+      {
+        name: `${what} con una pagina Mod che non è quella attesa`,
+        endpoint,
+        status: 502,
+        world: { mods: garbage },
+      },
+      {
+        name: `${what} con la pagina di accesso al posto della pagina Mod`,
+        endpoint,
+        status: 502,
+        world: { mods: loginPageWithCredentials },
+      },
+      {
+        name: `${what} con GIANTS che non risponde alla pagina Mod (timeout)`,
+        endpoint,
+        status: 504,
+        world: { mods: hangs },
+        fakeTime: true,
+      },
+      {
+        name: `${what} con il salvataggio non raggiungibile (l’elenco esce lo stesso)`,
+        endpoint,
+        status: 200,
+        world: { savegame: networkFailure },
+      },
+      {
+        name: `${what} con un salvataggio che non è XML`,
+        endpoint,
+        status: 200,
+        world: { savegame: garbage },
+      },
+      {
+        name: `${what} con GIANTS_WEB_PASSWORD mancante (config mancante)`,
+        endpoint,
+        status: 500,
+        env: { GIANTS_WEB_PASSWORD: undefined },
+      },
+      {
+        name: `errore imprevisto in ${what}`,
+        endpoint,
+        status: 500,
+        crash: { module: '../server/auth/require-session', name: 'requireSession' },
+      },
+      {
+        name: `errore imprevisto nella lettura della pagina Mod in ${what}`,
+        endpoint,
+        // Dentro lo scambio con GIANTS ogni errore diventa un errore GIANTS: risposta 502 generica
+        status: 502,
+        crash: { module: '../core/giants/parse-mods-page', name: 'parseModsPage' },
+      },
+    ];
+  })(),
+  // POST /api/mods/activate|deactivate|delete (T-51): feed fermo, login, pagina Mod, comando, rilettura
+  ...(['modActivate', 'modDeactivate', 'modDelete'] as const).flatMap((endpoint): Scenario[] => {
+    const what = ROUTES[endpoint].path;
+    // Un corpo e le pagine prima e dopo che la pagina del fixture accetta: Silver non è attiva, House sì
+    const [body, after] =
+      endpoint === 'modActivate'
+        ? [
+            JSON.stringify({ files: ['FS25_ExampleSilver.zip'] }),
+            setActive(MODS_PAGE, 'FS25_ExampleSilver.zip', true),
+          ]
+        : endpoint === 'modDeactivate'
+          ? [
+              JSON.stringify({ files: ['FS25_ExampleHouse.zip'] }),
+              setActive(MODS_PAGE, 'FS25_ExampleHouse.zip', false),
+            ]
+          : [
+              JSON.stringify({ file: 'FS25_ExampleSilver.zip' }),
+              removeMod(MODS_PAGE, 'FS25_ExampleSilver.zip'),
+            ];
+    const base = (world: World = {}): World => ({
+      feed: ok(FEED_NO_GAME),
+      modsPages: [MODS_PAGE, after],
+      ...world,
+    });
+    const scenario = (
+      name: string,
+      status: number,
+      extra: Partial<Scenario> = {},
+      world?: World,
+    ): Scenario => ({
+      name: `${what} ${name}`,
+      endpoint,
+      status,
+      body,
+      world: base(world),
+      ...extra,
+    });
+    return [
+      scenario('non autenticato', 401, { signedOut: true }),
+      scenario('riuscito', 200, { fakeTime: true }),
+      scenario('con un Origin di un altro sito', 403, { origin: 'https://altro.invalid' }),
+      scenario('senza Origin', 403, { origin: null }),
+      scenario('in Preview (comandi disattivati)', 403, { env: { VERCEL_ENV: 'preview' } }),
+      scenario('durante l’attesa dopo l’ultima azione sulle mod', 429, {
+        cookies: [modCooldownValue],
+      }),
+      scenario('con un corpo che non è JSON', 400, { body: 'files=1' }),
+      scenario('con un nome di file non valido', 400, {
+        body: JSON.stringify(
+          endpoint === 'modDelete' ? { file: '../x.zip' } : { files: ['../x.zip'] },
+        ),
+      }),
+      scenario('con la partita in gioco', 409, {}, { feed: ok(FEED_XML) }),
+      scenario(
+        'con il feed non raggiungibile (stato Irraggiungibile)',
+        409,
+        {},
+        { feed: networkFailure },
+      ),
+      scenario('con il feed che risponde 500', 502, {}, { feed: httpError(500) }),
+      scenario('con il feed che reindirizza', 502, {}, { feed: redirect }),
+      scenario('con un feed che non è XML', 500, {}, { feed: garbage }),
+      scenario('con il login GIANTS rifiutato (401)', 502, {}, { login: httpError(401) }),
+      scenario('con GIANTS non raggiungibile al login', 502, {}, { login: networkFailure }),
+      scenario(
+        'con la pagina Mod che dà un errore di rete',
+        502,
+        {},
+        { modsPages: [networkFailure] },
+      ),
+      scenario('con la pagina Mod che risponde 500', 502, {}, { modsPages: [httpError(500)] }),
+      scenario('con la pagina Mod che reindirizza altrove', 502, {}, { modsPages: [redirect] }),
+      scenario('con una pagina Mod che non è quella attesa', 502, {}, { modsPages: [garbage] }),
+      scenario(
+        'con la pagina di accesso al posto della pagina Mod',
+        502,
+        {},
+        { modsPages: [loginPageWithCredentials] },
+      ),
+      scenario(
+        'con la pagina Mod che dice partita accesa',
+        409,
+        {},
+        { modsPages: [setOnline(MODS_PAGE)] },
+      ),
+      scenario(
+        'con una mod che non c’è più',
+        409,
+        {},
+        {
+          modsPages: [
+            removeMod(removeMod(MODS_PAGE, 'FS25_ExampleSilver.zip'), 'FS25_ExampleHouse.zip'),
+          ],
+        },
+      ),
+      scenario(
+        'con GIANTS che non risponde alla pagina Mod (timeout)',
+        504,
+        { fakeTime: true },
+        { modsPages: [hangs] },
+      ),
+      scenario('con il comando che dà un errore di rete', 502, {}, { command: networkFailure }),
+      scenario('con il comando che risponde 500', 502, {}, { command: httpError(500) }),
+      scenario('con il comando che reindirizza altrove', 502, {}, { command: redirect }),
+      scenario(
+        'con la pagina di accesso al posto della risposta',
+        502,
+        {},
+        { command: loginPageWithCredentials },
+      ),
+      scenario(
+        'con GIANTS che non risponde al comando (timeout)',
+        504,
+        { fakeTime: true },
+        { command: hangs },
+      ),
+      // La verifica sulla pagina: se non cambia, GIANTS ha risposto ma non ha eseguito (D-117)
+      scenario(
+        'con GIANTS che risponde ma non esegue',
+        502,
+        { fakeTime: true },
+        { modsPages: [MODS_PAGE] },
+      ),
+      scenario(
+        'con la pagina illeggibile dopo il comando',
+        502,
+        { fakeTime: true },
+        {
+          modsPages: [MODS_PAGE, httpError(500)],
+        },
+      ),
+      scenario('con GIANTS_WEB_PASSWORD mancante (config mancante)', 500, {
+        env: { GIANTS_WEB_PASSWORD: undefined },
+      }),
+      scenario('con un errore imprevisto', 500, {
+        crash: { module: '../server/auth/require-session', name: 'requireSession' },
+      }),
+      scenario('con un errore imprevisto nella lettura del feed', 500, {
+        crash: { module: '../core/feed/parse-feed', name: 'parseFeed' },
+      }),
+      scenario('con un errore imprevisto nella lettura della pagina Mod', 502, {
+        crash: { module: '../core/giants/parse-mods-page', name: 'parseModsPage' },
+      }),
+    ];
+  }),
   // Errori imprevisti: l'eccezione ha un messaggio pieno di segreti, la risposta resta generica (§4.4)
   ...(['session', 'status', 'mods', 'map', 'analyze'] as const).map((endpoint): Scenario => ({
     name: `errore imprevisto in ${ROUTES[endpoint].path}`,
@@ -1172,7 +1444,14 @@ function buildRequest(scenario: Scenario, client: string): Request {
   if (scenario.body !== undefined) headers.set('content-type', 'application/json');
   // I comandi controllano `Origin` (D-112): il browser lo manda su ogni POST del sito
   const origin = scenario.origin === undefined ? 'https://sito.example' : scenario.origin;
-  const isCommand = ['stop', 'restart', 'start'].includes(scenario.endpoint);
+  const isCommand = [
+    'stop',
+    'restart',
+    'start',
+    'modActivate',
+    'modDeactivate',
+    'modDelete',
+  ].includes(scenario.endpoint);
   if (origin !== null && isCommand) {
     headers.set('origin', origin);
   }
@@ -1272,11 +1551,8 @@ describe('copertura degli scenari', () => {
     .sort();
 
   it('ogni file di api/ è nella tabella delle API: una API nuova senza scenari fa fallire il test', () => {
-    expect(apiFiles).toEqual(
-      Object.values(ROUTES)
-        .map((route) => route.file)
-        .sort(),
-    );
+    // Più rotte possono stare nello stesso file (le mod, D-119)
+    expect(apiFiles).toEqual([...new Set(Object.values(ROUTES).map((route) => route.file))].sort());
   });
 
   it('ogni API ha almeno uno scenario riuscito e uno non riuscito', () => {
@@ -1299,7 +1575,9 @@ describe('copertura degli scenari', () => {
 
   it('i percorsi di ROUTES sono quelli dei file', () => {
     for (const route of Object.values(ROUTES)) {
-      expect(`/${route.file.replace(/\.ts$/, '')}`).toBe(route.path);
+      // `[action]` è il pezzo finale dell'indirizzo
+      const last = route.path.split('/').at(-1) ?? '';
+      expect(`/${route.file.replace(/\.ts$/, '').replace('[action]', last)}`).toBe(route.path);
     }
   });
 });

@@ -1,6 +1,7 @@
-// Client dell'interfaccia web GIANTS: login admin, pagina dei log e pagina iniziale (T-16, T-50; R-40,
-// R-44, P-03, P-04, P-12; D-36, D-76; 02-design.md §6.4). È l'unico modulo che usa le credenziali admin.
-// Sola lettura: si possono inviare soltanto le tre richieste di `ALLOWED_REQUESTS` e ognuna passa
+// Client dell'interfaccia web GIANTS: login admin, pagina dei log, pagina iniziale e pagina Mod (T-16, T-50,
+// T-51; R-40, R-44, R-45, P-03, P-04, P-12; D-36, D-76; 02-design.md §6.4). È l'unico modulo che usa le
+// credenziali admin.
+// Sola lettura: si possono inviare soltanto le quattro richieste di `ALLOWED_REQUESTS` e ognuna passa
 // da `assertAllowedRequest` prima di aprire la connessione. Non esiste una funzione generica
 // «invia richiesta» (P-12).
 // Gli errori si scrivono qui da zero: mai indirizzo, utente, password, cookie, né il messaggio o la
@@ -11,6 +12,11 @@ import {
   parseHomePage,
   type HomePage,
 } from '../../core/giants/parse-home-page';
+import {
+  ModsPageParseError,
+  parseModsPage,
+  type ModsPage,
+} from '../../core/giants/parse-mods-page';
 import { LogPageParseError, parseLogPage, type ParsedLogPage } from '../../core/log/parse-log-page';
 import type { Config } from '../config';
 
@@ -18,13 +24,19 @@ import type { Config } from '../config';
 export const GIANTS_TIMEOUT_MS = 8000;
 /** Limite della risposta (§6.4): un log di sessione pesa circa 0,7–0,9 MB. */
 export const GIANTS_MAX_BYTES = 8 * 1024 * 1024;
+/**
+ * La pagina Mod pesa quasi 5 MB con circa mille mod (campione del 5/12, catalogo ModHub compreso) e cresce con
+ * ogni mod aggiunta: ha un tempo e un limite suoi, più larghi (T-51).
+ */
+export const GIANTS_MODS_TIMEOUT_MS = 25_000;
+export const GIANTS_MODS_MAX_BYTES = 16 * 1024 * 1024;
 
 // Codici di Node come ECONNREFUSED o UND_ERR_SOCKET: costanti, quindi sicuri da mostrare
 const SAFE_CODE = /^[A-Z][A-Z0-9_]{1,40}$/;
 
 // --- Lista chiusa (§6.4, P-12) ----------------------------------------------------------------
 
-type AllowedName = 'login' | 'logsPage' | 'homePage';
+type AllowedName = 'login' | 'logsPage' | 'homePage' | 'modsPage';
 
 interface AllowedRequest {
   readonly method: 'GET';
@@ -35,7 +47,7 @@ interface AllowedRequest {
   readonly credentialParams: readonly string[];
 }
 
-const ALLOWED_NAMES: readonly AllowedName[] = ['login', 'logsPage', 'homePage'];
+const ALLOWED_NAMES: readonly AllowedName[] = ['login', 'logsPage', 'homePage', 'modsPage'];
 
 /**
  * Le sole richieste che il sito può fare con l'account admin. Il login copia il link del
@@ -52,6 +64,8 @@ const ALLOWED_REQUESTS: Readonly<Record<AllowedName, AllowedRequest>> = {
   logsPage: { method: 'GET', path: '/logs.html', query: { lang: 'en' }, credentialParams: [] },
   // Pagina iniziale: dice se la partita è ferma e con quali impostazioni partirebbe (T-50, R-44)
   homePage: { method: 'GET', path: '/index.html', query: { lang: 'en' }, credentialParams: [] },
+  // Pagina Mod: tutte le mod del server, attive e non, con i blocchi di GIANTS (T-51, R-45)
+  modsPage: { method: 'GET', path: '/mods.html', query: { lang: 'en' }, credentialParams: [] },
 };
 
 /** Una richiesta da controllare: metodo, indirizzo e corpo (nessuna richiesta ammessa ne ha). */
@@ -150,6 +164,7 @@ const REQUEST_LABELS: Readonly<Record<AllowedName, string>> = {
   login: 'login',
   logsPage: 'pagina dei log',
   homePage: 'pagina iniziale',
+  modsPage: 'pagina delle mod',
 };
 
 /** Errore tipizzato del client: T-22 lo traduce in GIANTS_LOGIN_FAILED, LOG_UNAVAILABLE o TIMEOUT. */
@@ -194,7 +209,7 @@ function errorText(
     case 'REDIRECT':
       return `L'interfaccia GIANTS ha chiesto un reindirizzamento (stato HTTP ${String(status)}), non seguito`;
     case 'TOO_LARGE':
-      return `Risposta dell'interfaccia GIANTS oltre il limite di ${String(GIANTS_MAX_BYTES / (1024 * 1024))} MB`;
+      return "Risposta dell'interfaccia GIANTS oltre il limite di dimensione";
     case 'LOGIN_FAILED':
       return `Accesso all'interfaccia GIANTS rifiutato${status === null ? '' : ` (stato HTTP ${String(status)})`}`;
     case 'UNEXPECTED_PAGE':
@@ -369,6 +384,40 @@ export async function homePage(
 }
 
 /**
+ * Legge la pagina Mod con la sessione di `login` (T-51): l'elenco di tutte le mod del server, attive e non,
+ * con i blocchi di GIANTS per dipendenza. Si legge tutta, ma non oltre `GIANTS_MODS_MAX_BYTES`; il catalogo
+ * di ModHub in fondo non si analizza (`parseModsPage`). Un solo conto per elenco e verifica (D-119).
+ */
+export async function modsPage(
+  config: Pick<Config, 'giantsBaseUrl'>,
+  session: GiantsSession,
+  deps: GiantsDeps = {},
+): Promise<ModsPage> {
+  const allowed = ALLOWED_REQUESTS.modsPage;
+  const request: OutgoingRequest = {
+    method: allowed.method,
+    url: buildUrl(config.giantsBaseUrl, allowed),
+    body: null,
+  };
+  const cookieHeader = sessionCookies.get(session) ?? null;
+  return exchange(
+    request,
+    config,
+    cookieHeader,
+    { ...deps, timeoutMs: deps.timeoutMs ?? GIANTS_MODS_TIMEOUT_MS },
+    async (response) => {
+      const error = statusError(response, 'modsPage', request.url);
+      if (error !== null) {
+        await discardBody(response);
+        throw error;
+      }
+      const bytes = await readLimited(response, 'modsPage', GIANTS_MODS_MAX_BYTES);
+      return readModsPage(new TextDecoder('utf-8').decode(bytes));
+    },
+  );
+}
+
+/**
  * Invia una richiesta della lista chiusa e passa la risposta a `handle`, tutto entro il timeout.
  * `assertAllowedRequest` viene prima di `fetch`: una richiesta non ammessa non parte mai.
  */
@@ -462,6 +511,17 @@ function readHomePage(html: string): HomePage {
   }
 }
 
+function readModsPage(html: string): ModsPage {
+  try {
+    return parseModsPage(html);
+  } catch (error) {
+    if (!(error instanceof ModsPageParseError)) throw error;
+    // La pagina di accesso al posto della pagina Mod: sessione non valida
+    const reason = error.reason === 'LOGIN_PAGE' ? 'LOGIN_FAILED' : 'UNEXPECTED_PAGE';
+    throw new GiantsWebError(reason, { request: 'modsPage' });
+  }
+}
+
 // --- Lettura limitata (copiata da feed.ts, D-76) ----------------------------------------------
 
 /** Legge i primi `limit` byte e chiude la connessione: il resto della pagina non serve. */
@@ -481,8 +541,12 @@ async function readPrefix(response: Response, limit: number): Promise<string> {
 }
 
 /** Legge il corpo un pezzo alla volta e si ferma appena supera il limite, senza scaricarlo tutto. */
-async function readLimited(response: Response, name: AllowedName): Promise<Uint8Array> {
-  if (Number(response.headers.get('Content-Length')) > GIANTS_MAX_BYTES) {
+async function readLimited(
+  response: Response,
+  name: AllowedName,
+  limit: number = GIANTS_MAX_BYTES,
+): Promise<Uint8Array> {
+  if (Number(response.headers.get('Content-Length')) > limit) {
     await discardBody(response);
     throw new GiantsWebError('TOO_LARGE', { request: name });
   }
@@ -494,7 +558,7 @@ async function readLimited(response: Response, name: AllowedName): Promise<Uint8
     const { done, value } = await reader.read();
     if (done) return joinChunks(chunks, bytes);
     bytes += value.byteLength;
-    if (bytes > GIANTS_MAX_BYTES) {
+    if (bytes > limit) {
       await reader.cancel().catch(() => undefined);
       throw new GiantsWebError('TOO_LARGE', { request: name });
     }

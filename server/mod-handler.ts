@@ -1,0 +1,420 @@
+// Gestione delle mod dal sito (T-51; R-45, P-12; D-109, D-117, D-119; 02-design.md §3.2, §6.5). Le quattro
+// rotte `/api/mods/installed|activate|deactivate|delete` passano da `handleModsRoute`, chiamato dall'unica
+// funzione `api/mods/[action].ts`: Vercel Hobby ammette 12 funzioni per deploy e `api/` ne aveva già 11 (D-119).
+// Elenco (GET): sessione, Production, login e pagina Mod di GIANTS, più il salvataggio per segnare le mod usate.
+// Azione (POST): protezioni (`guards.ts`, con l'attesa di 60 s delle mod) → corpo → stato riletto dal feed (solo
+// a partita ferma) → login → pagina Mod, che deve confermare partita ferma, mod presenti, nessun blocco di GIANTS e
+// stato di partenza giusto → comando → rilettura della pagina finché mostra il risultato (D-117: il `303` di
+// GIANTS arriva a qualunque `POST`, eseguito o no). La risposta di successo porta l'elenco riletto.
+// L'attesa di 60 s parte dopo ogni contatto con GIANTS, tranne quando la pagina fa rifiutare l'azione prima
+// dell'invio (nulla è cambiato e l'elenco si rilegge senza attesa). Nessun tentativo automatico (D-112).
+// Password e cookie non escono mai: il client dà errori a testo fisso e redact() è una seconda protezione (P-04).
+import type { ModsPage } from '../core/giants/parse-mods-page';
+import { SavegameParseError, parseSavegame } from '../core/savegame/parse-savegame';
+import type { InstalledMod, InstalledModsResponse, ModsActionResponse } from '../shared/api-types';
+import {
+  MAX_MODS_PER_ACTION,
+  MOD_FILE_PATTERN,
+  isModActionAllowed,
+  modActionRefusal,
+  type ModAction,
+} from '../shared/commands';
+import { MOD_COOLDOWN, cooldownCookie } from './auth/cooldown';
+import { readState } from './command-handler';
+import { loadConfig, type Config } from './config';
+import { guardCommand, guardRead } from './guards';
+import { apiHeaders, errorResponse, internalErrorResponse, jsonResponse, redact } from './http';
+import { FeedError, fetchSavegame } from './sources/feed';
+import {
+  GiantsControlError,
+  activateMods,
+  deactivateMods,
+  deleteMod,
+  type CommandReceipt,
+} from './sources/giants-control';
+import { GiantsWebError, login, modsPage, type GiantsSession } from './sources/giants-web';
+
+/**
+ * Dopo l'azione si rilegge la pagina Mod: subito, come fa il browser dopo il `303`, e poi dopo queste attese
+ * (in ms), finché non mostra il risultato. Nessuna lettura parte oltre `VERIFY_BUDGET_MS` dall'invio; una
+ * lettura dura al massimo `GIANTS_MODS_TIMEOUT_MS`.
+ */
+const VERIFY_WAITS_MS: readonly number[] = [0, 3000, 5000];
+const VERIFY_BUDGET_MS = 15_000;
+
+/** Il corpo di una richiesta è un oggetto con al massimo cinque nomi di file: sopra questa lunghezza non è valido. */
+const MAX_BODY_CHARS = 2048;
+
+const ACTIONS: readonly ModAction[] = ['activate', 'deactivate', 'delete'];
+const ROUTE = /^\/api\/mods\/([a-z]+)\/?$/;
+
+/** A che punto è l'operazione quando succede un errore: `read` = si legge soltanto; `before` = nulla è partito; `sent` = inviata. */
+type Stage = 'read' | 'before' | 'sent';
+
+/** Sceglie la rotta dall'indirizzo: `GET installed` e `POST activate|deactivate|delete`; altro `404`. */
+export function handleModsRoute(request: Request): Promise<Response> {
+  const route = ROUTE.exec(new URL(request.url).pathname)?.[1];
+  if (route === 'installed') return handleInstalledMods(request);
+  const action = ACTIONS.find((candidate) => candidate === route);
+  if (action !== undefined) return handleModAction(request, action);
+  return Promise.resolve(new Response(null, { status: 404, headers: apiHeaders() }));
+}
+
+// --- Elenco -----------------------------------------------------------------------------------
+
+/**
+ * `GET /api/mods/installed`: tutte le mod del server, attive e non, con i blocchi di GIANTS, e i nomi delle mod
+ * del salvataggio. Solo lettura: sessione valida e solo in Production (contatta GIANTS), senza attesa di 60 s e
+ * senza leggere il feed. Funziona anche a partita accesa: lo stato lo mostrano le altre schermate (R-45).
+ */
+export async function handleInstalledMods(request: Request): Promise<Response> {
+  let config: Config | undefined;
+  try {
+    config = loadConfig();
+    const guard = guardRead(request, config);
+    if (!guard.ok) return guard.response;
+    const session = await login(config);
+    const [page, savegameMods] = await Promise.all([
+      modsPage(config, session),
+      readSavegameNames(config),
+    ]);
+    const body: InstalledModsResponse = {
+      checkedAt: new Date().toISOString(),
+      mods: [...page.mods],
+      savegameMods,
+    };
+    return jsonResponse(body);
+  } catch (error) {
+    if (config !== undefined && isGiantsError(error)) {
+      return giantsErrorResponse(error, config, 'read');
+    }
+    return internalErrorResponse(error, config);
+  }
+}
+
+/**
+ * I nomi tecnici delle mod del salvataggio (senza `.zip`), o `null` se non si legge: l'elenco esce lo stesso e il
+ * dialogo non può segnare le mod usate (P-09). Non rifiuta mai. DLC esclusi: non sono file che si gestiscono.
+ */
+async function readSavegameNames(config: Config): Promise<string[] | null> {
+  try {
+    const savegame = parseSavegame(await fetchSavegame(config));
+    return savegame.mods.filter((mod) => !mod.isDlc).map((mod) => mod.name);
+  } catch (error) {
+    // Solo i messaggi dei nostri errori tipizzati, senza indirizzo, codice né testo del salvataggio (P-04, P-06)
+    const known = error instanceof FeedError || error instanceof SavegameParseError;
+    console.error(redact(`Salvataggio: ${known ? error.message : 'errore imprevisto'}`, config));
+    return null;
+  }
+}
+
+// --- Azioni -----------------------------------------------------------------------------------
+
+/** Una risposta e se l'attesa di 60 s deve partire: sì dopo ogni contatto con GIANTS, no se nulla è cambiato. */
+interface Outcome {
+  readonly response: Response;
+  readonly cooldown: boolean;
+}
+
+/** `POST /api/mods/activate|deactivate|delete` con corpo `{ files: [...] }` (da 1 a 5) o, per delete, `{ file }`. */
+export async function handleModAction(request: Request, action: ModAction): Promise<Response> {
+  let config: Config | undefined;
+  try {
+    config = loadConfig();
+    const guard = guardCommand(request, config, process.env, Date.now(), MOD_COOLDOWN);
+    if (!guard.ok) return guard.response;
+    const files = await readFiles(request, action);
+    if (files === null) return errorResponse('INVALID_REQUEST');
+    const state = await readState(config);
+    if (state instanceof Response) return state;
+    if (!isModActionAllowed(state)) {
+      return errorResponse('STATE_CONFLICT', { message: modActionRefusal(state) });
+    }
+    const { response, cooldown } = await runAction(action, files, config);
+    if (cooldown) {
+      response.headers.append(
+        'Set-Cookie',
+        cooldownCookie(config.sessionSecret, Date.now(), MOD_COOLDOWN),
+      );
+    }
+    return response;
+  } catch (error) {
+    // Env mancanti o altro prima di contattare GIANTS: 500 INTERNAL, senza attesa
+    return internalErrorResponse(error, config);
+  }
+}
+
+/**
+ * I file del corpo: da 1 a 5 nomi diversi e validi (`MOD_FILE_PATTERN`) per Attiva e Disattiva, uno solo per
+ * Elimina. Altro (corpo illeggibile, campi in più, nomi con `/` o senza `.zip`) è `null`: non si contatta GIANTS.
+ */
+async function readFiles(request: Request, action: ModAction): Promise<string[] | null> {
+  let value: unknown;
+  try {
+    const text = await request.text();
+    if (text.length > MAX_BODY_CHARS) return null;
+    value = JSON.parse(text);
+  } catch {
+    return null;
+  }
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) return null;
+  const body = value as Record<string, unknown>;
+  if (Object.keys(body).length !== 1) return null;
+  const given = action === 'delete' ? [body['file']] : body['files'];
+  const files: unknown[] | null = Array.isArray(given)
+    ? given
+    : action === 'delete'
+      ? [given]
+      : null;
+  const max = action === 'delete' ? 1 : MAX_MODS_PER_ACTION;
+  if (files === null || files.length < 1 || files.length > max) return null;
+  const valid = files.every(
+    (file): file is string => typeof file === 'string' && MOD_FILE_PATTERN.test(file),
+  );
+  return valid && new Set(files).size === files.length ? files : null;
+}
+
+/**
+ * Login, pagina Mod, controlli, comando e verifica, in questo ordine (§6.5). Non rifiuta mai: ogni errore diventa
+ * una risposta. `stage` dice se il comando è già partito: prima un errore vuol dire che non è cambiato nulla e lo
+ * si scrive; dopo, non si sa (P-09).
+ */
+async function runAction(action: ModAction, files: string[], config: Config): Promise<Outcome> {
+  let stage: Stage = 'before';
+  try {
+    const session = await login(config);
+    const page = await modsPage(config, session);
+    const refusal = refusalFor(action, files, page);
+    // La pagina ha fatto rifiutare l'azione: GIANTS è stato solo letto, come per l'elenco, e nulla è cambiato
+    if (refusal !== null) {
+      return { response: errorResponse('STATE_CONFLICT', { message: refusal }), cooldown: false };
+    }
+    stage = 'sent';
+    const receipt = await send(action, files, page, config, session);
+    return { response: await verified(action, files, receipt, config, session), cooldown: true };
+  } catch (error) {
+    const response = isGiantsError(error)
+      ? giantsErrorResponse(error, config, stage)
+      : internalErrorResponse(error, config);
+    return { response, cooldown: true };
+  }
+}
+
+/** Perché la pagina Mod non permette l'azione (in italiano, con «Nessuna modifica fatta»), o `null` se si può. */
+function refusalFor(action: ModAction, files: readonly string[], page: ModsPage): string | null {
+  if (page.serverOnline) {
+    return 'La partita risulta accesa: le mod si cambiano a partita ferma. Nessuna modifica fatta.';
+  }
+  const byFile = new Map(page.mods.map((mod) => [mod.file, mod]));
+  const found = files.map((file) => byFile.get(file));
+  const mods = found.filter((mod): mod is InstalledMod => mod !== undefined);
+  if (mods.length !== files.length) {
+    return `${plural(files.length - mods.length, 'La mod non è più sul server', 'Alcune mod non sono più sul server')}: aggiorna l'elenco. Nessuna modifica fatta.`;
+  }
+  // GIANTS toglie il pulsante quando altre mod attive ne hanno bisogno (R-45): non lo si aggira
+  const blocked = action === 'activate' ? [] : mods.filter((mod) => mod.neededBy !== null);
+  if (blocked.length > 0) {
+    const verb = action === 'delete' ? 'eliminare' : 'disattivare';
+    return `Non si può ${verb} ${names(blocked)}: altre mod attive ${plural(blocked.length, 'la richiedono', 'le richiedono')}. Nessuna modifica fatta.`;
+  }
+  const already = mods.filter((mod) =>
+    action === 'activate' ? mod.active : action === 'deactivate' && !mod.active,
+  );
+  if (already.length > 0) {
+    const state = action === 'activate' ? 'attive' : 'non attive';
+    return `${names(already)} ${plural(already.length, 'risulta già', 'risultano già')} ${state}: aggiorna l'elenco. Nessuna modifica fatta.`;
+  }
+  return null;
+}
+
+const plural = (count: number, one: string, many: string): string => (count === 1 ? one : many);
+
+// Fino a tre nomi senza `.zip`, poi «…»: bastano a riconoscere le mod
+function names(mods: readonly InstalledMod[]): string {
+  const shown = mods.slice(0, 3).map((mod) => mod.file.replace(/\.zip$/, ''));
+  return `${shown.join(', ')}${mods.length > 3 ? ', …' : ''}`;
+}
+
+function send(
+  action: ModAction,
+  files: readonly string[],
+  page: ModsPage,
+  config: Config,
+  session: GiantsSession,
+): Promise<CommandReceipt> {
+  switch (action) {
+    case 'activate':
+      return activateMods(config, session, files);
+    case 'deactivate':
+      return deactivateMods(config, session, files);
+    case 'delete': {
+      const [file = ''] = files;
+      // Il pulsante cambia nome se la mod è attiva: lo dice la pagina appena letta, che l'ha trovata (`refusalFor`)
+      return deleteMod(
+        config,
+        session,
+        file,
+        page.mods.find((mod) => mod.file === file)?.active ?? false,
+      );
+    }
+  }
+}
+
+/** Quante delle mod chieste mostrano il risultato voluto nella pagina letta. */
+function doneCount(action: ModAction, files: readonly string[], page: ModsPage): number {
+  const byFile = new Map(page.mods.map((mod) => [mod.file, mod]));
+  return files.filter((file) => {
+    const mod = byFile.get(file);
+    switch (action) {
+      case 'activate':
+        return mod?.active === true;
+      case 'deactivate':
+        return mod !== undefined && !mod.active;
+      case 'delete':
+        return mod === undefined;
+    }
+  }).length;
+}
+
+/**
+ * Rilegge la pagina Mod finché mostra il risultato: 200 con l'elenco riletto se lo mostra, altrimenti
+ * `COMMAND_FAILED` che dice quanto è stato eseguito. Un errore di lettura vale «non ancora».
+ */
+async function verified(
+  action: ModAction,
+  files: readonly string[],
+  receipt: CommandReceipt,
+  config: Config,
+  session: GiantsSession,
+): Promise<Response> {
+  const seen: string[] = [];
+  const startedAt = Date.now();
+  let last: ModsPage | null = null;
+  let done = 0;
+  for (const wait of VERIFY_WAITS_MS) {
+    if (wait > 0) {
+      if (Date.now() - startedAt + wait > VERIFY_BUDGET_MS) break;
+      await new Promise((resolve) => setTimeout(resolve, wait));
+    }
+    const page = await readPage(config, session);
+    if (page === null) {
+      seen.push('illeggibile');
+      continue;
+    }
+    last = page;
+    done = doneCount(action, files, page);
+    seen.push(`${String(done)} su ${String(files.length)}`);
+    if (done === files.length) {
+      logReceipt(action, receipt, files.length, seen);
+      const body: ModsActionResponse = {
+        checkedAt: new Date().toISOString(),
+        mods: [...page.mods],
+      };
+      return jsonResponse(body);
+    }
+  }
+  logReceipt(action, receipt, files.length, seen);
+  return errorResponse('COMMAND_FAILED', {
+    message: failureText(action, files.length, last, done),
+  });
+}
+
+/** La pagina Mod adesso; `null` se non si riesce a leggerla. */
+async function readPage(config: Config, session: GiantsSession): Promise<ModsPage | null> {
+  try {
+    return await modsPage(config, session);
+  } catch (error) {
+    if (error instanceof GiantsWebError) return null;
+    throw error;
+  }
+}
+
+// Cosa è successo e cosa fare ora: la risposta di GIANTS non basta a dire se l'azione è arrivata tardi o è stata ignorata
+function failureText(
+  action: ModAction,
+  total: number,
+  last: ModsPage | null,
+  done: number,
+): string {
+  if (last === null) {
+    return "GIANTS ha risposto, ma non sono riuscito a rileggere l'elenco per controllare. Aggiorna l'elenco: se non è cambiato, riprova.";
+  }
+  const result = { activate: 'attivate', deactivate: 'disattivate', delete: 'eliminate' }[action];
+  if (done > 0) {
+    return `GIANTS ha eseguito solo ${String(done)} mod su ${String(total)} (${result}). Aggiorna l'elenco e rifai l'azione per le altre.`;
+  }
+  const still = {
+    activate: 'ancora non attive',
+    deactivate: 'ancora attive',
+    delete: 'ancora sul server',
+  }[action];
+  return `GIANTS ha risposto, ma ${plural(total, 'la mod risulta', 'le mod risultano')} ${still}. Aspetta un minuto e aggiorna l'elenco: se non è cambiato, riprova.`;
+}
+
+/**
+ * Una riga nel log della funzione per ogni azione: stato HTTP e percorso del rimando di GIANTS, quante mod e cosa
+ * ha mostrato la pagina nelle letture. Solo numeri e parole fisse: nessun indirizzo, utente, password, cookie né
+ * nome di mod (P-04). Serve a capire cosa risponde GIANTS quando un'azione non ha effetto (D-117).
+ */
+function logReceipt(
+  action: ModAction,
+  receipt: CommandReceipt,
+  count: number,
+  seen: readonly string[],
+): void {
+  const redirect = receipt.redirectPath === null ? '' : ` verso ${receipt.redirectPath}`;
+  const xStatus = receipt.xStatus === null ? ', senza x-status' : `, x-status ${receipt.xStatus}`;
+  const pages = seen.length === 0 ? '' : `; pagina nelle letture: ${seen.join(', ')}`;
+  console.info(
+    `Mod ${action} (${String(count)}): GIANTS ha risposto con lo stato HTTP ${String(receipt.status)}${redirect}${xStatus}${pages}`,
+  );
+}
+
+// --- Errori -----------------------------------------------------------------------------------
+
+function isGiantsError(error: unknown): error is GiantsWebError | GiantsControlError {
+  return error instanceof GiantsWebError || error instanceof GiantsControlError;
+}
+
+/** «Testo: nessuna modifica fatta.»; in sola lettura non c'è nulla da modificare e resta «Testo.». */
+function notDone(base: string, stage: Stage, retry = false): string {
+  return `${base}${stage === 'read' ? '' : ': nessuna modifica fatta'}.${retry ? ' Riprova tra poco.' : ''}`;
+}
+
+/** Errore del client GIANTS → errore dell'API (§3.2, §6.5). */
+function giantsErrorResponse(
+  error: GiantsWebError | GiantsControlError,
+  config: Config,
+  stage: Stage,
+): Response {
+  // Il messaggio ha solo testi fissi, senza indirizzo, utente, password né cookie; redact è una seconda protezione (P-04)
+  console.error(redact(`Mod: ${error.message}`, config));
+  switch (error.reason) {
+    case 'LOGIN_FAILED':
+      return errorResponse('GIANTS_LOGIN_FAILED');
+    case 'TIMEOUT':
+      // Dopo l'invio l'azione può essere partita prima dello scadere del tempo: lo si dice (P-09)
+      return errorResponse('TIMEOUT', {
+        message:
+          stage === 'sent'
+            ? "Il server non ha risposto in tempo: la modifica potrebbe essere stata eseguita lo stesso. Aggiorna l'elenco prima di riprovare."
+            : notDone('Il server non ha risposto in tempo', stage, true),
+      });
+    // Una richiesta fuori dalla lista chiusa è un errore del sito, non di GIANTS: non parte mai (P-12)
+    case 'FORBIDDEN_REQUEST':
+      return internalErrorResponse(error, config);
+    case 'UNEXPECTED_PAGE':
+    case 'UNEXPECTED_FORM':
+    case 'TOO_LARGE':
+      return errorResponse('COMMAND_FAILED', {
+        message: notDone('La pagina delle mod del server non ha il formato atteso', stage),
+      });
+    default:
+      return errorResponse('COMMAND_FAILED', {
+        message:
+          stage === 'sent'
+            ? "Il server ha risposto in modo inatteso: la modifica potrebbe non essere stata eseguita. Aggiorna l'elenco prima di riprovare."
+            : notDone("Non sono riuscito a leggere l'elenco delle mod dal server", stage, true),
+      });
+  }
+}

@@ -17,7 +17,11 @@ import {
 import * as giantsControl from '../server/sources/giants-control';
 import {
   GiantsControlError,
+  MOD_COMMAND_TIMEOUT_MS,
+  activateMods,
   assertAllowedCommand,
+  deactivateMods,
+  deleteMod,
   restartServer,
   startServer,
   stopServer,
@@ -179,11 +183,15 @@ function listFiles(dir: string): string[] {
   });
 }
 
-describe('modulo: solo Ferma, Riavvia e Avvia', () => {
-  it('esporta solo i tre comandi, il controllo puro e l’errore', () => {
+describe('modulo: solo Ferma, Riavvia, Avvia e le azioni sulle mod', () => {
+  it('esporta solo i comandi della lista, il controllo puro, l’errore e il tempo delle mod', () => {
     expect(Object.keys(giantsControl).sort()).toEqual([
       'GiantsControlError',
+      'MOD_COMMAND_TIMEOUT_MS',
+      'activateMods',
       'assertAllowedCommand',
+      'deactivateMods',
+      'deleteMod',
       'restartServer',
       'startServer',
       'stopServer',
@@ -624,4 +632,239 @@ describe('startServer: i campi', () => {
     );
     expect(fetchMock).not.toHaveBeenCalled();
   });
+});
+
+// --- Mod (T-51, R-45) ---------------------------------------------------------------------------
+
+describe('assertAllowedCommand: le azioni sulle mod', () => {
+  const at = (path: string) => new URL(path, BASE);
+  const index = at('/index.html?lang=en');
+  const mods = at('/mods.html?lang=en');
+  const allowed = (url: URL, fields: [string, string][]) =>
+    assertAllowedCommand({ method: 'POST', url, body: new URLSearchParams(fields) }, BASE);
+  const forbidden = (url: URL, fields: [string, string][], method = 'POST') =>
+    expect(() =>
+      assertAllowedCommand({ method, url, body: new URLSearchParams(fields) }, BASE),
+    ).toThrow(GiantsControlError);
+
+  it('ammette Attiva e Disattiva con da 1 a 5 caselle e il pulsante, esattamente come i form della pagina', () => {
+    expect(
+      allowed(index, [
+        ['modactivate_FS25_Uno.zip', 'on'],
+        ['activate_mods', 'Activate'],
+      ]),
+    ).toBe('activateMods');
+    expect(
+      allowed(index, [
+        ['moddeactivate_FS25_Uno.zip', 'on'],
+        ['moddeactivate_FS25_Due.zip', 'on'],
+        ['moddeactivate_FS25_Tre.zip', 'on'],
+        ['moddeactivate_FS25_Quattro.zip', 'on'],
+        ['moddeactivate_FS25_Cinque.zip', 'on'],
+        ['deactivate_mods', 'Deactivate'],
+      ]),
+    ).toBe('deactivateMods');
+  });
+
+  it('ammette Elimina con il solo pulsante deleteactive o deleteinactive e il file come valore', () => {
+    expect(allowed(mods, [['deleteactive', 'FS25_Uno.zip']])).toBe('deleteActiveMod');
+    expect(allowed(mods, [['deleteinactive', 'FS25_Uno.zip']])).toBe('deleteInactiveMod');
+  });
+
+  const box = (file: string): [string, string] => ['modactivate_' + file, 'on'];
+  const button: [string, string] = ['activate_mods', 'Activate'];
+
+  it.each([
+    ['nessuna casella', index, [button]],
+    ['senza il pulsante', index, [box('FS25_Uno.zip')]],
+    ['il pulsante sbagliato', index, [box('FS25_Uno.zip'), ['activate_mods', 'Altro']]],
+    ['sei caselle', index, [...'ABCDEF'].map((l) => box(`FS25_${l}.zip`)).concat([button])],
+    ['la stessa mod due volte', index, [box('FS25_Uno.zip'), box('FS25_Uno.zip'), button]],
+    ['una casella con un valore diverso da on', index, [['modactivate_FS25_Uno.zip', '1'], button]],
+    ['un file che non è .zip', index, [box('FS25_Uno.dlc'), button]],
+    ['un nome con una barra', index, [box('../x.zip'), button]],
+    ['un nome con uno spazio', index, [box('FS25 Uno.zip'), button]],
+    ['un nome che comincia con un punto', index, [box('.zip'), button]],
+    [
+      'Attiva e Disattiva insieme',
+      index,
+      [box('FS25_Uno.zip'), button, ['deactivate_mods', 'Deactivate']],
+    ],
+    [
+      'una casella di Disattiva con il pulsante di Attiva',
+      index,
+      [['moddeactivate_FS25_Uno.zip', 'on'], button],
+    ],
+    ['un campo in più', index, [box('FS25_Uno.zip'), button, ['extra', '1']]],
+    ['Elimina sulla pagina iniziale', index, [['deleteactive', 'FS25_Uno.zip']]],
+    ['Attiva sulla pagina Mod', mods, [box('FS25_Uno.zip'), button]],
+    ['Elimina senza file', mods, [['deleteactive', '']]],
+    [
+      'Elimina di due file',
+      mods,
+      [
+        ['deleteactive', 'FS25_Uno.zip'],
+        ['deleteactive', 'FS25_Due.zip'],
+      ],
+    ],
+    ['Elimina di un DLC', mods, [['deleteactive', 'pdlc_extra.dlc']]],
+    ['Elimina con un percorso', mods, [['deleteinactive', 'mods/FS25_Uno.zip']]],
+    ['Elimina con un altro pulsante', mods, [['delete' + 'all', 'FS25_Uno.zip']]],
+    [
+      'Elimina con un campo in più',
+      mods,
+      [
+        ['deleteactive', 'FS25_Uno.zip'],
+        ['x', '1'],
+      ],
+    ],
+    ['la pagina Mod con Stop', mods, [['stop_server', 'Stop']]],
+    ['il form di caricamento delle mod', at('/mods.html?lang=en'), [['modFile', 'FS25_Uno.zip']]],
+  ] as [string, URL, [string, string][]][])('rifiuta: %s', (_case, url, fields) => {
+    forbidden(url, fields);
+  });
+
+  it('rifiuta il metodo GET e un indirizzo con parametri in più', () => {
+    forbidden(index, [box('FS25_Uno.zip'), button], 'GET');
+    forbidden(at('/mods.html?lang=en&x=1'), [['deleteactive', 'FS25_Uno.zip']]);
+    forbidden(at('/mods.html'), [['deleteactive', 'FS25_Uno.zip']]);
+  });
+});
+
+describe.each([
+  [
+    'activateMods',
+    activateMods,
+    '/index.html',
+    {
+      'modactivate_FS25_Uno.zip': 'on',
+      'modactivate_FS25_Due.zip': 'on',
+      activate_mods: 'Activate',
+    },
+  ],
+  [
+    'deactivateMods',
+    deactivateMods,
+    '/index.html',
+    {
+      'moddeactivate_FS25_Uno.zip': 'on',
+      'moddeactivate_FS25_Due.zip': 'on',
+      deactivate_mods: 'Deactivate',
+    },
+  ],
+] as const)('%s', (_name, command, path, body) => {
+  const files = ['FS25_Uno.zip', 'FS25_Due.zip'];
+
+  it(`invia una sola POST ${path}?lang=en con una casella per file e il pulsante`, async () => {
+    const session = await newSession();
+    const fetchMock = fakeFetch(async () => new Response(GAME_PAGE));
+    await command(CONFIG, session, files, { fetch: fetchMock });
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const request = sent(fetchMock);
+    expect(request.method).toBe('POST');
+    expect(request.url.pathname).toBe(path);
+    expect([...request.url.searchParams]).toEqual([['lang', 'en']]);
+    expect(Object.fromEntries(request.body ?? [])).toEqual(body);
+    expect(request.headers.get('Cookie')).toBe(`SessionID=${COOKIE_VALUE}`);
+    expect(request.headers.get('Content-Type')).toBe('application/x-www-form-urlencoded');
+    expect(request.init?.redirect).toBe('manual');
+  });
+
+  it.each([
+    ['nessun file', []],
+    ['sei file', ['A', 'B', 'C', 'D', 'E', 'F'].map((l) => `FS25_${l}.zip`)],
+    ['un file ripetuto', ['FS25_Uno.zip', 'FS25_Uno.zip']],
+    ['un nome con la barra', ['../FS25_Uno.zip']],
+    ['un DLC', ['pdlc_extra.dlc']],
+  ])('con %s non invia nulla (FORBIDDEN_REQUEST)', async (_case, bad) => {
+    const session = await newSession();
+    const fetchMock = fakeFetch(async () => new Response(GAME_PAGE));
+    const error = await expectControlError(
+      command(CONFIG, session, bad, { fetch: fetchMock }),
+      'FORBIDDEN_REQUEST',
+    );
+    expect(error.command).toBeNull();
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('restituisce lo stato HTTP e il solo percorso del rimando, come i comandi del server', async () => {
+    const session = await newSession();
+    const fetchMock = fakeFetch(
+      async () =>
+        new Response(null, {
+          status: 303,
+          headers: { Location: 'index.html?lang=en&x-status=-2' },
+        }),
+    );
+    await expect(command(CONFIG, session, files, { fetch: fetchMock })).resolves.toEqual({
+      status: 303,
+      redirectPath: '/index.html',
+      xStatus: '-2',
+    });
+  });
+
+  it('senza risposta entro il tempo delle mod dà TIMEOUT e non riprova', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    const session = await newSession();
+    const fetchMock = hangingFetch();
+    const pending = expectControlError(
+      command(CONFIG, session, files, { fetch: fetchMock }),
+      'TIMEOUT',
+    );
+    // Più largo di quello dei comandi del server: eliminare o spostare file può richiedere più tempo
+    expect(MOD_COMMAND_TIMEOUT_MS).toBeGreaterThan(GIANTS_TIMEOUT_MS);
+    await vi.advanceTimersByTimeAsync(MOD_COMMAND_TIMEOUT_MS);
+    await pending;
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('rifiuta la sessione con lo stato 401 e un errore 500 senza riprovare', async () => {
+    const session = await newSession();
+    await expectControlError(
+      command(CONFIG, session, files, {
+        fetch: fakeFetch(async () => new Response('x', { status: 401 })),
+      }),
+      'LOGIN_FAILED',
+    );
+    const fetchMock = fakeFetch(async () => new Response('x', { status: 500 }));
+    await expectControlError(command(CONFIG, session, files, { fetch: fetchMock }), 'HTTP_STATUS');
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('deleteMod', () => {
+  it.each([
+    [true, 'deleteactive'],
+    [false, 'deleteinactive'],
+  ])(
+    'con la mod attiva = %s invia POST /mods.html?lang=en con il solo pulsante %s',
+    async (active, field) => {
+      const session = await newSession();
+      const fetchMock = fakeFetch(async () => new Response(GAME_PAGE));
+      await deleteMod(CONFIG, session, 'FS25_Uno.zip', active, { fetch: fetchMock });
+
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+      const request = sent(fetchMock);
+      expect(request.method).toBe('POST');
+      expect(request.url.pathname).toBe('/mods.html');
+      expect([...request.url.searchParams]).toEqual([['lang', 'en']]);
+      expect([...(request.body ?? [])]).toEqual([[field, 'FS25_Uno.zip']]);
+      expect(request.headers.get('Cookie')).toBe(`SessionID=${COOKIE_VALUE}`);
+      expect(request.headers.get('Referer')).toBe(`${BASE}/mods.html?lang=en`);
+    },
+  );
+
+  it.each(['', '../FS25_Uno.zip', 'FS25 Uno.zip', 'pdlc_extra.dlc', 'FS25_Uno.zip&x=1'])(
+    'con il file «%s» non invia nulla (FORBIDDEN_REQUEST)',
+    async (file) => {
+      const session = await newSession();
+      const fetchMock = fakeFetch(async () => new Response(GAME_PAGE));
+      await expectControlError(
+        deleteMod(CONFIG, session, file, true, { fetch: fetchMock }),
+        'FORBIDDEN_REQUEST',
+      );
+      expect(fetchMock).not.toHaveBeenCalled();
+    },
+  );
 });

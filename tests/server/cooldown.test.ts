@@ -8,6 +8,7 @@ import {
   COOLDOWN_SEC,
   checkCooldown,
   cooldownCookie,
+  MOD_COOLDOWN,
 } from '../../server/auth/cooldown';
 import { createSessionToken } from '../../server/auth/session';
 
@@ -210,6 +211,54 @@ describe('cooldown dei comandi (D-112)', () => {
     const token = tokenOf(cooldownCookie(SECRET, NOW));
     const renamed = `${COMMAND_COOLDOWN.cookieName}=${token}`;
     expect(checkCooldown(commandRequest(renamed), SECRET, NOW + 1000, COMMAND_COOLDOWN)).toEqual({
+      allowed: true,
+    });
+  });
+});
+
+describe('cooldown delle mod (T-51, D-109, D-119)', () => {
+  const modRequest = (cookie?: string): Request => {
+    const headers = new Headers();
+    if (cookie !== undefined) headers.set('cookie', cookie);
+    return new Request('https://sito.example/api/mods/activate', { method: 'POST', headers });
+  };
+
+  it('ha un cookie e un percorso suoi: /api/mods, diverso da /api/server', () => {
+    expect(MOD_COOLDOWN.cookieName).not.toBe(COMMAND_COOLDOWN.cookieName);
+    expect(MOD_COOLDOWN.cookieName).not.toBe(ANALYSIS_COOLDOWN.cookieName);
+    expect(MOD_COOLDOWN.path).toBe('/api/mods');
+    const cookie = cooldownCookie(SECRET, NOW, MOD_COOLDOWN);
+    expect(cookie.startsWith(`${MOD_COOLDOWN.cookieName}=`)).toBe(true);
+    expect(cookie).toContain('Max-Age=60');
+    expect(cookie).toContain('Path=/api/mods;');
+    expect(cookie).toContain('HttpOnly');
+    expect(cookie).toContain('Secure');
+  });
+
+  it('dopo un’azione fa attendere 60 s e poi libera', () => {
+    const cookie = sentBack(cooldownCookie(SECRET, NOW, MOD_COOLDOWN));
+    expect(checkCooldown(modRequest(cookie), SECRET, NOW + 20_000, MOD_COOLDOWN)).toEqual({
+      allowed: false,
+      retryAfterSec: 40,
+    });
+    expect(checkCooldown(modRequest(cookie), SECRET, NOW + 60_000, MOD_COOLDOWN)).toEqual({
+      allowed: true,
+    });
+  });
+
+  it('non si mescola con i comandi del server né con l’analisi, nemmeno rinominando il cookie', () => {
+    const modCookie = sentBack(cooldownCookie(SECRET, NOW, MOD_COOLDOWN));
+    expect(checkCooldown(requestWith(modCookie), SECRET, NOW + 1000)).toEqual({ allowed: true });
+    expect(
+      checkCooldown(
+        modRequest(sentBack(cooldownCookie(SECRET, NOW, COMMAND_COOLDOWN))),
+        SECRET,
+        NOW + 1000,
+        MOD_COOLDOWN,
+      ),
+    ).toEqual({ allowed: true });
+    const renamed = `${MOD_COOLDOWN.cookieName}=${tokenOf(cooldownCookie(SECRET, NOW, COMMAND_COOLDOWN))}`;
+    expect(checkCooldown(modRequest(renamed), SECRET, NOW + 1000, MOD_COOLDOWN)).toEqual({
       allowed: true,
     });
   });
