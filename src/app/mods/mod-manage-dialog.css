@@ -1,0 +1,196 @@
+/* Il dialogo nativo sta fuori dal flusso (showModal): l'host non occupa spazio */
+:host {
+  display: block;
+}
+
+/* Stesso dialogo dei comandi del server: centrato, con il velo scuro dietro */
+.dialog {
+  width: min(28rem, calc(100% - 2 * var(--space-4)));
+  max-height: calc(100% - 2 * var(--space-4));
+  margin: auto;
+  padding: var(--space-5);
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface-raised);
+  color: var(--text);
+}
+
+.dialog::backdrop {
+  background: var(--scrim);
+  opacity: 0.62;
+}
+
+.dialog:focus {
+  outline: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .dialog[open] {
+    animation: appear var(--motion-medium2) var(--ease-emphasized-decelerate) both;
+  }
+}
+
+@keyframes appear {
+  from {
+    opacity: 0;
+    transform: scale(0.94);
+  }
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  color: var(--status-unreachable);
+}
+
+.head.ok {
+  color: var(--accent);
+}
+
+.title {
+  color: var(--text);
+  font: var(--type-section-title);
+}
+
+.body {
+  display: grid;
+  gap: var(--space-3);
+  margin-top: var(--space-4);
+  overflow-wrap: anywhere;
+}
+
+.muted {
+  color: var(--text-muted);
+  font: var(--type-support);
+}
+
+/* Le mod dell'azione, al massimo 5: titolo e nome tecnico */
+.mods {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: var(--space-3);
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  list-style: none;
+}
+
+.mod {
+  display: grid;
+  gap: 0;
+}
+
+.mod-title {
+  font: var(--type-item);
+}
+
+.mod-file {
+  color: var(--text-muted);
+  font: var(--type-support);
+}
+
+/* Le mod che il salvataggio usa: riquadro con icona e testo, il colore non è l'unico indicatore (P-08) */
+.warning {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  background: var(--bg);
+  border: 1px solid var(--status-starting);
+  border-left-width: 3px;
+  border-radius: var(--radius-sm);
+}
+
+.warning app-icon {
+  flex: none;
+  margin-top: 0.125rem;
+  color: var(--status-starting);
+}
+
+.warning-text {
+  display: grid;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.warning-mods {
+  display: grid;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  font: var(--type-label);
+  list-style: none;
+}
+
+.progress {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  margin-top: var(--space-5);
+}
+
+.btn.text {
+  border-color: transparent;
+}
+
+/* Elimina: piena, con il colore d'errore */
+.btn.filled-danger {
+  background: var(--status-unreachable);
+  border-color: var(--status-unreachable);
+  color: var(--bg);
+}
+
+/* Stessa forma dell'indicatore di caricamento dei comandi del server, che qui gira soltanto */
+.spinner {
+  flex: none;
+  width: 1.25rem;
+  height: 1.25rem;
+  background: var(--accent);
+  clip-path: polygon(
+    50% 0%,
+    59% 15%,
+    68% 18%,
+    85% 15%,
+    82% 32%,
+    85% 41%,
+    100% 50%,
+    85% 59%,
+    82% 68%,
+    85% 85%,
+    68% 82%,
+    59% 85%,
+    50% 100%,
+    41% 85%,
+    32% 82%,
+    15% 85%,
+    18% 68%,
+    15% 59%,
+    0% 50%,
+    15% 41%,
+    18% 32%,
+    15% 15%,
+    32% 18%,
+    41% 15%
+  );
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .spinner {
+    animation: spin 2.4s linear infinite;
+  }
+}
+
+@keyframes spin {
+  to {
+    rotate: 360deg;
+  }
+}

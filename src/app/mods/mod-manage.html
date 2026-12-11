@@ -1,0 +1,147 @@
+<!-- 1B: la stessa lista, letta da GIANTS. 2A: una lista sola con i chip Tutte/Attive/Non attive e la barra delle azioni -->
+<app-panel heading="Gestione delle mod">
+  @if (readAt(); as at) {
+  <span panel-subtitle class="read-at">
+    {{ at }} ·
+    <button type="button" class="link" [disabled]="loading()" (click)="reload()">
+      {{ loading() ? 'Aggiorno…' : 'Aggiorna' }}
+    </button>
+  </span>
+  }
+  <button panel-actions type="button" class="btn" (click)="finish()">Fine</button>
+
+  @if (error(); as text) {
+  <div class="error">
+    <p role="alert">
+      <app-icon name="alert" />
+      <span>{{ text }}</span>
+    </p>
+    <button type="button" class="btn" [disabled]="loading()" (click)="reload()">
+      {{ loading() ? 'Nuovo tentativo…' : 'Riprova' }}
+    </button>
+  </div>
+  } @if (blockedText(); as text) {
+  <p class="note">
+    <app-icon name="alert" />
+    <span>{{ text }}</span>
+  </p>
+  } @else if (cooldownSec() > 0) {
+  <!-- Il conto alla rovescia non è una regione «live»: ogni secondo sarebbe un annuncio -->
+  <p class="note muted">
+    Dopo ogni modifica si aspetta un minuto: la prossima è possibile tra {{ cooldownSec() }} s.
+  </p>
+  } @if (savegameUnknown(); as text) {
+  <p class="note">
+    <app-icon name="alert" />
+    <span>{{ text }}</span>
+  </p>
+  } @if (loaded()) {
+  <div class="controls">
+    <app-search-field
+      fieldId="mod-manage-search"
+      label="Cerca per titolo o nome tecnico"
+      [value]="query()"
+      (valueChange)="query.set($event)"
+    />
+    <app-filter-chips
+      legend="Stato"
+      name="mod-manage-status"
+      [options]="filterOptions()"
+      [selected]="filter()"
+      (selectedChange)="filter.set($event)"
+    />
+  </div>
+  } @if (!loaded() && loading()) {
+  <p class="summary empty" role="status" aria-busy="true">
+    Leggo l’elenco da GIANTS: può richiedere qualche secondo.
+  </p>
+  } @else if (loaded()) { @if (message(); as text) {
+  <p class="summary empty" role="status">{{ text }}</p>
+  } @else {
+  <!-- Una sola regione «status»: chi usa uno screen reader sente quante mod restano dopo la ricerca -->
+  <p class="summary" role="status">{{ summary() }}</p>
+  } }
+
+  <ul class="list" aria-label="Mod del server">
+    @for (row of visibleRows(); track row.mod.file) {
+    <li class="item" [class.locked]="row.locked">
+      <label class="check">
+        <input
+          type="checkbox"
+          [checked]="isSelected(row)"
+          [disabled]="isCheckDisabled(row)"
+          [attr.aria-label]="'Scegli ' + row.mod.title"
+          (change)="toggle(row)"
+        />
+      </label>
+      <div class="info">
+        <div class="main">
+          <span class="title">{{ row.mod.title }}</span>
+          <span class="badge" [class.on]="row.mod.active">
+            {{ row.mod.active ? 'Attiva' : 'Non attiva' }}
+          </span>
+          @if (row.inSavegame) {
+          <span class="badge save">Nel salvataggio</span>
+          } @if (!row.mod.modHub) {
+          <span class="badge">Non da ModHub</span>
+          } @if (row.mod.issues > 0) {
+          <span class="badge warn">
+            {{ row.mod.issues === 1 ? '1 problema' : row.mod.issues + ' problemi' }}
+          </span>
+          }
+        </div>
+        <span class="file">{{ row.mod.file }}</span>
+        <span class="sub">{{ row.mod.author }} · v{{ row.mod.version }} · {{ row.mod.size }}</span>
+        @if (row.neededText; as text) {
+        <span class="needed">
+          <app-icon name="lock" />
+          <span>{{ text }}</span>
+        </span>
+        }
+      </div>
+      <button
+        type="button"
+        class="icon-button"
+        [attr.aria-disabled]="row.needed || !actionsEnabled() ? 'true' : null"
+        [attr.aria-label]="deleteName(row)"
+        (click)="askDelete(row)"
+      >
+        <app-icon name="trash" />
+      </button>
+    </li>
+    }
+  </ul>
+
+  @if (selectedCount() > 0) {
+  <!-- 2A: barra in fondo, sempre in vista mentre si scorre la lista -->
+  <div class="bar" role="region" aria-label="Azioni sulle mod scelte">
+    <p class="bar-count">
+      {{ selectedCount() === 1 ? '1 scelta' : selectedCount() + ' scelte' }} (max {{ maxMods }})
+    </p>
+    <div class="bar-actions">
+      <button type="button" class="btn" (click)="clearSelection()">Deseleziona</button>
+      @if (toDeactivate() > 0) {
+      <button
+        type="button"
+        class="btn"
+        [attr.aria-disabled]="actionsEnabled() ? null : 'true'"
+        (click)="ask('deactivate')"
+      >
+        {{ actionLabel('deactivate') }}
+      </button>
+      } @if (toActivate() > 0) {
+      <button
+        type="button"
+        class="btn btn-primary"
+        [attr.aria-disabled]="actionsEnabled() ? null : 'true'"
+        (click)="ask('activate')"
+      >
+        {{ actionLabel('activate') }}
+      </button>
+      }
+    </div>
+  </div>
+  }
+</app-panel>
+
+<app-mod-manage-dialog [stopped]="availability().kind === 'ready'" />

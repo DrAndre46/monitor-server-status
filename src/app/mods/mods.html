@@ -11,13 +11,19 @@
   (moved)="tabBar.showMotion($event)"
 >
   <div id="mod-panel-elenco" role="tabpanel" aria-labelledby="mod-tab-elenco" tabindex="0">
+    @if (manage.managing()) {
+    <app-mod-manage [availability]="availability()" />
+    } @else {
     <app-mod-table
       [mods]="mods()"
       [analysis]="analysis()"
       [error]="error()"
       [loading]="loading()"
+      [manage]="availability()"
       (retry)="load()"
+      (manageStart)="manage.open()"
     />
+    }
   </div>
 
   <div id="mod-panel-problemi" role="tabpanel" aria-labelledby="mod-tab-problemi" tabindex="0">

@@ -2,6 +2,8 @@
   <!-- Ora della lettura sotto il titolo (R-05, D-99) -->
   @if (readAt(); as at) {
   <span panel-subtitle class="read-at">{{ at }}</span>
+  } @if (manage().kind === 'ready') {
+  <button panel-actions type="button" class="btn" (click)="manageStart.emit()">Gestisci</button>
   } @if (error(); as text) {
   <div class="error">
     <p role="alert">
@@ -12,6 +14,11 @@
       {{ loading() ? 'Nuovo tentativo…' : 'Riprova' }}
     </button>
   </div>
+  }
+
+  <!-- 4A: se le mod non si possono cambiare ora, il motivo scritto al posto del pulsante -->
+  @if (manageNote(); as text) {
+  <p class="manage-note">{{ text }}</p>
   }
 
   <div class="controls">

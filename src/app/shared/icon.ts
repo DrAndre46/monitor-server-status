@@ -40,6 +40,9 @@ export const ICONS = {
   alert: ['M12 3.5l9.5 16.5h-19z', 'M12 10v4.5', 'M12 17.5v0.01'],
   check: ['M5 12.5l4.5 4.5L19 7.5'],
   search: ['M10.5 4a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13z', 'M15.5 15.5L20 20'],
+  // Gestione delle mod (T-51): elimina e mod richiesta da altre mod
+  trash: ['M4 7h16', 'M9 7V4h6v3', 'M6 7l1 13h10l1-13', 'M10 11v5', 'M14 11v5'],
+  lock: ['M6 11h12v9H6z', 'M8.5 11V8a3.5 3.5 0 0 1 7 0v3', 'M12 15v2'],
 } as const satisfies Record<string, readonly string[]>;
 
 export type IconName = keyof typeof ICONS;

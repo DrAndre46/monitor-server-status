@@ -1,0 +1,250 @@
+/* Come l'elenco delle mod: min-width: 0 lascia stringere il pannello, un nome lungo non allarga la pagina (R-06) */
+:host {
+  display: block;
+  min-width: 0;
+}
+
+.read-at {
+  display: block;
+  color: var(--text-muted);
+  font: var(--type-support);
+}
+
+/* «Aggiorna» come un link di testo: la zona di tocco arriva a 44 px senza allargare la riga */
+.link {
+  position: relative;
+  padding: 0;
+  background: none;
+  border: 0;
+  color: var(--accent);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.link::after {
+  content: '';
+  position: absolute;
+  inset: -0.75rem -0.5rem;
+}
+
+.link:disabled {
+  color: var(--text-muted);
+  text-decoration: none;
+  cursor: default;
+}
+
+/* L'errore ha icona e testo: il colore non è l'unico indicatore (P-08) */
+.error {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-3);
+}
+
+.error p {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  color: var(--status-unreachable);
+}
+
+.error app-icon {
+  flex: none;
+  margin-top: 0.125rem;
+}
+
+/* Avviso con icona e testo; il testo resta del colore normale, per il contrasto (P-08) */
+.note {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  background: var(--surface-raised);
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--status-starting);
+  border-radius: var(--radius-sm);
+}
+
+.note app-icon {
+  flex: none;
+  margin-top: 0.125rem;
+  color: var(--status-starting);
+}
+
+.note.muted {
+  border-left-color: var(--border);
+  color: var(--text-muted);
+  font: var(--type-support);
+  font-variant-numeric: tabular-nums;
+}
+
+.controls {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.summary {
+  color: var(--text-muted);
+  font: var(--type-support);
+}
+
+.summary.empty {
+  font: var(--type-body);
+}
+
+.list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Casella, informazioni e cestino: tre colonne. Le informazioni vanno a capo, non escono dal pannello */
+.item {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: start;
+  gap: var(--space-2);
+  padding: var(--space-2) 0;
+  border-top: 1px solid var(--border);
+}
+
+.item:first-child {
+  border-top: 0;
+}
+
+/* Zona di tocco di 44 px attorno alla casella (D-97) */
+.check {
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  cursor: pointer;
+}
+
+.check input {
+  width: 1.25rem;
+  height: 1.25rem;
+  margin: 0;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+
+.check input:disabled {
+  cursor: not-allowed;
+}
+
+.info {
+  display: grid;
+  gap: var(--space-1);
+  min-width: 0;
+  padding-top: var(--space-2);
+}
+
+.main {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-1) var(--space-2);
+}
+
+.title {
+  font: var(--type-item);
+  overflow-wrap: anywhere;
+}
+
+.file,
+.sub {
+  color: var(--text-muted);
+  font: var(--type-support);
+  overflow-wrap: anywhere;
+}
+
+/* Lo stato e le etichette hanno sempre il testo: la mod attiva ha anche il riempimento (P-08) */
+.badge {
+  flex: none;
+}
+
+.badge.on {
+  background: var(--secondary-container);
+  border-color: transparent;
+  color: var(--on-secondary-container);
+}
+
+.badge.save,
+.badge.warn {
+  border-color: var(--status-starting);
+}
+
+.needed {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-1);
+  color: var(--text-muted);
+  font: var(--type-support);
+  overflow-wrap: anywhere;
+}
+
+.needed app-icon {
+  flex: none;
+  margin-top: 0.125rem;
+}
+
+/* Cestino: 44 px di zona di tocco. Spento resta visibile e grigio, e non fa nulla (aria-disabled) */
+.icon-button {
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  border-radius: 50%;
+  color: var(--status-unreachable);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.icon-button:hover:not([aria-disabled='true']) {
+  background: var(--surface-raised);
+}
+
+.icon-button[aria-disabled='true'] {
+  color: var(--text-muted);
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* 2A: la barra delle azioni resta in fondo alla finestra mentre si scorre la lista */
+.bar {
+  position: sticky;
+  bottom: var(--space-3);
+  z-index: 1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-3);
+  padding: var(--space-3);
+  /* Sul fondo della pagina, non sul grigio dei pannelli: un pulsante spento (grigio) resta visibile */
+  background: var(--bg);
+  border: 1px solid var(--outline);
+  border-radius: var(--radius);
+}
+
+.bar-count {
+  font: var(--type-label);
+}
+
+.bar-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+/* Le cifre della stessa larghezza: i secondi dell'attesa non fanno ballare i pulsanti. Niente a capo */
+.bar-actions .btn {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}

@@ -15,11 +15,15 @@ import { TimeoutError, timeout, type Subscription } from 'rxjs';
 import type { ModsResponse } from '../../../shared/api-types';
 import { AnalysisStore } from '../core/analysis-store';
 import { readApiMessage } from '../core/auth';
+import { ModManageStore } from '../core/mod-manage-store';
+import { StatusStore } from '../core/status-store';
 import { formatTime } from '../shared/format';
 import { Panel } from '../shared/panel';
 import { ModConflicts } from './mod-conflicts';
 import { ModDiscarded } from './mod-discarded';
 import { ModIssues } from './mod-issues';
+import { ModManage } from './mod-manage';
+import { manageAvailability } from './mod-manage-view';
 import { ModTable, NO_ANALYSIS } from './mod-table';
 import { ModTabs, TAB_ORDER, type ModsTab, type TabItem } from './mod-tabs';
 import { issueRows } from './mod-view';
@@ -51,6 +55,8 @@ function errorMessage(error: unknown): string {
  * tre schede rimandano alla Home. La scheda aperta sta nell'indirizzo (`/mod?scheda=problemi`, D-100): tornando
  * indietro o ricaricando si resta lì, mentre dal menu si apre «Elenco». Le sezioni scorrono affiancate
  * (TabPager, D-103).
+ * Nella scheda «Elenco» il pulsante «Gestisci» sostituisce la tabella con la gestione delle mod, letta da GIANTS
+ * (T-51, R-45): c'è solo sul sito di produzione e a partita ferma, altrimenti la tabella dice perché non c'è (4A).
  * Chiede `/api/mods` una volta all'apertura, solo con la scheda visibile, senza polling: le mod cambiano
  * solo al riavvio del server (D-77, R-04). Le liste leggono l'analisi dallo store e non fanno richieste (D-82).
  */
@@ -60,6 +66,7 @@ function errorMessage(error: unknown): string {
     ModConflicts,
     ModDiscarded,
     ModIssues,
+    ModManage,
     ModTable,
     ModTabs,
     NgTemplateOutlet,
@@ -83,6 +90,13 @@ export class Mods {
   // Ultima analisi del log, fatta dalla Home (T-23): problemi, conflitti, non caricate e scartate vengono da lì (D-77)
   protected readonly analysis = inject(AnalysisStore).analysis;
   protected readonly noAnalysis = NO_ANALYSIS;
+  protected readonly manage = inject(ModManageStore);
+  private readonly status = inject(StatusStore);
+
+  // «Gestisci» dipende dallo stato del server: ferma e dato fresco, e solo dove i comandi sono accesi (R-45, 4A)
+  protected readonly availability = computed(() =>
+    manageAvailability(this.status.status(), this.status.isStale()),
+  );
   protected readonly order = TAB_ORDER;
 
   /** «Analisi del log delle 21:08 · log_….txt»: l'ora dell'ultimo dato è sempre in vista (R-05, P-09). */

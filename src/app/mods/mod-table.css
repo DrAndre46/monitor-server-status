@@ -34,6 +34,11 @@
   margin-top: 0.125rem;
 }
 
+.manage-note {
+  color: var(--text-muted);
+  font: var(--type-support);
+}
+
 .controls {
   display: grid;
   gap: var(--space-3);

@@ -4,9 +4,20 @@ import { signal } from '@angular/core';
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { LogAnalysis, ModsResponse } from '../../../shared/api-types';
+import type {
+  LogAnalysis,
+  ModsResponse,
+  ServerState,
+  StatusResponse,
+} from '../../../shared/api-types';
 import { AnalysisStore } from '../core/analysis-store';
 import { conflict, report, sampleAnalysis } from '../core/analysis.testing';
+import {
+  fakeModManageStore,
+  provideFakeModManageStore,
+  type FakeModManageStore,
+} from '../core/mod-manage-store.testing';
+import { StatusStore } from '../core/status-store';
 import { Mods, MODS_TIMEOUT_MS } from './mods';
 
 const MODS_URL = '/api/mods';
@@ -29,6 +40,25 @@ const MODS: ModsResponse = {
 // AnalysisStore finto: la pagina legge solo `analysis`, che in produzione viene dalla Home (T-23)
 const analysis = signal<LogAnalysis | null>(null);
 
+// Stato del server finto: la pagina legge solo `status` e `isStale` per decidere se offrire «Gestisci» (T-51)
+const status = signal<StatusResponse | null>(null);
+const stale = signal(false);
+
+function serverStatus(state: ServerState, commandsEnabled = true): StatusResponse {
+  return {
+    state,
+    checkedAt: new Date(2026, 11, 11, 17, 0).toISOString(),
+    server: null,
+    players: [],
+    activeModCount: 1,
+    ping: null,
+    startup: null,
+    runningSince: null,
+    notes: [],
+    commandsEnabled,
+  };
+}
+
 // jsdom non cambia mai la visibilità della scheda: la si imposta a mano e si avvisa come il browser
 let visibility: DocumentVisibilityState = 'visible';
 
@@ -39,6 +69,7 @@ function setVisibility(state: DocumentVisibilityState): void {
 
 describe('Mods', () => {
   let http: HttpTestingController;
+  let manage: FakeModManageStore;
 
   beforeEach(() => {
     visibility = 'visible';
@@ -47,6 +78,9 @@ describe('Mods', () => {
       get: () => visibility,
     });
     analysis.set(null);
+    status.set(null);
+    stale.set(false);
+    manage = fakeModManageStore();
     TestBed.configureTestingModule({
       providers: [
         provideHttpClient(),
@@ -54,6 +88,8 @@ describe('Mods', () => {
         // I link al Log e alla Home (RouterLink) hanno bisogno del router
         provideRouter([]),
         { provide: AnalysisStore, useValue: { analysis } },
+        { provide: StatusStore, useValue: { status, isStale: stale } },
+        provideFakeModManageStore(manage),
       ],
     });
     http = TestBed.inject(HttpTestingController);
@@ -394,5 +430,91 @@ describe('Mods', () => {
     fixture.destroy();
 
     expect(request.cancelled).toBe(true);
+  });
+
+  describe('Gestisci (T-51)', () => {
+    async function open(): Promise<ComponentFixture<Mods>> {
+      const fixture = TestBed.createComponent(Mods);
+      http.expectOne(MODS_URL).flush(MODS);
+      await fixture.whenStable();
+      return fixture;
+    }
+
+    const manageButton = (fixture: ComponentFixture<Mods>): HTMLButtonElement | undefined =>
+      Array.from(root(fixture).querySelectorAll<HTMLButtonElement>('app-mod-table button')).find(
+        (button) => button.textContent?.trim() === 'Gestisci',
+      );
+
+    const note = (fixture: ComponentFixture<Mods>): string | undefined =>
+      root(fixture).querySelector('app-mod-table .manage-note')?.textContent?.trim();
+
+    it('a partita ferma in produzione c’è «Gestisci» e apre la gestione', async () => {
+      status.set(serverStatus('FERMA'));
+      const fixture = await open();
+
+      expect(note(fixture)).toBeUndefined();
+      manageButton(fixture)?.click();
+
+      expect(manage.open).toHaveBeenCalledOnce();
+    });
+
+    it('con la gestione aperta al posto della tabella c’è la gestione (1B)', async () => {
+      status.set(serverStatus('FERMA'));
+      manage.managing.set(true);
+      const fixture = await open();
+
+      expect(root(fixture).querySelector('app-mod-manage')).not.toBeNull();
+      expect(root(fixture).querySelector('app-mod-table')).toBeNull();
+    });
+
+    it('«Fine» riporta alla tabella (1B)', async () => {
+      status.set(serverStatus('FERMA'));
+      manage.managing.set(true);
+      const fixture = await open();
+
+      manage.managing.set(false);
+      await fixture.whenStable();
+
+      expect(root(fixture).querySelector('app-mod-manage')).toBeNull();
+      expect(root(fixture).querySelector('app-mod-table')).not.toBeNull();
+    });
+
+    it('a partita in corso niente pulsante: c’è il motivo scritto (4A)', async () => {
+      status.set(serverStatus('IN_GIOCO'));
+      const fixture = await open();
+
+      expect(manageButton(fixture)).toBeUndefined();
+      expect(note(fixture)).toBe('Le mod si cambiano a partita ferma: ferma prima la partita.');
+    });
+
+    it('con il server irraggiungibile o in avvio dice perché (4A)', async () => {
+      status.set(serverStatus('IRRAGGIUNGIBILE'));
+      const fixture = await open();
+      expect(note(fixture)).toBe('Il server non risponde: nessuna modifica alle mod.');
+
+      status.set(serverStatus('IN_AVVIO'));
+      await fixture.whenStable();
+      expect(note(fixture)).toBe('La partita si sta avviando: le mod si cambiano a partita ferma.');
+    });
+
+    it('con lo stato vecchio non si offre la gestione e lo si dice (R-05, P-09)', async () => {
+      status.set(serverStatus('FERMA'));
+      stale.set(true);
+      const fixture = await open();
+
+      expect(manageButton(fixture)).toBeUndefined();
+      expect(note(fixture)).toBe('Nessuna modifica alle mod su dati non aggiornati.');
+    });
+
+    it('fuori dalla produzione e senza stato non c’è né pulsante né nota (D-110)', async () => {
+      const fixture = await open();
+      expect(manageButton(fixture)).toBeUndefined();
+      expect(note(fixture)).toBeUndefined();
+
+      status.set(serverStatus('FERMA', false));
+      await fixture.whenStable();
+      expect(manageButton(fixture)).toBeUndefined();
+      expect(note(fixture)).toBeUndefined();
+    });
   });
 });

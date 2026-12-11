@@ -5,6 +5,7 @@ import { normalizeSearch } from '../shared/format';
 import { Icon } from '../shared/icon';
 import { Panel } from '../shared/panel';
 import { SearchField } from '../shared/search-field';
+import type { ManageAvailability } from './mod-manage-view';
 import { searchRows } from './mod-view';
 
 /** Stati del filtro (R-30): le attive vengono dal feed, le altre due dall'analisi del log (R-32). */
@@ -64,6 +65,7 @@ function reportRows(analysis: LogAnalysis | null, status: ModReport['status']): 
  * Tabella delle mod con ricerca per titolo o nome tecnico e filtro per stato (R-30, 02-design.md §9.2).
  * Le attive arrivano da `/api/mods`; non caricate e scartate dall'analisi del log (R-32, T-22).
  * Sotto i 600 px ogni riga diventa un blocco, senza scroll orizzontale (D-77, R-06).
+ * Con il sito di produzione e la partita ferma ha anche «Gestisci», che apre la gestione delle mod (T-51, 1B).
  */
 @Component({
   selector: 'app-mod-table',
@@ -82,6 +84,16 @@ export class ModTable {
   readonly loading = input(false);
   /** Emesso da «Riprova». */
   readonly retry = output();
+  /** «Gestisci» (T-51, scelta 4A): il pulsante, il motivo per cui non c'è, o niente. */
+  readonly manage = input<ManageAvailability>({ kind: 'hidden' });
+  /** Emesso da «Gestisci». */
+  readonly manageStart = output();
+
+  /** Il motivo per cui «Gestisci» non c'è, scritto nel pannello; null se c'è il pulsante o non c'è nulla da dire. */
+  protected readonly manageNote = computed(() => {
+    const manage = this.manage();
+    return manage.kind === 'blocked' ? manage.text : null;
+  });
 
   protected readonly filter = signal<ModStatusFilter>('attive');
   protected readonly query = signal('');

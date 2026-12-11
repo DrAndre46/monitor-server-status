@@ -1,6 +1,7 @@
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import { describe, expect, it } from 'vitest';
 import type { LogAnalysis, ModInfo, ModReport, ModsResponse } from '../../../shared/api-types';
+import type { ManageAvailability } from './mod-manage-view';
 import { ModTable, NO_ANALYSIS } from './mod-table';
 
 // Mod inventate, mai quelle del server vero (P-06)
@@ -71,6 +72,7 @@ interface Inputs {
   analysis?: LogAnalysis | null;
   error?: string | null;
   loading?: boolean;
+  manage?: ManageAvailability;
 }
 
 async function render(inputs: Inputs = {}): Promise<ComponentFixture<ModTable>> {
@@ -79,6 +81,7 @@ async function render(inputs: Inputs = {}): Promise<ComponentFixture<ModTable>> 
   fixture.componentRef.setInput('analysis', inputs.analysis ?? null);
   fixture.componentRef.setInput('error', inputs.error ?? null);
   fixture.componentRef.setInput('loading', inputs.loading ?? false);
+  fixture.componentRef.setInput('manage', inputs.manage ?? { kind: 'hidden' });
   await fixture.whenStable();
   return fixture;
 }
@@ -351,5 +354,44 @@ describe('ModTable', () => {
 
       expect(root(fixture).querySelector('[role="alert"]')).toBeNull();
     });
+  });
+});
+
+describe('ModTable: «Gestisci» (T-51, scelte 1B e 4A)', () => {
+  const manageButton = (fixture: ComponentFixture<ModTable>): HTMLButtonElement | undefined =>
+    Array.from(root(fixture).querySelectorAll<HTMLButtonElement>('button')).find(
+      (button) => text(button) === 'Gestisci',
+    );
+  const note = (fixture: ComponentFixture<ModTable>): string =>
+    text(root(fixture).querySelector('.manage-note'));
+
+  it('con la gestione disponibile c’è il pulsante e nessuna nota; il clic lo comunica', async () => {
+    const fixture = await render({ manage: { kind: 'ready' } });
+    let started = 0;
+    fixture.componentInstance.manageStart.subscribe(() => started++);
+
+    expect(note(fixture)).toBe('');
+    manageButton(fixture)?.click();
+
+    expect(started).toBe(1);
+  });
+
+  it('se non si può, niente pulsante e il motivo scritto nel pannello', async () => {
+    const fixture = await render({
+      manage: {
+        kind: 'blocked',
+        text: 'Le mod si cambiano a partita ferma: ferma prima la partita.',
+      },
+    });
+
+    expect(manageButton(fixture)).toBeUndefined();
+    expect(note(fixture)).toBe('Le mod si cambiano a partita ferma: ferma prima la partita.');
+  });
+
+  it('se la gestione non esiste (sito non di produzione) non c’è né pulsante né nota', async () => {
+    const fixture = await render();
+
+    expect(manageButton(fixture)).toBeUndefined();
+    expect(note(fixture)).toBe('');
   });
 });

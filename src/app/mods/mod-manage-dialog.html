@@ -1,0 +1,87 @@
+<!-- 3A: dialogo centrato, come quello dei comandi del server. Resta aperto fino all'esito: conferma → invio → fatto o errore -->
+<dialog
+  #dialog
+  class="dialog"
+  tabindex="-1"
+  aria-labelledby="mod-manage-dialog-title"
+  aria-describedby="mod-manage-dialog-body"
+  (cancel)="onCancel($event)"
+>
+  @if (view(); as current) { @if (dialogState(); as state) {
+  <div class="head" [class.ok]="current.tone === 'ok'">
+    <app-icon [name]="current.icon" />
+    <h2 id="mod-manage-dialog-title" class="title">{{ current.title }}</h2>
+  </div>
+
+  <div id="mod-manage-dialog-body" class="body" aria-live="polite">
+    @switch (current.phase) { @case ('confirm') {
+    <ul class="mods">
+      @for (mod of state.mods; track mod.file) {
+      <li class="mod">
+        <span class="mod-title">{{ mod.title }}</span>
+        <span class="mod-file">{{ mod.file }}</span>
+      </li>
+      }
+    </ul>
+    <p>
+      @if (stopped()) { Nessun giocatore online: la partita è ferma. } @else { La partita non
+      risulta ferma: il sito rifiuterà la modifica. }
+    </p>
+    @if (warning(); as text) {
+    <!-- Le mod che il salvataggio usa: evidenziate, con icona e testo (P-08) -->
+    <div class="warning">
+      <app-icon name="alert" />
+      <div class="warning-text">
+        <p>{{ text }}</p>
+        <ul class="warning-mods">
+          @for (file of savegameNames(); track file) {
+          <li>{{ file }}</li>
+          }
+        </ul>
+      </div>
+    </div>
+    } @else if (!state.savegameKnown && state.action !== 'activate') {
+    <!-- Salvataggio non letto: non si sa, e lo si dice (P-09) -->
+    <p class="muted">
+      Non so se il salvataggio usa queste mod: non è stato letto. Se le usa, i veicoli e gli oggetti
+      che le usano spariscono dalla partita.
+    </p>
+    } @if (state.action === 'delete') {
+    <p class="muted">Il file sparisce dal server e non si può recuperare.</p>
+    }
+    <p class="muted">Dopo la conferma rileggo l’elenco da GIANTS e ti dico com’è andata.</p>
+    } @case ('sending') {
+    <p class="progress">
+      <span class="spinner" aria-hidden="true"></span>Invio a GIANTS e controllo dell’esito…
+    </p>
+    <p class="muted">Può richiedere un minuto. Non chiudere la pagina.</p>
+    } @case ('done') {
+    <p>{{ done() }}</p>
+    } @case ('failed') {
+    <p>{{ state.message }}</p>
+    @if (state.notSent) {
+    <p class="muted">Nessuna modifica è stata inviata.</p>
+    } @if (cooldownSec() > 0) {
+    <p class="muted">Non riprovo da solo: potrai riprovare tra {{ cooldownSec() }} secondi.</p>
+    } } }
+  </div>
+
+  @if (current.phase === 'confirm') {
+  <div class="actions">
+    <button class="btn text" type="button" data-autofocus (click)="close()">Annulla</button>
+    <button
+      class="btn"
+      [class.filled-danger]="current.tone === 'danger'"
+      [class.btn-primary]="current.tone === 'ok'"
+      type="button"
+      (click)="confirm()"
+    >
+      {{ current.confirmLabel }}
+    </button>
+  </div>
+  } @else if (current.phase !== 'sending') {
+  <div class="actions">
+    <button class="btn btn-primary" type="button" data-autofocus (click)="close()">Chiudi</button>
+  </div>
+  } } }
+</dialog>
