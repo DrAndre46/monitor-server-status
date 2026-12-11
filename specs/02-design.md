@@ -291,7 +291,7 @@ Obiettivo: il minor numero di chiamate. Nel caso normale bastano feed e ping, in
      ├─ numUsed ≥ 1 → IN_GIOCO
      └─ numUsed = 0 → IN_ATTESA (nota: "tempo di gioco in pausa")
 3. Feed non risponde (timeout, rete) → IRRAGGIUNGIBILE
-4. Feed risponde, ma senza partita (formato DA VERIFICARE, V-1)
+4. Feed risponde, ma senza partita (forma verificata l'11/12, V-1: `<Server>` senza attributi, otto slot vuoti, nessuna mod)
      → login GIANTS e lettura della pagina dei log (§6.4)
      ├─ log più recente in scrittura (logActive = 1) e senza "Entered Gameplay" → IN_AVVIO (+ avanzamento)
      └─ altrimenti → FERMA
@@ -506,7 +506,7 @@ Senza storage condiviso [D-08] un contatore lato server non è affidabile. Per q
 |---|---|---|
 | `stopServer` | `index.html?lang=en`: `stop_server=Stop` | ferma la partita [R-44] |
 | `restartServer` | `index.html?lang=en`: `restart_server=Restart` | riavvia la partita [R-44] |
-| `startServer` | `index.html?lang=en`: i campi del form letti dalla pagina (`savegame`, `map_start`, `initialMoney`, `initialLoan`, `economicDifficulty`, `mp_language`, `auto_save_interval`, `stats_interval`, `pause_game_if_empty`, `crossplay_allowed`) rimandati invariati, poi `start_server=Start`. Come il browser: del menu vale l'opzione scelta, la casella parte solo se segnata, e `map_start`, `initialMoney`, `initialLoan`, `economicDifficulty` solo su uno slot vuoto («SAVEGAME n - Empty»). Ogni nome ha un modello stretto per il valore; un nome fuori lista, mancante o doppio, o un valore fuori modello, non parte (V-14, D-115) | avvia la partita [R-44] |
+| `startServer` | `index.html?lang=en`: i campi del form letti dalla pagina (`game_name`, `admin_password`, `game_password`, `savegame`, `map_start`, `initialMoney`, `initialLoan`, `economicDifficulty`, `mp_language`, `auto_save_interval`, `stats_interval`, `pause_game_if_empty`, `crossplay_allowed`) rimandati invariati, poi `start_server=Start`. Come il browser: del menu vale l'opzione scelta, la casella parte solo se segnata, e `map_start`, `initialMoney`, `initialLoan`, `economicDifficulty` solo su uno slot vuoto («SAVEGAME n - Empty»). Ogni nome ha un modello stretto per il valore (nome della partita 1–100 caratteri, password 0–100, senza caratteri di controllo); un nome fuori lista, mancante o doppio, o un valore fuori modello, non parte. Nome e password della partita si rimandano com'erano e non escono mai da `startServer` (V-14, D-115, D-116) | avvia la partita [R-44] |
 | `activateMods` | `index.html?lang=en`: `modactivate_<file>` per ogni mod (al massimo 5) e `activate_mods` | attiva [R-45] |
 | `deactivateMods` | `index.html?lang=en`: `moddeactivate_<file>` per ogni mod (al massimo 5) e `deactivate_mods` | disattiva [R-45] |
 | `deleteMod` | `mods.html?lang=en`: `deleteactive=<file>` oppure `deleteinactive=<file>` | elimina [R-45] |
