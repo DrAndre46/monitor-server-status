@@ -55,6 +55,9 @@ const GAME_PAGE =
 
 // Campi di Avvia come li legge `parseHomePage` dal fixture a partita ferma con lo slot 1 (T-50)
 const START_FIELDS = [
+  ['game_name', 'Partita di prova'],
+  ['admin_password', 'finta-admin-1'],
+  ['game_password', 'finta-gioco-2'],
   ['savegame', '1'],
   ['mp_language', 'it'],
   ['auto_save_interval', '20'],
@@ -307,7 +310,7 @@ describe('assertAllowedCommand: la lista chiusa', () => {
     ],
     [
       'Avvia con un campo sconosciuto',
-      { method: 'POST', url: index(), body: form({ ...START_BODY, game_name: 'x' }) },
+      { method: 'POST', url: index(), body: form({ ...START_BODY, server_note: 'x' }) },
     ],
     [
       'Avvia con il pulsante Save',

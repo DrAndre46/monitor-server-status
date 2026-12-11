@@ -190,8 +190,15 @@ const SAVEGAME_XML = readFileSync(`${fixtures}/careerSavegame.xml`);
 // Pagina iniziale dell'interfaccia GIANTS a partita ferma (con il modulo di avvio) e in corso (T-50)
 const HOME_STOPPED = readFileSync(`${fixtures}/game-page-stopped.html`);
 const HOME_RUNNING = readFileSync(`${fixtures}/game-page-running.html`);
-// Forma del feed senza partita DA VERIFICARE (V-1): nome e mappa vuoti (§4.1, D-51)
-const FEED_NO_GAME = '<Server name="" mapName="" version="1.0.0.0"/>';
+// Nome e password della partita stanno nel form della pagina e Avvia li rimanda a GIANTS: nel sito non devono
+// finire in nessuna risposta né in nessun log (valori finti, quelli del fixture)
+const PAGE_SECRETS = {
+  GAME_NAME_DELLA_PAGINA: 'Partita di prova',
+  ADMIN_PASSWORD_DELLA_PAGINA: 'finta-admin-1',
+  GAME_PASSWORD_DELLA_PAGINA: 'finta-gioco-2',
+};
+// Il feed vero a partita ferma (11/12, V-1): nessun attributo, otto slot vuoti e nessuna mod
+const FEED_NO_GAME = readFileSync(`${fixtures}/feed-fermo.xml`, 'utf8');
 // Immagine minima che inizia con la firma di un JPG (FF D8 FF): il resto non conta per il proxy
 const JPEG = new Uint8Array([
   0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46, 0x49, 0x46, 0xff, 0xd9,
@@ -356,6 +363,10 @@ const sessionToken = createSessionToken(ENV['AUTH_USER'] ?? '', ENV['SESSION_SEC
 const cooldownCookieValue = cooldownCookie(ENV['SESSION_SECRET'] ?? '').split(';')[0] ?? '';
 const commandCooldownValue =
   cooldownCookie(ENV['SESSION_SECRET'] ?? '', Date.now(), COMMAND_COOLDOWN).split(';')[0] ?? '';
+
+/** Aggiunge ai segnali di fuga i valori finti del form di avvio (nome e password della partita). */
+const withPageSecrets = (scenarios: Scenario[]): Scenario[] =>
+  scenarios.map((scenario) => ({ ...scenario, extraSecrets: PAGE_SECRETS }));
 
 const SCENARIOS: readonly Scenario[] = [
   // POST /api/login
@@ -760,7 +771,7 @@ const SCENARIOS: readonly Scenario[] = [
     const what = ROUTES.start.path;
     const endpoint = 'start';
     const stopped = (world: World = {}): World => ({ feed: ok(FEED_NO_GAME), ...world });
-    return [
+    return withPageSecrets([
       { name: `${what} non autenticato`, endpoint, status: 401, signedOut: true, world: stopped() },
       { name: `${what} riuscito`, endpoint, status: 204, world: stopped() },
       {
@@ -924,13 +935,13 @@ const SCENARIOS: readonly Scenario[] = [
         world: stopped(),
         crash: { module: '../core/giants/parse-home-page', name: 'parseHomePage' },
       },
-    ];
+    ]);
   })(),
   // GET /api/server/start-settings (T-50): login e pagina iniziale, senza Origin né attesa
   ...((): Scenario[] => {
     const what = ROUTES.startSettings.path;
     const endpoint = 'startSettings';
-    return [
+    return withPageSecrets([
       { name: `${what} non autenticato`, endpoint, status: 401, signedOut: true },
       { name: `${what} riuscito`, endpoint, status: 200 },
       {
@@ -1006,7 +1017,7 @@ const SCENARIOS: readonly Scenario[] = [
         status: 500,
         crash: { module: '../server/auth/require-session', name: 'requireSession' },
       },
-    ];
+    ]);
   })(),
   // Errori imprevisti: l'eccezione ha un messaggio pieno di segreti, la risposta resta generica (§4.4)
   ...(['session', 'status', 'mods', 'map', 'analyze'] as const).map((endpoint): Scenario => ({

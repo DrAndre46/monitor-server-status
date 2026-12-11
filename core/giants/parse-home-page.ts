@@ -6,8 +6,15 @@
 // `checkSavegame`): qui si fa lo stesso. Un campo che non è nella lista chiusa, o un valore fuori forma,
 // fa rifiutare tutto: meglio non avviare che avviare con impostazioni sbagliate (P-12, P-09).
 
-/** I campi del form di avvio che il sito conosce (§6.5). Nome e password della partita non ci sono (V-13). */
+/**
+ * I campi del form di avvio che il sito conosce (§6.5). Verificati sulla pagina vera a partita ferma l'11/12
+ * (V-14, D-116): oltre ai dieci dei campioni a partita in corso ci sono nome della partita e le due password,
+ * tre campi di testo con il valore già scritto, che si rimandano com'erano.
+ */
 export const START_FIELD_NAMES = [
+  'game_name',
+  'admin_password',
+  'game_password',
   'savegame',
   'map_start',
   'initialMoney',
@@ -33,8 +40,14 @@ export const NEW_GAME_FIELDS: readonly StartFieldName[] = [
   'economicDifficulty',
 ];
 
+// Testo libero (nome e password della partita): qualunque carattere stampabile, senza caratteri di controllo
+const FREE_TEXT = /^[^\p{Cc}]{0,100}$/u;
+
 /** Forma ammessa di ogni valore: il controllo che rifiuta tutto il resto, anche se la pagina lo mandasse. */
 export const START_FIELD_PATTERNS: Readonly<Record<StartFieldName, RegExp>> = {
+  game_name: /^[^\p{Cc}]{1,100}$/u,
+  admin_password: FREE_TEXT,
+  game_password: FREE_TEXT,
   savegame: /^\d{1,3}$/,
   map_start: /^[A-Za-z0-9_.-]{1,120}$/,
   initialMoney: /^\d{1,10}$/,
@@ -266,6 +279,9 @@ export function parseHomePage(html: string): HomePage {
 }
 
 const EXPECTED_KIND: Readonly<Record<StartFieldName, Control['kind']>> = {
+  game_name: 'text',
+  admin_password: 'text',
+  game_password: 'text',
   savegame: 'select',
   map_start: 'select',
   initialMoney: 'select',

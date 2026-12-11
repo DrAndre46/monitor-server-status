@@ -53,15 +53,16 @@ const FEED_PLAYING = readFileSync(join(fixtures, 'feed-acceso.xml'));
 const FEED_WAITING =
   '<Server name="Partita" mapName="Mappa" version="1.0.0.0">' +
   '<Slots capacity="8" numUsed="0"><Player isUsed="false"/></Slots><Mods/></Server>';
-// Forma del feed senza partita DA VERIFICARE (V-1): per ora nome e mappa vuoti (§4.1, D-51)
-const FEED_NO_GAME = '<Server name="" mapName="" version="1.0.0.0"/>';
+// Il feed vero a partita ferma (11/12, V-1): nessun attributo, otto slot vuoti e nessuna mod
+const FEED_NO_GAME = readFileSync(join(fixtures, 'feed-fermo.xml'), 'utf8');
 const FEED_STARTING_PATH = '/feed/dedicated-server-stats.xml';
 
 // Pagina iniziale a partita ferma (form di avvio, slot 1) e in corso (Stop e Restart), T-50
 const HOME_STOPPED = readFileSync(join(fixtures, 'game-page-stopped.html'), 'utf8');
 const HOME_RUNNING = readFileSync(join(fixtures, 'game-page-running.html'), 'utf8');
+// Nome e password della partita stanno nel form e si rimandano com'erano (V-14, D-116): valori finti del fixture
 const START_BODY =
-  'savegame=1&mp_language=it&auto_save_interval=20&stats_interval=60&pause_game_if_empty=2&start_server=Start';
+  'game_name=Partita+di+prova&admin_password=finta-admin-1&game_password=finta-gioco-2&savegame=1&mp_language=it&auto_save_interval=20&stats_interval=60&pause_game_if_empty=2&start_server=Start';
 
 const LOGIN_PAGE =
   '<html><body><form method="post" action="index.html"><input type="text" name="username">' +
@@ -183,11 +184,15 @@ function commandCooldownOf(response: Response): string | undefined {
 
 let errorLog: MockInstance<typeof console.error>;
 
+// Nome e password della partita, come li scrive il form della pagina GIANTS (valori finti del fixture):
+// Avvia li rimanda a GIANTS, ma al browser e ai log non devono arrivare mai (D-116)
+const PAGE_VALUES = ['Partita di prova', 'finta-admin-1', 'finta-gioco-2'];
+
 /** Corpo, header e log degli errori non devono contenere nessun valore segreto. */
 async function expectNoSecrets(response: Response): Promise<void> {
   const headers = [...response.headers].map(([name, value]) => `${name}: ${value}`).join('\n');
   const text = (await response.clone().text()) + headers + JSON.stringify(errorLog.mock.calls);
-  for (const secret of SECRETS) expect(text).not.toContain(secret);
+  for (const secret of [...SECRETS, ...PAGE_VALUES]) expect(text).not.toContain(secret);
 }
 
 beforeEach(() => {
@@ -459,7 +464,7 @@ describe('POST /api/server/start', () => {
     const response = await start(startRequest());
     expect(response.status).toBe(204);
     expect(posts()[0]?.body).toBe(
-      'savegame=3&map_start=FS25_Illschwang.zip_Illschwang&initialMoney=100000&initialLoan=0&economicDifficulty=3&mp_language=it&auto_save_interval=20&stats_interval=60&pause_game_if_empty=2&start_server=Start',
+      'game_name=Partita+di+prova&admin_password=finta-admin-1&game_password=finta-gioco-2&savegame=3&map_start=FS25_Illschwang.zip_Illschwang&initialMoney=100000&initialLoan=0&economicDifficulty=3&mp_language=it&auto_save_interval=20&stats_interval=60&pause_game_if_empty=2&start_server=Start',
     );
   });
 

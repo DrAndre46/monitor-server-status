@@ -612,6 +612,9 @@ describe('homePage', () => {
     expect(page.kind).toBe('STOPPED');
     if (page.kind !== 'STOPPED') return;
     expect(page.fields.map(([name]) => name)).toEqual([
+      'game_name',
+      'admin_password',
+      'game_password',
       'savegame',
       'mp_language',
       'auto_save_interval',

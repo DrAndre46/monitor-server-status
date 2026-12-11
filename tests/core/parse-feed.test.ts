@@ -245,7 +245,13 @@ describe('parseFeed senza giocatori connessi', () => {
   });
 });
 
-describe('parseFeed senza partita (ipotesi di D-51, da confermare con V-1 in T-28)', () => {
+describe('parseFeed senza partita (D-51; forma confermata sul feed vero, V-1)', () => {
+  it('il feed vero a partita ferma ha solo slot vuoti e nessun attributo: server null', () => {
+    const stopped = readFileSync(join(fixtures, 'feed-fermo.xml'), 'utf8');
+    expect(stopped).toContain('<Player isUsed="false" />');
+    expect(parseFeed(stopped)).toEqual({ server: null, players: [], mods: [] });
+  });
+
   it('restituisce server null se name e mapName sono vuoti', () => {
     const xml = FEED.replace(/ mapName="[^"]*"/, ' mapName=""').replace(
       / name="[^"]*"/,

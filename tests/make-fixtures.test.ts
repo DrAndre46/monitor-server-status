@@ -60,12 +60,26 @@ describe('fixture anonimizzati (T-03)', () => {
     for (const name of slots) expect(name).toMatch(/^Giocatore\d+$/);
   });
 
+  // Nel form di avvio della pagina GIANTS (T-50, V-14) esistono i campi `admin_password` e `game_password`:
+  // il loro nome e la loro etichetta sono struttura della pagina, non segreti. Si tolgono prima del controllo
+  // e se ne verifica a parte il valore, che deve essere uno dei finti
+  const PAGE_STRUCTURE = /name="(?:admin|game)_password"|Administrator Password|Game Password/g;
+  const FAKE_FORM_VALUES = ['Partita di prova', 'finta-admin-1', 'finta-gioco-2'];
+
   it('non contengono token, password né indirizzi http(s) (P-04)', () => {
     for (const file of readdirSync(fixturesDir)) {
-      expect(read(fixturesDir, file), file).not.toMatch(
+      expect(read(fixturesDir, file).replace(PAGE_STRUCTURE, ''), file).not.toMatch(
         /token=|password|passwd|code=|https?:\/\//i,
       );
     }
+  });
+
+  it('nome e password della partita nel form di avvio hanno solo valori finti', () => {
+    const page = read(fixturesDir, 'game-page-stopped.html');
+    const found = [
+      ...page.matchAll(/name="(?:game_name|admin_password|game_password)" value="([^"]*)"/g),
+    ];
+    expect(found.map((match) => match[1])).toEqual(FAKE_FORM_VALUES);
   });
 });
 

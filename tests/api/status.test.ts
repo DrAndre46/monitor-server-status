@@ -50,6 +50,8 @@ const FEED_WAITING =
   '<Slots capacity="8" numUsed="0"><Player isUsed="false"/></Slots><Mods/></Server>';
 // Forma del feed senza partita DA VERIFICARE (V-1): per ora nome e mappa vuoti (§4.1, D-51)
 const FEED_NO_GAME = '<Server name="" mapName="" version="1.0.0.0"/>';
+// Il feed vero a partita ferma (11/12, V-1): nessun attributo, otto slot vuoti e nessuna mod
+const FEED_STOPPED = readFileSync(join(fixtures, 'feed-fermo.xml'));
 
 // --- Richieste, fetch e socket finti ------------------------------------------------------------
 
@@ -273,6 +275,17 @@ describe('GET /api/status: stati del server', () => {
     const body = await readStatus(await status(statusRequest()));
     expect(body.state).toBe('FERMA');
     expect(body.server).toBeNull();
+    expect(body.notes).toEqual([]);
+  });
+
+  it('con il feed vero a partita ferma risponde FERMA, senza partita né mod', async () => {
+    feedReturns(FEED_STOPPED);
+    socketThat('connect');
+    const body = await readStatus(await status(statusRequest()));
+    expect(body.state).toBe('FERMA');
+    expect(body.server).toBeNull();
+    expect(body.players).toEqual([]);
+    expect(body.activeModCount).toBeNull();
     expect(body.notes).toEqual([]);
   });
 
