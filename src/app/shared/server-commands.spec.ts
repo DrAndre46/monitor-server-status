@@ -54,6 +54,12 @@ function status(state: ServerState, overrides: Partial<StatusResponse> = {}): St
 const at = (day: number, hour: number, minute: number, month = 11): string =>
   new Date(2026, month, day, hour, minute).toISOString();
 const NOW = at(7, 15, 0);
+// Oggi a quell'ora, nel fuso del computer: il componente confronta con l'orologio vero, e scrive il giorno
+// solo se il salvataggio non è di oggi. Le date fisse di `at` valgono solo dove `NOW` si passa a mano
+const today = (hour: number, minute: number): string => {
+  const now = new Date();
+  return new Date(now.getFullYear(), now.getMonth(), now.getDate(), hour, minute).toISOString();
+};
 
 describe('playersSentence', () => {
   it('nessun giocatore', () => {
@@ -526,7 +532,7 @@ describe('ServerCommands', () => {
       const element = await render(
         status('IN_GIOCO', { players: [player('Marco'), player('Luca'), player('Sofia')] }),
         false,
-        { savedAt: at(7, 14, 30), analyzedAt: at(7, 14, 41) },
+        { savedAt: today(14, 30), analyzedAt: today(14, 41) },
       );
 
       expect(dialog(element).open).toBe(true);
@@ -606,8 +612,8 @@ describe('ServerCommands', () => {
           settings: { phase: 'loaded', value: START_SETTINGS },
         });
         const element = await render(status('FERMA'), false, {
-          savedAt: at(7, 14, 30),
-          analyzedAt: at(7, 14, 42),
+          savedAt: today(14, 30),
+          analyzedAt: today(14, 42),
         });
 
         expect(body(element)).toBe(
