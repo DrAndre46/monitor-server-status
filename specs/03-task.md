@@ -444,7 +444,7 @@ Tutti i task con 🔒 scrivono sul server di gioco: si provano solo in produzion
   - Dipende da: T-52, T-55
   - 🔒 La prova reale scrive sul server: permesso di Andrea e di Davide (T-54). Le quote Blob Hobby si controllano dopo la prova.
 
-- [ ] **T-54 · Andrea: ok di Davide e finestra di prova** 👤
+- [x] **T-54 · Andrea: ok di Davide e finestra di prova** 👤
   - Requisiti: P-03, D-108
   - File: nessuno
   - Completato quando: Andrea ha l'ok di Davide per le prove reali dei comandi e ha scelto un momento a partita ferma e senza giocatori (D-108); ha cambiato le password admin e di accesso se i campioni con credenziali sono girati fuori dal progetto.
