@@ -755,10 +755,9 @@ describe('verifica dell’esito di Ferma e Avvia (D-117)', () => {
     expect(response.status).toBe(502);
     const body = await readError(response);
     expect(body.error).toBe('COMMAND_FAILED');
-    expect(body.message).toContain('non ha eseguito il comando');
-    expect(body.message).toContain('9 secondi');
-    expect(body.message).toContain('ancora in corso');
-    expect(body.message).toContain('prima di riprovare');
+    expect(body.message).toBe(
+      'GIANTS ha risposto, ma la partita risulta ancora in corso dopo 9 secondi. Aspetta un minuto e guarda lo stato: se non è cambiato, riprova Ferma. Se non funziona nemmeno al secondo tentativo, fermala dal pannello di GIANTS.',
+    );
     // Nessun nuovo comando (D-112): un POST e quattro letture dopo, più quella di prima
     expect(posts()).toHaveLength(1);
     const reads = requests.filter((r) => r.method === 'GET' && r.url.search === '?lang=en');
@@ -827,8 +826,9 @@ describe('verifica dell’esito di Ferma e Avvia (D-117)', () => {
     expect(response.status).toBe(502);
     const body = await readError(response);
     expect(body.error).toBe('COMMAND_FAILED');
-    expect(body.message).toContain('non ha eseguito il comando');
-    expect(body.message).toContain('ancora ferma');
+    expect(body.message).toContain('la partita risulta ancora ferma dopo');
+    expect(body.message).toContain('riprova Avvia');
+    expect(body.message).toContain('avviala dal pannello di GIANTS');
     expect(posts()).toHaveLength(1);
     expect(commandCooldownOf(response)).toBeDefined();
     await expectNoSecrets(response);

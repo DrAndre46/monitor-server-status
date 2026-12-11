@@ -175,9 +175,13 @@ async function verified(
   if (confirmed) return new Response(null, { status: 204, headers: apiHeaders() });
   const seconds = Math.max(1, Math.round((Date.now() - startedAt) / 1000));
   const unit = seconds === 1 ? 'secondo' : 'secondi';
-  const still = expected === 'STOPPED' ? 'ancora in corso' : 'ancora ferma';
+  const [still, again, panel] =
+    expected === 'STOPPED'
+      ? ['ancora in corso', 'Ferma', 'fermala']
+      : ['ancora ferma', 'Avvia', 'avviala'];
+  // Cosa fare ora: la risposta di GIANTS non basta a dire se il comando è arrivato tardi o è stato ignorato
   return errorResponse('COMMAND_FAILED', {
-    message: `GIANTS ha risposto, ma non ha eseguito il comando: dopo ${String(seconds)} ${unit} la partita risulta ${still}. Controlla lo stato tra poco prima di riprovare.`,
+    message: `GIANTS ha risposto, ma la partita risulta ${still} dopo ${String(seconds)} ${unit}. Aspetta un minuto e guarda lo stato: se non è cambiato, riprova ${again}. Se non funziona nemmeno al secondo tentativo, ${panel} dal pannello di GIANTS.`,
   });
 }
 
