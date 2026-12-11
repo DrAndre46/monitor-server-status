@@ -255,7 +255,7 @@ Come giocatore voglio capire a colpo d'occhio se posso entrare a giocare.
 
 ## 6b. Comandi del server
 
-### R-44 · Controllo della partita [D-108, D-111, D-112, D-114, D-115, D-117]
+### R-44 · Controllo della partita [D-108, D-111, D-112, D-114, D-115, D-117, D-118]
 - Il sistema DEVE offrire nella schermata «Stato del server» (i dettagli che si aprono dalla scheda Stato della Home) i pulsanti **Avvia**, **Ferma** e **Riavvia**, mostrati secondo lo stato [D-114]. «sì» = il pulsante c'è; «no» = non si mostra, e al suo posto un testo dice perché non ci sono comandi:
 
 | Stato | Avvia | Ferma | Riavvia |
@@ -326,5 +326,5 @@ Non vanno proposti né implementati:
 | V-14 | Avvia dalla pagina vera: campi presenti nel form di configurazione (nome della partita, password) e risposta dopo Start | **Campi verificati, 2026-12-11 (D-116)**: sulla pagina salvata a partita ferma il form ha anche `game_name`, `admin_password` e `game_password`, già valorizzati; il sito li rimanda com'erano. **Resta da vedere** la risposta dopo Start: prima prova autorizzata, partita ferma e senza giocatori, con l'ok di Andrea e di Davide (T-54) | R-44 |
 | V-15 | L'id numerico del catalogo ModHub coincide con `mod_id` dei link di farming-simulator.com | **Chiusa, 2026-12-05**: Andrea ha confrontato una mod del catalogo con il suo link e coincidono | R-45 |
 | V-16 | Installare da ModHub è una POST `startmoddownload=<id>` e come si vede l'esito (la mod compare tra le inattive) | prova autorizzata con una mod piccola (T-52) | R-45 |
-| V-18 | Quale differenza tra il `POST` di `fetch` e quello di Chrome fa sì che GIANTS lo ignori (`Content-Type` con charset, `Origin`, `Referer`, altro) | **Aperta, 2026-12-11 (D-117)**: il log Webserver mostra il `POST` del sito con `303` e senza effetto; ora si mandano gli header di Chrome tutti insieme. Si chiude con la prova reale di Ferma (T-54): se la pagina mostra la partita ferma, basta; altrimenti si guarda cosa risponde la pagina nelle righe di log di D-117 e si prova la differenza successiva | R-44 |
+| V-18 | Cosa fa sì che GIANTS ignori il `POST` del sito (303 senza effetto) mentre esegue quello di Chrome | **Aperta, 2026-12-11 (D-117, D-118)**: gli header di Chrome con `fetch` (D-117) non bastano. Ipotesi D-118: GIANTS legge gli header con le maiuscole esatte e non trova `content-length` (minuscolo in `fetch`); ora i comandi usano `node:http` con i nomi di Chrome. Si chiude con la prova reale di Ferma (T-54): la riga di log dice «x-status -2» e la pagina mostra la partita ferma; se invece dice «senza x-status» la differenza è altrove (sessione aperta con GET anziché con POST, lettura del rimando) e si prova la successiva | R-44 |
 | V-17 | Inoltro di uno zip a GIANTS in streaming entro i 300 s di una funzione Hobby, velocità verso GIANTS e quote Blob reali | prova con uno zip da 50-100 MB, poi uno più grande (T-53) | R-46 |
