@@ -273,12 +273,16 @@ Come giocatore voglio capire a colpo d'occhio se posso entrare a giocare.
 - I comandi DEVONO funzionare solo in Production; in Preview e in locale i pulsanti sono disattivati e il server rifiuta la richiesta.
 - Verificato con la prova reale dell'11/12 (V-14, V-18): Ferma e Avvia dal sito funzionano; Riavvia usa lo stesso invio ma non è stato provato dal vivo.
 
-### R-45 · Gestione delle mod [D-109, D-111]
+### R-45 · Gestione delle mod [D-109, D-111, D-119]
 - Il sistema DEVE permettere, dalla pagina Mod: **Attiva** e **Disattiva** (al massimo 5 mod per volta), **Elimina** e **Installa da ModHub** (per id, per link o scegliendo dal catalogo letto dalla pagina GIANTS, con ricerca per nome).
 - Le quattro azioni DEVONO richiedere la partita ferma; negli altri stati il sistema le disabilita e ne spiega il motivo.
 - Il dialogo DEVE elencare in evidenza le mod usate dal salvataggio (R-32); l'utente può procedere. SE GIANTS rifiuta l'eliminazione perché mod attive dipendono da quella, ALLORA il sistema DEVE mostrare il motivo.
 - Dopo ogni operazione il sistema DEVE rileggere l'elenco e mostrare l'esito reale, poi suggerire l'avvio e, a partita avviata, l'analisi del log per i conflitti (R-40).
-- DA VERIFICARE: V-16.
+- Come per R-44, il sito NON DEVE fidarsi dello stato HTTP di GIANTS (`303` a ogni `POST`): DEVE rileggere la pagina Mod e rispondere con successo solo se mostra il risultato voluto; altrimenti DEVE dire che la modifica può non essere stata eseguita e di aggiornare l'elenco prima di riprovare [D-117, D-119].
+- **Gestisci** [D-119]: nell'Elenco della pagina Mod il pulsante «Gestisci» mostra l'elenco letto da GIANTS (attive e non attive, con titolo, nome tecnico, autore, versione, peso) con ricerca e filtro per stato, e per ogni mod: una casella (al massimo 5 scelte per Attiva e Disattiva) e il cestino per Elimina (una mod per volta). Una mod attiva che altre mod attive richiedono DEVE mostrare il lucchetto e a chi serve, e non si può né disattivare né eliminare. Le mod del salvataggio DEVONO essere segnate; se il salvataggio non si legge, il sito DEVE dirlo (P-09).
+- Il pulsante «Gestisci» DEVE esserci solo in Production e a partita ferma con dato fresco; con la partita non ferma o con dato vecchio DEVE esserci il motivo scritto; fuori da Production non compare nulla. Dopo un'azione i pulsanti DEVONO restare spenti 60 secondi, con il tempo che manca [D-109, D-119].
+- Il dialogo di conferma DEVE dire che la partita è ferma, elencare le mod dell'azione e, per Disattiva ed Elimina, avvisare che i veicoli e gli oggetti che usano le mod del salvataggio spariscono dalla partita; per Elimina DEVE dire che il file non si recupera. Resta aperto fino all'esito [D-119].
+- DA VERIFICARE: V-16, V-19.
 
 ### R-46 · Caricamento di zip sotto 1 GB [D-110]
 - Il sistema DEVE permettere di caricare uno o più `.zip` fino a 1 GB ciascuno; oltre il limite DEVE dire di caricare il file da GIANTS.
@@ -328,3 +332,4 @@ Non vanno proposti né implementati:
 | V-16 | Installare da ModHub è una POST `startmoddownload=<id>` e come si vede l'esito (la mod compare tra le inattive) | prova autorizzata con una mod piccola (T-52) | R-45 |
 | V-18 | Cosa fa sì che GIANTS ignori il `POST` del sito (303 senza effetto) mentre esegue quello di Chrome | **Chiusa, 2026-12-11 (D-117, D-118)**: gli header di Chrome con `fetch` (D-117) non bastavano; con `node:http` e i nomi degli header scritti come Chrome (D-118) Ferma e Avvia dal sito funzionano (prova reale di Andrea, 11/12). Non si è isolato quale header conti: si tiene tutto l'insieme di Chrome; l'ipotesi è `content-length` minuscolo in `fetch`. Riavvia usa lo stesso invio ma non è stato provato dal vivo | R-44 |
 | V-17 | Inoltro di uno zip a GIANTS in streaming entro i 300 s di una funzione Hobby, velocità verso GIANTS e quote Blob reali | prova con uno zip da 50-100 MB, poi uno più grande (T-53) | R-46 |
+| V-19 | Quanto impiega la pagina Mod di GIANTS (4,9 MB) a rispondere dal sito, se i timeout di 25 s (pagina) e 15 s (comando) bastano, e se `api/mods.ts` e `api/mods/[action].ts` convivono sulla Preview (`GET /api/mods/installed` risponde con la sessione) | prova reale di T-51 (partita ferma, senza giocatori) e controllo sulla Preview; un'azione è riuscita se l'elenco riletto mostra il risultato | R-45 |

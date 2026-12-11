@@ -50,6 +50,7 @@ monitor-server-status/
 │  ├─ session.ts
 │  ├─ status.ts
 │  ├─ mods.ts
+│  ├─ mods/[action].ts       # tutte le rotte di gestione delle mod in una funzione sola: Hobby ne ammette 12 (D-119)
 │  ├─ map.ts
 │  ├─ log/analyze.ts
 │  └─ tsconfig.json          # fa compilare a Vercel le API in CommonJS (D-65)
@@ -128,6 +129,7 @@ export interface ApiError {
     | 'COMMANDS_DISABLED'       // comandi disattivati fuori da Production (D-112)
     | 'STATE_CONFLICT'         // comando incoerente con lo stato riletto (R-44)
     | 'COMMAND_FAILED'         // GIANTS non ha confermato il comando
+    | 'INVALID_REQUEST'        // corpo della richiesta mancante o fuori forma (R-45, D-119)
     | 'INTERNAL';
   message: string;           // in italiano, senza dati sensibili [R-05]
   retryAfterSec?: number;
@@ -187,6 +189,30 @@ export interface ModInfo {
 export interface ModsResponse {
   checkedAt: string;
   active: ModInfo[];         // dal feed
+}
+
+// Una mod presente sul server, come la elenca la pagina Mod di GIANTS: attiva o no (R-45, D-119)
+export interface InstalledMod {
+  file: string;              // es. FS25_Crai2.zip: identificativo delle azioni
+  title: string;
+  version: string;
+  author: string;
+  size: string;              // come lo scrive GIANTS, es. «79.44 MB»
+  active: boolean;
+  modHub: boolean;           // false = non viene da ModHub («Use at your own risk»)
+  issues: number;            // problemi segnalati da GIANTS nei file della mod; 0 = nessuno
+  neededBy: string[] | null; // null = si può disattivare ed eliminare; altrimenti i file delle mod attive che la richiedono (vuoto se GIANTS non li dice)
+}
+
+export interface InstalledModsResponse {
+  checkedAt: string;
+  mods: InstalledMod[];
+  savegameMods: string[] | null; // nomi tecnici (senza .zip) delle mod del salvataggio; null = salvataggio non letto
+}
+
+export interface ModsActionResponse {
+  checkedAt: string;
+  mods: InstalledMod[];      // l'elenco riletto da GIANTS dopo l'azione
 }
 
 export interface RuleRef {
@@ -268,6 +294,9 @@ export interface LogAnalysis {
 | `POST /api/server/restart` | — | `204` | come `stop` | R-44 |
 | `POST /api/server/start` | — | `204` | come `stop` | R-44 |
 | `GET /api/server/start-settings` | — | `200 StartSettings` | `401`, `403 COMMANDS_DISABLED`, `409 STATE_CONFLICT`, `502 GIANTS_LOGIN_FAILED`, `502 COMMAND_FAILED`, `504 TIMEOUT` | R-44 |
+| `GET /api/mods/installed` | — | `200 InstalledModsResponse` | `401`, `403 COMMANDS_DISABLED`, `502 GIANTS_LOGIN_FAILED`, `502 COMMAND_FAILED`, `504 TIMEOUT` | R-45 |
+| `POST /api/mods/activate`, `POST /api/mods/deactivate` | `{ files: string[] }` (da 1 a 5) | `200 ModsActionResponse` | `400 INVALID_REQUEST`, `401`, `403 FORBIDDEN_ORIGIN`, `403 COMMANDS_DISABLED`, `409 STATE_CONFLICT`, `429 COOLDOWN`, `502 FEED_UNAVAILABLE`, `502 GIANTS_LOGIN_FAILED`, `502 COMMAND_FAILED`, `504 TIMEOUT` | R-45 |
+| `POST /api/mods/delete` | `{ file: string }` | `200 ModsActionResponse` | come `activate` | R-45 |
 
 Note:
 - Con la sessione valida `/api/status` risponde 200 anche quando il feed non risponde: "Irraggiungibile" è uno stato valido, non un errore [R-10]. Risponde con un errore solo se il feed risponde ma non si può leggere (§4.4, D-54).
@@ -275,6 +304,7 @@ Note:
 - `/api/server/stop` e `/api/server/restart` (T-49) sono `POST` senza corpo, in `api/server/stop.ts` e `restart.ts`; il flusso comune sta in `server/command-handler.ts`: protezioni (§6.5) → stato riletto dal feed → login admin → comando. Rispondono `204`; un altro metodo dà `405`. Se il comando non è ammesso dallo stato, `409 STATE_CONFLICT` con il motivo in italiano; se il server non risponde in tempo, `504 TIMEOUT` con il testo «il comando potrebbe essere partito lo stesso» (P-09). Ogni errore ha testo fisso, senza indirizzo né credenziali (P-04) (D-114).
 - `/api/server/start` (T-50, D-115) è un `POST` senza corpo, in `api/server/start.ts`, con lo stesso flusso ma con un passo in più: dopo il login legge la pagina iniziale GIANTS (§6.4, `homePage`) e manda i campi del form letti da lì. Pagina con Stop o Riavvia (partita già avviata) → `409 STATE_CONFLICT`; pagina di accesso → `502 GIANTS_LOGIN_FAILED`; form senza i campi attesi, con un campo sconosciuto o di forma diversa → `502 COMMAND_FAILED` «La pagina del server non ha le impostazioni attese: nessun comando inviato.», senza inviare nulla. Gli errori prima dell'invio dicono «nessun comando inviato»; dopo l'invio il timeout dice «potrebbe essere partito lo stesso» (P-09).
 - `/api/server/start-settings` (T-50, D-115) è un `GET` in `api/server/start-settings.ts`: login, lettura della pagina iniziale, risposta `StartSettings` (slot, mappa, partita nuova sì/no, lingua, minuti del salvataggio automatico, pausa se vuota, crossplay). Non invia nulla a GIANTS, non legge il feed, non controlla `Origin` e non apre l'attesa di 60 s; richiede sessione e Production (`guardRead`, §6.5). Il testo viene dalla pagina: si ripulisce e si accorcia, e i soldi del salvataggio non passano. I suoi errori non parlano di comandi.
+- Le rotte `/api/mods/installed|activate|deactivate|delete` (T-51, D-119) stanno tutte in `api/mods/[action].ts`, che legge la rotta dall'indirizzo e chiama `server/mod-handler.ts`: un altro metodo o un'altra azione dà `404`. `installed` è un `GET` di sola lettura (`guardRead`: sessione e Production, senza `Origin` né attesa): login, pagina Mod di GIANTS (§6.4, `modsPage`) e, in parallelo, il salvataggio dal feed; se il salvataggio non si legge, `savegameMods` è `null` e l'errore va solo nei log, senza segreti. Funziona anche a partita accesa; è il browser a offrire la gestione solo a partita ferma. Le azioni sono `POST` con corpo JSON: protezioni (§6.5, con l'attesa propria delle mod) → corpo → stato riletto dal feed, che deve essere «Partita ferma» (`409 STATE_CONFLICT` con il motivo di `modActionRefusal`) → login → pagina Mod, che deve confermare partita ferma, mod presenti, nessun blocco di GIANTS e stato di partenza giusto (altrimenti `409` senza inviare nulla) → comando → rilettura della pagina subito e dopo 3 e 5 s (al massimo 15 s dall'invio) finché mostra il risultato. Successo: `200` con l'elenco riletto, così il browser non rifà la richiesta da 5 MB. Un corpo illeggibile, con campi in più, con più di 5 file, con file ripetuti o con nomi fuori dal modello è `400 INVALID_REQUEST`. Se il risultato non compare, `502 COMMAND_FAILED` «… la modifica potrebbe non essere stata eseguita. Aggiorna l'elenco prima di riprovare.»; timeout dopo l'invio: `504 TIMEOUT` con «potrebbe essere stata eseguita lo stesso» (P-09). Testi fissi, senza indirizzo né credenziali (P-04).
 - `/api/log/analyze` è un `POST`, perché non è idempotente (consuma il cooldown). Errori (D-81): login rifiutato o pagina di accesso al posto dei log → `502 GIANTS_LOGIN_FAILED`; timeout → `504 TIMEOUT`; rete, stato HTTP, reindirizzamento, risposta troppo grande o pagina inattesa → `502 LOG_UNAVAILABLE`. Il salvataggio si legge dal feed web, in parallelo a login e pagina dei log; se non si legge (timeout, stato HTTP, XML non valido) l'analisi esce lo stesso, con `savegameRead: false` e l'errore nei log di Vercel, senza segreti (D-84).
 
 ---
@@ -469,6 +499,7 @@ Senza storage condiviso [D-08] un contatore lato server non è affidabile. Per q
 | Login | ritardo fisso di 1 s su ogni tentativo fallito, più un contatore in memoria per IP (best effort, 5 tentativi ogni 15 min). Opzionale: regola di rate limiting nel Firewall di Vercel, se inclusa nel piano Hobby (DA VERIFICARE) | [R-01] |
 | Analizza log | cookie firmato `fs25_cooldown` con l'ora dell'ultima analisi (`Path=/api/log/analyze`, `Max-Age=60`): il server rifiuta con `429` e `retryAfterSec` se sono passati meno di 60 s. Ogni richiesta che arriva a GIANTS lo rinnova, anche se poi fallisce. Il client mostra il conto alla rovescia | [R-40, D-07, D-81] |
 | Comandi (Ferma, Riavvia) | cookie firmato `fs25_command_cooldown` con l'ora dell'ultimo comando (`Path=/api/server`, `Max-Age=60`), diverso da quello dell'analisi: `429 COOLDOWN` con `retryAfterSec` se sono passati meno di 60 s. Ogni richiesta che arriva a GIANTS lo rinnova, anche se poi fallisce. Dopo un comando riuscito il client tiene i pulsanti spenti anche finché lo stato mostrato non cambia, al massimo 3 minuti | [R-44, D-112, D-114] |
+| Mod (Attiva, Disattiva, Elimina) | cookie firmato `fs25_mod_cooldown` con l'ora dell'ultima azione (`Path=/api/mods`, `Max-Age=60`), diverso da quelli di analisi e comandi: `429 COOLDOWN` con `retryAfterSec`. Si rinnova a ogni richiesta che arriva a GIANTS, tranne quando la pagina Mod fa rifiutare l'azione prima dell'invio (`409`, nulla cambiato). L'elenco (`GET /api/mods/installed`) non ha attesa. Il client scrive il conto alla rovescia nei pulsanti, dal clic | [R-45, D-109, D-119] |
 | Status | il client non chiama più spesso di 60 s: anche "Aggiorna ora" resta disattivato per 60 s dopo ogni richiesta e mostra i secondi mancanti; nessun blocco lato server | [R-04, D-55] |
 
 - Il cooldown vale per browser: chi cancella i cookie può aggirarlo. È accettabile per un sito con un solo utente (D-35), e lo registro come decisione (D-18).
@@ -488,6 +519,7 @@ Senza storage condiviso [D-08] un contatore lato server non è affidabile. Per q
 | `login` | `GET index.html?login=true&username=…&password=…`, come il link del pannello: solo questi tre parametri, in quest'ordine, e nessun corpo (D-78) | ottenere la sessione admin |
 | `logsPage` | `GET logs.html?lang=en` | pagina con il log Game più recente (e l'elenco dei file) |
 | `homePage` | `GET index.html?lang=en`, senza parametri di login e senza corpo (T-50, D-115) | pagina iniziale con il form di avvio: i campi da rimandare con Avvia e le impostazioni da mostrare; legge solo i primi 256 KB |
+| `modsPage` | `GET mods.html?lang=en`, senza parametri di login e senza corpo (T-51, D-119) | pagina Mod: elenco con attive e non attive, blocchi per dipendenza, partita online o no; si legge solo fino alla fine del form, il catalogo ModHub che segue (`<h2 id="newMods">`) no. Pesa circa 5 MB: timeout di 25 s e limite di 16 MB, non gli 8 s e 8 MB degli altri (V-19) |
 
 - Il salvataggio non passa da qui: lo legge `server/sources/feed.ts` con il solo codice del feed, in `GET` e senza la sessione admin (T-26, D-84).
 - Qualsiasi altro metodo o percorso fa lanciare un errore **prima** di aprire la connessione. Il testo `delete_log` non compare mai nel codice di produzione.
@@ -515,12 +547,13 @@ Senza storage condiviso [D-08] un contatore lato server non è affidabile. Per q
 
 - **Il `POST` come lo manda Chrome e l'esito sulla pagina** (D-117, V-18): GIANTS risponde `303` a ogni `POST`, eseguito o no (log Webserver dell'11/12), quindi lo stato HTTP vale solo «GIANTS ha risposto». Gli header del comando sono quelli di un form premuto in Chrome: `Content-Type: application/x-www-form-urlencoded` (senza `;charset=UTF-8` di `fetch`), `Origin`, `Referer` (la pagina del form), `Accept`, `Accept-Language`, `User-Agent: Mozilla/5.0 (compatible; FS25-Monitor)` e il cookie di sessione. Ogni funzione restituisce una ricevuta (`status` e il solo percorso del rimando). `command-handler.ts` legge la pagina iniziale **prima** del comando (Ferma e Riavvia con «partita già ferma»: `409`, nessun comando) e, dopo Ferma e Avvia, la **rilegge** subito e dopo 2, 3 e 4 s (limite 11 s) finché mostra lo stato voluto; solo allora `204`. Altrimenti `502 COMMAND_FAILED`: «GIANTS ha risposto, ma la partita risulta ancora in corso (o ferma) dopo N secondi. Aspetta un minuto e guarda lo stato: se non è cambiato, riprova Ferma (o Avvia). Se non funziona nemmeno al secondo tentativo, fermala (o avviala) dal pannello di GIANTS.» Una lettura che fallisce vale «non ancora». Riavvia non ha un esito leggibile: solo la riga di log. Una riga di log per comando (stato, percorso del rimando, cosa ha mostrato la pagina), mai indirizzi né credenziali.
 - Fuori lista, e quindi rifiutato **prima** di aprire la connessione: qualsiasi altro metodo, percorso o campo. In particolare `save_settings` e `delete_log`: il testo `delete_log` non compare mai nel codice di produzione.
+- **Le rotte delle mod** (T-51, D-119) passano da `server/mod-handler.ts`, chiamato dall'unica funzione `api/mods/[action].ts`: `api/` ha 12 funzioni, il massimo di Hobby (`tests/api/function-limit.test.ts`). `installFromModHub` (T-52) e il token e l'inoltro dello zip (T-53, nominati sopra come `upload-token.ts` e `upload-forward.ts`) devono entrare nella stessa funzione, non in file nuovi. Elimina sceglie `deleteactive` o `deleteinactive` secondo lo stato letto dalla pagina; Attiva e Disattiva mandano i soli campi `modactivate_<file>` o `moddeactivate_<file>` e il pulsante, mai `save_settings`.
 - Il nome del file di una mod (`<file>`) e l'id si validano con un modello stretto (lettere, cifre, `_`, `-`, `.`, niente `/` né `..`) prima di costruire il corpo.
 - **Protezioni** (D-112), in `server/guards.ts`, applicate dagli endpoint di scrittura prima di toccare GIANTS:
   1. solo `POST`, sessione valida, `Origin` uguale a quello del sito (altrimenti 403). Le letture preparatorie di un comando (`GET /api/server/start-settings`) passano da `guardRead`: solo `GET`, sessione e Production, senza `Origin` né attesa, perché non scrivono nulla;
   2. solo in Production: Preview e locale rifiutano ogni comando (`COMMANDS_DISABLED`) e l'interfaccia disattiva i pulsanti;
   3. stato riletto subito prima di agire: per Ferma e Riavvia dal feed, lo stesso di `/api/status` e con lo stesso ritardo massimo di 60 s; con Avvia anche dalla pagina GIANTS, che serve per i campi del form (D-114, D-115): se mostra Stop o Riavvia la partita è già avviata e Avvia si rifiuta. Un'azione incoerente con la tabella di R-44 si rifiuta, e le azioni sulle mod richiedono «Partita ferma» (R-45);
-  4. una sola azione al minuto, con un cookie firmato come D-18 (60 s);
+  4. una sola azione al minuto, con un cookie firmato come D-18 (60 s). Le azioni sulle mod hanno un cookie loro, `fs25_mod_cooldown` (`Path=/api/mods`, 60 s): un'azione sulle mod non blocca Ferma e viceversa. Parte dopo ogni contatto con GIANTS, tranne quando la pagina fa rifiutare l'azione prima dell'invio (D-119);
   5. nessun tentativo automatico dopo un errore: l'errore si mostra in italiano, senza credenziali né indirizzo (`redact()`, P-04).
 - **Zip con Vercel Blob privato** (D-110, R-46): `api/mods/upload-token.ts` emette il token di caricamento solo con sessione valida, in Production, con tipo `application/zip` e limite di 1 GB. Il browser carica sul Blob; `api/mods/upload-forward.ts` legge il Blob in streaming, lo inoltra con `uploadMod` e lo cancella a fine inoltro, anche in caso di errore. Il token del Blob sta solo nelle variabili d'ambiente (§8). Quote Hobby: 1 GB di storage, 10 GB di trasferimento e 2.000 operazioni avanzate al mese; l'inoltro entro i 300 s di una funzione Hobby e le quote reali sono da verificare (V-17).
 - **Rischio accettato (D-36 e D-112)**: l'interfaccia resta HTTP semplice e ora la sessione del sito può fermare la partita; la sessione di 30 giorni con dialogo di conferma è mitigata da `Origin`, Production, stato riletto e cooldown.
@@ -568,7 +601,7 @@ Niente variabili per FTP o SFTP (D-37). Nessun valore di questa tabella, indiriz
 | `/login` | Login | `POST /api/login` |
 | `/` | Home (dashboard, §9.6) | `status`, `map`, analisi in `sessionStorage` |
 | `/utenti` | Utenti online | `status` |
-| `/mod` | Mod | `mods` + analisi; la scheda aperta sta nella query string, es. `/mod?scheda=problemi` (D-100) |
+| `/mod` | Mod | `mods` + analisi; la scheda aperta sta nella query string, es. `/mod?scheda=problemi` (D-100). Con «Gestisci» anche `mods/installed` e le azioni (D-119) |
 | `/log` | Log | analisi (con filtro per mod da query string, es. `/log?mod=FS25_Crai2`, allineato al menu dei filtri; D-83) |
 
 - Le rotte tranne `/login` sono protette da un `authGuard` [R-02].
@@ -600,6 +633,7 @@ Tutti i componenti sono `standalone` e scritti in HTML e CSS nostri [D-29, D-28]
 | `ModTabs` | schede della pagina Mod (Elenco, Problemi, Conflitti, Non aggiunte) con il loro numero, agganciate sotto la topbar; frecce, Inizio e Fine da tastiera [D-99]; la scheda aperta sta nell'indirizzo [D-100]; sotto i 600 px nome sopra e numero sotto, con «Escluse» per «Non aggiunte», da 600 px nome e numero nel pallino sulla stessa riga [D-101]; durante il passaggio la barra è elastica [D-103] | R-30…R-33 |
 | `TabPager` | le sezioni delle schede scorrono affiancate e col dito si trascinano; mostra una sezione alla volta e porta la nuova in cima [D-103] | R-30…R-33 |
 | `ModTable` | tabella HTML con ricerca e filtri attive / non caricate / scartate; le ultime due vengono dall'analisi [D-77]; i numeri dei filtri seguono la ricerca [D-99] | R-30 |
+| `ModManage`, `ModManageDialog` | «Gestisci» (R-45, D-119): al posto della tabella, l'elenco letto da GIANTS con ricerca, chip Tutte / Attive / Non attive, caselle (al massimo 5), cestino su ogni riga, lucchetto con «Serve a: …» sulle mod richieste da altre, barra in fondo con «Disattiva (n)», «Attiva (n)» e «Deseleziona», e l'attesa di 60 s scritta nei pulsanti; il dialogo centrato elenca le mod, dice che la partita è ferma, mette in evidenza le mod del salvataggio e resta aperto fino all'esito. Il pulsante «Gestisci» sta nell'intestazione di `ModTable` solo in Production e a partita ferma con dato fresco, altrimenti c'è il motivo scritto (`manageAvailability` in `mod-manage-view.ts`). Lo stato sta in `ModManageStore`, fornito da `AppShell` come `CommandStore` | R-45 |
 | `ModIssues`, `ModDiscarded`, `ModConflicts` | liste ordinate per impatto o affidabilità, ognuna con la sua ricerca; `ModIssues` ha anche il filtro «Impatto» [D-99]; `ModDiscarded` separa le scartate con motivo dalle non caricate e avvisa se il salvataggio le richiede | R-31…R-33 |
 | `FilterChips`, `SearchField` | filtri a chip (radio nativi) con il numero accanto [D-99] e campo di ricerca di Material 3 [D-100] | R-30, R-43 |
 | `Log` | pagina Log: legge l'analisi dallo store e il parametro `?mod=`; senza analisi dice di usare «Analizza log» nella Home [D-83] | R-41…R-43 |

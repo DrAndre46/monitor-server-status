@@ -421,16 +421,17 @@ Tutti i task con 🔒 scrivono sul server di gioco: si provano solo in produzion
   - 🔒 La prova reale avvia la partita: serve il permesso di Andrea e di Davide. 👤 Vedi T-54.
 
 - [ ] **T-51 · Mod: attiva, disattiva, elimina** 🔒
-  - Requisiti: R-45, D-109, D-111
-  - File: `server/sources/giants-control.ts`, `api/mods/activate.ts`, `deactivate.ts`, `delete.ts`, `src/app/mods/`, test
+  - Requisiti: R-45, D-109, D-111, D-119
+  - File: `core/giants/parse-mods-page.ts`, `server/sources/giants-control.ts` e `giants-web.ts` (`modsPage`), `server/mod-handler.ts`, `api/mods/[action].ts` (una sola funzione per tutte le rotte delle mod: limite di 12 di Hobby, D-119), `src/app/core/mod-manage-store.ts`, `src/app/mods/` (`ModManage`, `ModManageDialog`), test
   - Completato quando: le tre azioni funzionano a partita ferma (max 5 per volta per attiva e disattiva), il dialogo mette in evidenza le mod usate dal salvataggio, il rifiuto di GIANTS per dipendenze è mostrato con il motivo, l'elenco si rilegge a fine azione.
   - Test: unitari con `fetch` finto sui campioni delle Mod; prova reale con una mod di poco conto.
+  - **Stato (2026-12-11)**: codice e test pronti su `dev` (3 commit locali, non pushati); manca la prova reale (V-19) e la conferma di Andrea sulle scelte tecniche di D-119.
   - Dipende da: T-49, T-27
   - 🔒 👤 Prova reale con il permesso di Andrea e di Davide (T-54).
 
 - [ ] **T-52 · Mod: installa da ModHub** 🔒
   - Requisiti: R-45, V-15, V-16, D-109
-  - File: `server/sources/giants-control.ts` (`installFromModHub`), `api/mods/install.ts`, catalogo con ricerca nella pagina Mod, test
+  - File: `server/sources/giants-control.ts` (`installFromModHub`), la rotta `install` dentro `api/mods/[action].ts` (non un file nuovo: limite di 12 funzioni, D-119), catalogo con ricerca nella pagina Mod, test
   - Completato quando: si installa per id, per link o scegliendo dal catalogo (5058 mod, 250 per pagina, a partita ferma); l'id si ricava da id o link; V-16 chiusa con una mod piccola (la mod compare tra le inattive).
   - Test: unitari con `fetch` finto; prova reale con una mod piccola.
   - Dipende da: T-51
@@ -438,7 +439,7 @@ Tutti i task con 🔒 scrivono sul server di gioco: si provano solo in produzion
 
 - [ ] **T-53 · Zip sotto 1 GB con Vercel Blob privato** 🔒 👤
   - Requisiti: R-46, V-17, D-110
-  - File: `api/mods/upload-token.ts`, `api/mods/upload-forward.ts`, componente di caricamento, `server/config.ts` (`BLOB_READ_WRITE_TOKEN`), `.env.example` (solo il nome), `01-requisiti.md`/`00-principi.md`/`02-design.md` (deroga a P-01 e D-08 già in D-110)
+  - File: le rotte `upload-token` e `upload-forward` dentro `api/mods/[action].ts` (non file nuovi: limite di 12 funzioni, D-119), componente di caricamento, `server/config.ts` (`BLOB_READ_WRITE_TOKEN`), `.env.example` (solo il nome), `01-requisiti.md`/`00-principi.md`/`02-design.md` (deroga a P-01 e D-08 già in D-110)
   - Completato quando: lo zip arriva a GIANTS e il Blob si cancella a fine inoltro, anche in caso di errore; sopra 1 GB il sito dice di caricare da GIANTS; nome duplicato rifiutato; avanzamento ed errori mostrati; V-17 chiusa (inoltro entro 300 s, quote reali).
   - Test: unitari con `fetch` e Blob finti; prova reale con uno zip da 50-100 MB, poi uno più grande.
   - Dipende da: T-52, T-55
