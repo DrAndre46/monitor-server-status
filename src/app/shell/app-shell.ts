@@ -8,6 +8,7 @@ import {
 } from '@angular/core';
 import { Router, RouterOutlet, isActive } from '@angular/router';
 import { AnalysisStore } from '../core/analysis-store';
+import { CommandStore } from '../core/command-store';
 import { StatusStore } from '../core/status-store';
 import { Icon } from '../shared/icon';
 import { NAV_ITEMS, NAV_MATCH, Sidebar } from './sidebar';
@@ -25,8 +26,9 @@ const DESKTOP_MIN_WIDTH = 900;
   changeDetection: ChangeDetectionStrategy.OnPush,
   // Un solo StatusStore per topbar e pagine, che vive quanto la shell: dopo il logout la shell si
   // chiude e il polling si ferma (D-55). Lo stesso vale per l'AnalysisStore: Home e Mod leggono la stessa
-  // analisi, che si cancella dalla sessione del browser quando la shell si chiude (D-82)
-  providers: [StatusStore, AnalysisStore],
+  // analisi, che si cancella dalla sessione del browser quando la shell si chiude (D-82). Il CommandStore tiene
+  // il dialogo di Ferma e Riavvia e la loro attesa di 60 s: stessa vita della shell (D-112)
+  providers: [StatusStore, AnalysisStore, CommandStore],
   // Ascolta il resize della finestra, come $(window).on('resize', …) in AngularJS
   host: { '(window:resize)': 'closeMenuOnDesktop()' },
 })

@@ -17,6 +17,8 @@ export interface StatusInput {
   /** Millisecondi del ping TCP; `null` se la porta di gioco non ha risposto (R-13, V-7). */
   tcpPingMs: number | null;
   checkedAt: Date;
+  /** I comandi del server sono attivi solo in Production (R-44, D-112): lo decide chi chiama, qui non c'è l'env. */
+  commandsEnabled: boolean;
 }
 
 /** Nota dello stato IN_ATTESA: con «Pause Game If Empty» il tempo di gioco è fermo (R-10). */
@@ -28,9 +30,10 @@ export const NOTE_WEB_DOWN = "La macchina risponde, l'interfaccia web no";
 type GameFields = Pick<StatusResponse, 'state' | 'server' | 'players' | 'activeModCount' | 'notes'>;
 
 export function deriveStatus(input: StatusInput): StatusResponse {
-  const { feed, tcpPingMs, checkedAt } = input;
+  const { feed, tcpPingMs, checkedAt, commandsEnabled } = input;
   return {
     checkedAt: checkedAt.toISOString(),
+    commandsEnabled,
     ...gameFields(feed, tcpPingMs),
     ping: pingOf(feed, tcpPingMs),
     // Avvio e «acceso da» vengono dal log, che si legge solo da T-28 in poi (§4.1, §4.3)

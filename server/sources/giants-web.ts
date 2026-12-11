@@ -1,11 +1,16 @@
-// Client dell'interfaccia web GIANTS: login admin e pagina dei log (T-16; R-40, P-03, P-04, P-12;
-// D-36, D-76; 02-design.md §6.4). È l'unico modulo che usa le credenziali admin.
-// Sola lettura: si possono inviare soltanto le due richieste di `ALLOWED_REQUESTS` e ognuna passa
+// Client dell'interfaccia web GIANTS: login admin, pagina dei log e pagina iniziale (T-16, T-50; R-40,
+// R-44, P-03, P-04, P-12; D-36, D-76; 02-design.md §6.4). È l'unico modulo che usa le credenziali admin.
+// Sola lettura: si possono inviare soltanto le tre richieste di `ALLOWED_REQUESTS` e ognuna passa
 // da `assertAllowedRequest` prima di aprire la connessione. Non esiste una funzione generica
 // «invia richiesta» (P-12).
 // Gli errori si scrivono qui da zero: mai indirizzo, utente, password, cookie, né il messaggio o la
 // `cause` dell'errore di fetch, che possono contenerli (P-04). Questo modulo non scrive log.
 
+import {
+  HomePageParseError,
+  parseHomePage,
+  type HomePage,
+} from '../../core/giants/parse-home-page';
 import { LogPageParseError, parseLogPage, type ParsedLogPage } from '../../core/log/parse-log-page';
 import type { Config } from '../config';
 
@@ -19,7 +24,7 @@ const SAFE_CODE = /^[A-Z][A-Z0-9_]{1,40}$/;
 
 // --- Lista chiusa (§6.4, P-12) ----------------------------------------------------------------
 
-type AllowedName = 'login' | 'logsPage';
+type AllowedName = 'login' | 'logsPage' | 'homePage';
 
 interface AllowedRequest {
   readonly method: 'GET';
@@ -30,7 +35,7 @@ interface AllowedRequest {
   readonly credentialParams: readonly string[];
 }
 
-const ALLOWED_NAMES: readonly AllowedName[] = ['login', 'logsPage'];
+const ALLOWED_NAMES: readonly AllowedName[] = ['login', 'logsPage', 'homePage'];
 
 /**
  * Le sole richieste che il sito può fare con l'account admin. Il login copia il link del
@@ -45,6 +50,8 @@ const ALLOWED_REQUESTS: Readonly<Record<AllowedName, AllowedRequest>> = {
     credentialParams: ['username', 'password'],
   },
   logsPage: { method: 'GET', path: '/logs.html', query: { lang: 'en' }, credentialParams: [] },
+  // Pagina iniziale: dice se la partita è ferma e con quali impostazioni partirebbe (T-50, R-44)
+  homePage: { method: 'GET', path: '/index.html', query: { lang: 'en' }, credentialParams: [] },
 };
 
 /** Una richiesta da controllare: metodo, indirizzo e corpo (nessuna richiesta ammessa ne ha). */
@@ -66,16 +73,18 @@ export function assertAllowedRequest(request: OutgoingRequest, giantsBaseUrl: st
   if (url.username !== '' || url.password !== '' || url.hash !== '') {
     forbid("credenziali o frammento nell'indirizzo");
   }
-  const name = ALLOWED_NAMES.find(
+  // Il login e la pagina iniziale hanno lo stesso metodo e percorso: li distinguono i parametri
+  const candidates = ALLOWED_NAMES.filter(
     (candidate) =>
       ALLOWED_REQUESTS[candidate].method === request.method &&
       ALLOWED_REQUESTS[candidate].path === url.pathname,
   );
-  if (name === undefined) forbid('metodo o percorso fuori dalla lista');
+  if (candidates.length === 0) forbid('metodo o percorso fuori dalla lista');
   if (request.body !== null) forbid('corpo non ammesso');
-  if (!sameParams(url.searchParams, ALLOWED_REQUESTS[name])) {
-    forbid("parametri dell'indirizzo diversi");
-  }
+  const name = candidates.find((candidate) =>
+    sameParams(url.searchParams, ALLOWED_REQUESTS[candidate]),
+  );
+  if (name === undefined) forbid("parametri dell'indirizzo diversi");
   return name;
 }
 
@@ -124,20 +133,23 @@ export type GiantsWebErrorReason =
   | 'TOO_LARGE'
   /** Stato 401 o 403, oppure la pagina di accesso al posto dei log (§6.4). */
   | 'LOGIN_FAILED'
-  /** La risposta non è la pagina dei log attesa. */
-  | 'UNEXPECTED_PAGE';
+  /** La risposta non è la pagina attesa (log o pagina iniziale). */
+  | 'UNEXPECTED_PAGE'
+  /** La pagina iniziale ha il form di avvio, ma con campi mancanti, sconosciuti o fuori forma (V-14). */
+  | 'UNEXPECTED_FORM';
 
 interface GiantsWebErrorDetails {
   request?: AllowedName;
   status?: number;
   code?: string | null;
-  /** Solo testi fissi di questo modulo, mai dati ricevuti. */
+  /** Solo testi fissi e nomi di campo ripuliti, mai dati ricevuti. */
   detail?: string;
 }
 
 const REQUEST_LABELS: Readonly<Record<AllowedName, string>> = {
   login: 'login',
   logsPage: 'pagina dei log',
+  homePage: 'pagina iniziale',
 };
 
 /** Errore tipizzato del client: T-22 lo traduce in GIANTS_LOGIN_FAILED, LOG_UNAVAILABLE o TIMEOUT. */
@@ -186,7 +198,9 @@ function errorText(
     case 'LOGIN_FAILED':
       return `Accesso all'interfaccia GIANTS rifiutato${status === null ? '' : ` (stato HTTP ${String(status)})`}`;
     case 'UNEXPECTED_PAGE':
-      return "La pagina dei log dell'interfaccia GIANTS non ha il formato atteso";
+      return "La pagina dell'interfaccia GIANTS non ha il formato atteso";
+    case 'UNEXPECTED_FORM':
+      return `Il form di avvio dell'interfaccia GIANTS non ha i campi attesi${detail === '' ? '' : `: ${detail}`}`;
   }
 }
 
@@ -215,6 +229,14 @@ export type { GiantsSession };
 // I valori dei cookie stanno fuori dall'oggetto sessione: stamparlo, serializzarlo o ispezionarlo
 // non li mostra mai (P-04). Solo questo modulo li legge, per mandarli con `logsPage`.
 const sessionCookies = new WeakMap<GiantsSession, string>();
+
+/**
+ * L'header `Cookie` della sessione, solo per `giants-control.ts`, che ne ha bisogno per mandare i comandi
+ * con la stessa sessione (§6.5). Il valore non va mai in un log, in un errore o in una risposta (P-04).
+ */
+export function sessionCookieHeader(session: GiantsSession): string | null {
+  return sessionCookies.get(session) ?? null;
+}
 
 const TOKEN = /^[!#$%&'*+.^_`|~0-9A-Za-z-]+$/;
 // Attributi mostrati con il valore; gli altri solo per nome (`Domain` contiene l'host, P-04)
@@ -316,6 +338,36 @@ export async function logsPage(
   });
 }
 
+/** Quanto della pagina iniziale si legge: il form di configurazione sta nei primi 30 KB (campioni del 2026-12). */
+const HOME_PREFIX_BYTES = 256 * 1024;
+
+/**
+ * Legge la pagina iniziale con la sessione di `login` (T-50): `RUNNING` se il form ha Stop e Restart,
+ * `STOPPED` con i campi da mandare se ha Start. Non si legge tutta: la pagina pesa oltre 2 MB per l'elenco
+ * delle mod e il form sta all'inizio.
+ */
+export async function homePage(
+  config: Pick<Config, 'giantsBaseUrl'>,
+  session: GiantsSession,
+  deps: GiantsDeps = {},
+): Promise<HomePage> {
+  const allowed = ALLOWED_REQUESTS.homePage;
+  const request: OutgoingRequest = {
+    method: allowed.method,
+    url: buildUrl(config.giantsBaseUrl, allowed),
+    body: null,
+  };
+  const cookieHeader = sessionCookies.get(session) ?? null;
+  return exchange(request, config, cookieHeader, deps, async (response) => {
+    const error = statusError(response, 'homePage', request.url);
+    if (error !== null) {
+      await discardBody(response);
+      throw error;
+    }
+    return readHomePage(await readPrefix(response, HOME_PREFIX_BYTES));
+  });
+}
+
 /**
  * Invia una richiesta della lista chiusa e passa la risposta a `handle`, tutto entro il timeout.
  * `assertAllowedRequest` viene prima di `fetch`: una richiesta non ammessa non parte mai.
@@ -393,7 +445,40 @@ function readLogsPage(html: string): LogsPage {
   }
 }
 
+function readHomePage(html: string): HomePage {
+  try {
+    return parseHomePage(html);
+  } catch (error) {
+    if (!(error instanceof HomePageParseError)) throw error;
+    switch (error.reason) {
+      // La pagina di accesso al posto della pagina iniziale: sessione non valida
+      case 'LOGIN_PAGE':
+        throw new GiantsWebError('LOGIN_FAILED', { request: 'homePage' });
+      case 'UNEXPECTED_FORM':
+        throw new GiantsWebError('UNEXPECTED_FORM', { request: 'homePage', detail: error.detail });
+      case 'NO_CONFIG_FORM':
+        throw new GiantsWebError('UNEXPECTED_PAGE', { request: 'homePage' });
+    }
+  }
+}
+
 // --- Lettura limitata (copiata da feed.ts, D-76) ----------------------------------------------
+
+/** Legge i primi `limit` byte e chiude la connessione: il resto della pagina non serve. */
+async function readPrefix(response: Response, limit: number): Promise<string> {
+  if (response.body === null) return '';
+  const reader = response.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let bytes = 0;
+  while (bytes < limit) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    bytes += value.byteLength;
+    chunks.push(value);
+  }
+  await reader.cancel().catch(() => undefined);
+  return new TextDecoder('utf-8').decode(joinChunks(chunks, bytes));
+}
 
 /** Legge il corpo un pezzo alla volta e si ferma appena supera il limite, senza scaricarlo tutto. */
 async function readLimited(response: Response, name: AllowedName): Promise<Uint8Array> {

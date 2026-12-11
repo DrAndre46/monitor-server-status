@@ -16,6 +16,10 @@ export interface ApiError {
     | 'GIANTS_LOGIN_FAILED' // login admin rifiutato: utente o password nelle env
     | 'LOG_UNAVAILABLE' // interfaccia GIANTS non raggiungibile o pagina inattesa
     | 'TIMEOUT'
+    | 'FORBIDDEN_ORIGIN' // comando da un indirizzo diverso da quello del sito (D-112)
+    | 'COMMANDS_DISABLED' // comandi disattivati fuori da Production (D-112)
+    | 'STATE_CONFLICT' // comando incoerente con lo stato riletto dal server (R-44)
+    | 'COMMAND_FAILED' // GIANTS non ha confermato il comando (R-44)
     | 'INTERNAL';
   message: string; // in italiano, senza dati sensibili [R-05]
   retryAfterSec?: number;
@@ -73,6 +77,25 @@ export interface StatusResponse {
   startup: StartupProgress | null; // solo se state = IN_AVVIO
   runningSince: string | null; // ISO, dal nome del log in corso, se noto
   notes: string[]; // es. "Tempo di gioco in pausa: nessun giocatore"
+  commandsEnabled: boolean; // false fuori da Production: i pulsanti dei comandi sono spenti (R-44, D-112)
+}
+
+/**
+ * Impostazioni con cui parte la partita, lette dalla pagina GIANTS quando si apre il dialogo di Avvia
+ * (R-44, D-115). Solo quelle da mostrare: nessun valore sensibile.
+ */
+export interface StartSettings {
+  slot: number;
+  /** Mappa dello slot, o per uno slot vuoto quella scelta per la partita nuova; null se non si legge. */
+  mapName: string | null;
+  /** Lo slot è vuoto: parte una partita nuova. */
+  isNewGame: boolean;
+  /** Nome della lingua come lo scrive la pagina, per esempio «Italiano». */
+  language: string;
+  autoSaveMinutes: number;
+  /** true = «Instantly», false = «No»; null = un valore che il sito non conosce. */
+  pauseIfEmpty: boolean | null;
+  crossplay: boolean;
 }
 
 export interface ModInfo {

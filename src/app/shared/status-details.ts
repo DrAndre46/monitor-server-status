@@ -13,16 +13,18 @@ import { prefersReducedMotion } from '../core/motion';
 import { formatTime } from './format';
 import { Icon } from './icon';
 import { PingBadge } from './ping-badge';
+import { ServerCommands, type LastSave } from './server-commands';
 
 /**
  * Dettagli dello stato a tutto schermo, aperti dalla scheda «Stato» (J, D-94). Mostra solo dati già in
- * `GET /api/status`, quindi non chiede nulla al server. Si apre allargandosi dal riquadro della scheda
+ * `GET /api/status`, quindi per leggere non chiede nulla al server. In fondo ci sono i comandi della partita
+ * (Riavvia e Ferma, R-44, D-111). Si apre allargandosi dal riquadro della scheda
  * («container transform» di M3) e si richiude con ✕ o Esc. È un <dialog> modale: focus ed Esc li gestisce
  * il browser.
  */
 @Component({
   selector: 'app-status-details',
-  imports: [Icon, PingBadge],
+  imports: [Icon, PingBadge, ServerCommands],
   templateUrl: './status-details.html',
   styleUrl: './status-details.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -35,6 +37,8 @@ export class StatusDetails {
   readonly support = input.required<string | null>();
   /** Vero se l'ultima richiesta è fallita: il dato va segnato come vecchio (R-05, P-09). */
   readonly stale = input.required<boolean>();
+  /** Ultimo salvataggio letto dall'ultima analisi del log, per il dialogo dei comandi; null se non noto. */
+  readonly lastSave = input<LastSave | null>(null);
 
   protected readonly facts = computed(() => {
     const status = this.status();

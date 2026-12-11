@@ -38,6 +38,7 @@ export const ICONS = {
   logout: ['M9 4H5v16h4', 'M16 8l4 4-4 4', 'M20 12H9'],
   close: ['M6 6l12 12', 'M18 6L6 18'],
   alert: ['M12 3.5l9.5 16.5h-19z', 'M12 10v4.5', 'M12 17.5v0.01'],
+  check: ['M5 12.5l4.5 4.5L19 7.5'],
   search: ['M10.5 4a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13z', 'M15.5 15.5L20 20'],
 } as const satisfies Record<string, readonly string[]>;
 
