@@ -420,7 +420,7 @@ Tutti i task con 🔒 scrivono sul server di gioco: si provano solo in produzion
   - Dipende da: T-49
   - 🔒 La prova reale avvia la partita: serve il permesso di Andrea e di Davide. 👤 Vedi T-54.
 
-- [ ] **T-51 · Mod: attiva, disattiva, elimina** 🔒
+- [x] **T-51 · Mod: attiva, disattiva, elimina** 🔒
   - Requisiti: R-45, D-109, D-111, D-119
   - File: `core/giants/parse-mods-page.ts`, `server/sources/giants-control.ts` e `giants-web.ts` (`modsPage`), `server/mod-handler.ts`, `api/mods/[action].ts` (una sola funzione per tutte le rotte delle mod: limite di 12 di Hobby, D-119), `src/app/core/mod-manage-store.ts`, `src/app/mods/` (`ModManage`, `ModManageDialog`), test
   - Completato quando: le tre azioni funzionano a partita ferma (max 5 per volta per attiva e disattiva), il dialogo mette in evidenza le mod usate dal salvataggio, il rifiuto di GIANTS per dipendenze è mostrato con il motivo, l'elenco si rilegge a fine azione.
