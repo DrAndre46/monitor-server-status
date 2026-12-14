@@ -425,7 +425,7 @@ Tutti i task con 🔒 scrivono sul server di gioco: si provano solo in produzion
   - File: `core/giants/parse-mods-page.ts`, `server/sources/giants-control.ts` e `giants-web.ts` (`modsPage`), `server/mod-handler.ts`, `api/mods/[action].ts` (una sola funzione per tutte le rotte delle mod: limite di 12 di Hobby, D-119), `src/app/core/mod-manage-store.ts`, `src/app/mods/` (`ModManage`, `ModManageDialog`), test
   - Completato quando: le tre azioni funzionano a partita ferma (max 5 per volta per attiva e disattiva), il dialogo mette in evidenza le mod usate dal salvataggio, il rifiuto di GIANTS per dipendenze è mostrato con il motivo, l'elenco si rilegge a fine azione.
   - Test: unitari con `fetch` finto sui campioni delle Mod; prova reale con una mod di poco conto.
-  - **Stato (2026-12-11)**: codice e test pronti su `dev` (3 commit locali, non pushati); manca la prova reale (V-19) e la conferma di Andrea sulle scelte tecniche di D-119.
+  - **Stato (2026-12-11)**: codice e test pronti su `dev`; pushato su `origin/dev` il 2026-12-14 (`bfbd115`); scelte tecniche di D-119 confermate da Andrea; manca la prova reale (V-19).
   - Dipende da: T-49, T-27
   - 🔒 👤 Prova reale con il permesso di Andrea e di Davide (T-54).
 
