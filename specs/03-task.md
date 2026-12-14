@@ -430,10 +430,10 @@ Tutti i task con 🔒 scrivono sul server di gioco: si provano solo in produzion
   - 🔒 👤 Prova reale con il permesso di Andrea e di Davide (T-54).
 
 - [ ] **T-52 · Mod: installa da ModHub** 🔒
-  - Requisiti: R-45, V-15, V-16, D-109
-  - File: `server/sources/giants-control.ts` (`installFromModHub`), la rotta `install` dentro `api/mods/[action].ts` (non un file nuovo: limite di 12 funzioni, D-119), catalogo con ricerca nella pagina Mod, test
-  - Completato quando: si installa per id, per link o scegliendo dal catalogo (5058 mod, 250 per pagina, a partita ferma); l'id si ricava da id o link; V-16 chiusa con una mod piccola (la mod compare tra le inattive).
-  - Test: unitari con `fetch` finto; prova reale con una mod piccola.
+  - Requisiti: R-45, V-15, V-16, V-20, D-109, D-120
+  - File: `shared/commands.ts` (id da numero o link), `core/giants/parse-modhub-catalog.ts`, `server/sources/giants-web.ts` (`modHubPage`) e `giants-control.ts` (`installFromModHub`), le rotte `install` e `catalog` dentro `server/mod-handler.ts` e `api/mods/[action].ts` (non file nuovi: limite di 12 funzioni, D-119), vista «ModHub» nella pagina Mod (`src/app/mods/`, `mod-manage-store.ts`), test
+  - Completato quando: si installa per id, per link o scegliendo dal catalogo (5058 mod, 250 per pagina, a partita ferma; filtro per nome solo sulla pagina aperta, D-120); l'id si ricava da id o link e un altro sito o un'altra edizione si rifiutano; il sito non dice «installata» finché la mod non compare nell'elenco riletto; V-16 e V-20 chiuse con una mod piccola (la mod compare tra le inattive).
+  - Test: unitari con `fetch` finto e con le pagine del campione del 5/12 (anonimizzate); prova reale con una mod piccola.
   - Dipende da: T-51
   - 🔒 👤 Prova reale con il permesso di Andrea e di Davide (T-54).
 
