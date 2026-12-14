@@ -45,3 +45,16 @@ export function setOnline(html: string): string {
     'status-indicator online"><span>ONLINE',
   );
 }
+
+/**
+ * Aggiunge una mod non attiva, come la pagina dopo un'installazione da ModHub: la riga di Silver con un altro
+ * file, subito dopo la sua. Silver non è l'ultima riga, quindi il resto della pagina resta intatto.
+ */
+export function addMod(html: string, file: string): string {
+  const pieces = splitRows(html);
+  const index = pieces.findIndex((piece) => piece.includes('title="FS25_ExampleSilver.zip"'));
+  const silver = pieces[index];
+  if (silver === undefined) throw new Error('il fixture non ha la riga di Silver');
+  pieces.splice(index + 1, 0, silver.replaceAll('FS25_ExampleSilver.zip', file));
+  return pieces.join(ROW_START);
+}

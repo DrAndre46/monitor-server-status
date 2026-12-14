@@ -1,6 +1,8 @@
-// Gestione delle mod dal sito (T-51; R-45, P-12; D-109, D-117, D-119; 02-design.md §3.2, §6.5). Le quattro
-// rotte `/api/mods/installed|activate|deactivate|delete` passano da `handleModsRoute`, chiamato dall'unica
-// funzione `api/mods/[action].ts`: Vercel Hobby ammette 12 funzioni per deploy e `api/` ne aveva già 11 (D-119).
+// Gestione delle mod dal sito (T-51, T-52; R-45, P-12; D-109, D-117, D-119, D-120; 02-design.md §3.2, §6.5). Le
+// rotte `/api/mods/installed|catalog|activate|deactivate|delete|install` passano da `handleModsRoute`, chiamato
+// dall'unica funzione `api/mods/[action].ts`: Vercel Hobby ammette 12 funzioni per deploy e `api/` ne aveva già 11
+// (D-119). Installa da ModHub (D-120) ha il suo corpo `{ id }` e cerca i file nuovi nell'elenco riletto; il catalogo
+// ModHub è una lettura, come l'elenco.
 // Elenco (GET): sessione, Production, login e pagina Mod di GIANTS, più il salvataggio per segnare le mod usate.
 // Azione (POST): protezioni (`guards.ts`, con l'attesa di 60 s delle mod) → corpo → stato riletto dal feed (solo
 // a partita ferma) → login → pagina Mod, che deve confermare partita ferma, mod presenti, nessun blocco di GIANTS e
@@ -11,9 +13,16 @@
 // Password e cookie non escono mai: il client dà errori a testo fisso e redact() è una seconda protezione (P-04).
 import type { ModsPage } from '../core/giants/parse-mods-page';
 import { SavegameParseError, parseSavegame } from '../core/savegame/parse-savegame';
-import type { InstalledMod, InstalledModsResponse, ModsActionResponse } from '../shared/api-types';
+import type {
+  InstalledMod,
+  InstalledModsResponse,
+  ModHubCatalogResponse,
+  ModInstallResponse,
+  ModsActionResponse,
+} from '../shared/api-types';
 import {
   MAX_MODS_PER_ACTION,
+  MODHUB_ID_PATTERN,
   MOD_FILE_PATTERN,
   isModActionAllowed,
   modActionRefusal,
@@ -30,9 +39,16 @@ import {
   activateMods,
   deactivateMods,
   deleteMod,
+  installFromModHub,
   type CommandReceipt,
 } from './sources/giants-control';
-import { GiantsWebError, login, modsPage, type GiantsSession } from './sources/giants-web';
+import {
+  GiantsWebError,
+  login,
+  modHubPage,
+  modsPage,
+  type GiantsSession,
+} from './sources/giants-web';
 
 /**
  * Dopo l'azione si rilegge la pagina Mod: subito, come fa il browser dopo il `303`, e poi dopo queste attese
@@ -51,10 +67,15 @@ const ROUTE = /^\/api\/mods\/([a-z]+)\/?$/;
 /** A che punto è l'operazione quando succede un errore: `read` = si legge soltanto; `before` = nulla è partito; `sent` = inviata. */
 type Stage = 'read' | 'before' | 'sent';
 
-/** Sceglie la rotta dall'indirizzo: `GET installed` e `POST activate|deactivate|delete`; altro `404`. */
+/**
+ * Sceglie la rotta dall'indirizzo: `GET installed`, `GET catalog` e `POST activate|deactivate|delete|install`;
+ * altro `404`.
+ */
 export function handleModsRoute(request: Request): Promise<Response> {
   const route = ROUTE.exec(new URL(request.url).pathname)?.[1];
   if (route === 'installed') return handleInstalledMods(request);
+  if (route === 'catalog') return handleModHubCatalog(request);
+  if (route === 'install') return handleModInstall(request);
   const action = ACTIONS.find((candidate) => candidate === route);
   if (action !== undefined) return handleModAction(request, action);
   return Promise.resolve(new Response(null, { status: 404, headers: apiHeaders() }));
@@ -90,6 +111,62 @@ export async function handleInstalledMods(request: Request): Promise<Response> {
     }
     return internalErrorResponse(error, config);
   }
+}
+
+/** Categoria e pagina del catalogo: numeri positivi, come li accetta `modHubPage`; senza, «All» e la prima pagina. */
+const CATEGORY_PARAM = /^[1-9]\d?$/;
+const PAGE_PARAM = /^[1-9]\d{0,3}$/;
+
+/**
+ * `GET /api/mods/catalog?category=<n>&page=<n>` (R-45, D-120): una pagina del catalogo ModHub di GIANTS, 250 mod, e i
+ * file già sul server. Solo lettura, come l'elenco: sessione valida e solo in Production, senza attesa di 60 s,
+ * senza feed. Una sola lettura della pagina Mod dà tutto. Parametri fuori misura: `400 INVALID_REQUEST`.
+ */
+export async function handleModHubCatalog(request: Request): Promise<Response> {
+  let config: Config | undefined;
+  try {
+    config = loadConfig();
+    const guard = guardRead(request, config);
+    if (!guard.ok) return guard.response;
+    const params = new URL(request.url).searchParams;
+    const category = readNumber(params, 'category', CATEGORY_PARAM);
+    const page = readNumber(params, 'page', PAGE_PARAM);
+    if (category === null || page === null) return errorResponse('INVALID_REQUEST');
+    const session = await login(config);
+    const read = await modHubPage(config, session, {
+      ...(category === undefined ? {} : { category }),
+      ...(page === undefined ? {} : { page }),
+    });
+    const body: ModHubCatalogResponse = {
+      checkedAt: new Date().toISOString(),
+      category: category ?? 1,
+      page: page ?? 1,
+      from: read.catalog.from,
+      to: read.catalog.to,
+      total: read.catalog.total,
+      categories: [...read.catalog.categories],
+      entries: [...read.catalog.entries],
+      installedFiles: read.mods.mods.map((mod) => mod.file),
+    };
+    return jsonResponse(body);
+  } catch (error) {
+    if (config !== undefined && isGiantsError(error)) {
+      return giantsErrorResponse(error, config, 'read');
+    }
+    return internalErrorResponse(error, config);
+  }
+}
+
+// Un parametro facoltativo: `undefined` se manca, `null` se c'è ma non ha la forma attesa o è ripetuto
+function readNumber(
+  params: URLSearchParams,
+  name: string,
+  pattern: RegExp,
+): number | undefined | null {
+  const values = params.getAll(name);
+  if (values.length === 0) return undefined;
+  const [value = ''] = values;
+  return values.length === 1 && pattern.test(value) ? Number(value) : null;
 }
 
 /**
@@ -130,18 +207,64 @@ export async function handleModAction(request: Request, action: ModAction): Prom
     if (!isModActionAllowed(state)) {
       return errorResponse('STATE_CONFLICT', { message: modActionRefusal(state) });
     }
-    const { response, cooldown } = await runAction(action, files, config);
-    if (cooldown) {
-      response.headers.append(
-        'Set-Cookie',
-        cooldownCookie(config.sessionSecret, Date.now(), MOD_COOLDOWN),
-      );
-    }
-    return response;
+    return withCooldown(await runAction(action, files, config), config);
   } catch (error) {
     // Env mancanti o altro prima di contattare GIANTS: 500 INTERNAL, senza attesa
     return internalErrorResponse(error, config);
   }
+}
+
+/**
+ * `POST /api/mods/install` con corpo `{ id }` (R-45, D-120): installa da ModHub la mod con quel numero. Stesse
+ * protezioni e stesso flusso delle azioni sulle mod, ma l'esito si cerca tra i file nuovi dell'elenco riletto: se
+ * non ce ne sono ancora la risposta è `200` con `added` vuoto, non un errore (il download può durare più delle letture).
+ */
+export async function handleModInstall(request: Request): Promise<Response> {
+  let config: Config | undefined;
+  try {
+    config = loadConfig();
+    const guard = guardCommand(request, config, process.env, Date.now(), MOD_COOLDOWN);
+    if (!guard.ok) return guard.response;
+    const id = await readId(request);
+    if (id === null) return errorResponse('INVALID_REQUEST');
+    const state = await readState(config);
+    if (state instanceof Response) return state;
+    if (!isModActionAllowed(state)) {
+      return errorResponse('STATE_CONFLICT', { message: modActionRefusal(state) });
+    }
+    return withCooldown(await runInstall(id, config), config);
+  } catch (error) {
+    return internalErrorResponse(error, config);
+  }
+}
+
+// Dopo ogni contatto con GIANTS parte l'attesa di 60 s
+function withCooldown({ response, cooldown }: Outcome, config: Config): Response {
+  if (cooldown) {
+    response.headers.append(
+      'Set-Cookie',
+      cooldownCookie(config.sessionSecret, Date.now(), MOD_COOLDOWN),
+    );
+  }
+  return response;
+}
+
+/** Il corpo `{ id }`: un solo campo, una stringa con un numero valido (`MODHUB_ID_PATTERN`). Altro è `null`. */
+async function readId(request: Request): Promise<string | null> {
+  let value: unknown;
+  try {
+    const text = await request.text();
+    if (text.length > MAX_BODY_CHARS) return null;
+    value = JSON.parse(text);
+  } catch {
+    return null;
+  }
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) return null;
+  const body = value as Record<string, unknown>;
+  const id = body['id'];
+  return Object.keys(body).length === 1 && typeof id === 'string' && MODHUB_ID_PATTERN.test(id)
+    ? id
+    : null;
 }
 
 /**
@@ -198,6 +321,83 @@ async function runAction(action: ModAction, files: string[], config: Config): Pr
       : internalErrorResponse(error, config);
     return { response, cooldown: true };
   }
+}
+
+/**
+ * Login, pagina Mod, comando e verifica per Installa (§6.5, D-120). Come `runAction`, non rifiuta mai. La pagina
+ * Mod prima dell'invio dice se la partita è davvero ferma e quali file ci sono già: dopo, quelli in più sono la mod.
+ */
+async function runInstall(id: string, config: Config): Promise<Outcome> {
+  let stage: Stage = 'before';
+  try {
+    const session = await login(config);
+    const page = await modsPage(config, session);
+    // La pagina dice che la partita è accesa: GIANTS è stato solo letto e nulla è cambiato
+    if (page.serverOnline) {
+      return {
+        response: errorResponse('STATE_CONFLICT', {
+          message:
+            'La partita risulta accesa: le mod si cambiano a partita ferma. Nessuna modifica fatta.',
+        }),
+        cooldown: false,
+      };
+    }
+    const before = new Set(page.mods.map((mod) => mod.file));
+    stage = 'sent';
+    const receipt = await installFromModHub(config, session, id);
+    return { response: await verifiedInstall(before, receipt, config, session), cooldown: true };
+  } catch (error) {
+    const response = isGiantsError(error)
+      ? giantsErrorResponse(error, config, stage)
+      : internalErrorResponse(error, config);
+    return { response, cooldown: true };
+  }
+}
+
+/**
+ * Rilegge la pagina Mod come per le altre azioni e cerca i file che prima non c'erano. Con file nuovi: `200` con
+ * l'elenco e `added`. Senza, ma con l'elenco riletto: `200` con `added` vuoto, perché GIANTS può non aver finito di
+ * scaricare e il sito non sa se l'id esiste (D-120). Se nessuna rilettura riesce, `COMMAND_FAILED`.
+ */
+async function verifiedInstall(
+  before: ReadonlySet<string>,
+  receipt: CommandReceipt,
+  config: Config,
+  session: GiantsSession,
+): Promise<Response> {
+  const seen: string[] = [];
+  const startedAt = Date.now();
+  let last: ModsPage | null = null;
+  for (const wait of VERIFY_WAITS_MS) {
+    if (wait > 0) {
+      if (Date.now() - startedAt + wait > VERIFY_BUDGET_MS) break;
+      await new Promise((resolve) => setTimeout(resolve, wait));
+    }
+    const page = await readPage(config, session);
+    if (page === null) {
+      seen.push('illeggibile');
+      continue;
+    }
+    last = page;
+    const added = page.mods.map((mod) => mod.file).filter((file) => !before.has(file));
+    seen.push(`${String(added.length)} nuove`);
+    if (added.length > 0) {
+      logReceipt('install', receipt, 1, seen);
+      return jsonResponse(installBody(page, added));
+    }
+  }
+  logReceipt('install', receipt, 1, seen);
+  if (last === null) {
+    return errorResponse('COMMAND_FAILED', {
+      message:
+        "GIANTS ha risposto, ma non sono riuscito a rileggere l'elenco per controllare. Aggiorna l'elenco: se la mod non c'è, riprova.",
+    });
+  }
+  return jsonResponse(installBody(last, []));
+}
+
+function installBody(page: ModsPage, added: string[]): ModInstallResponse {
+  return { checkedAt: new Date().toISOString(), mods: [...page.mods], added };
 }
 
 /** Perché la pagina Mod non permette l'azione (in italiano, con «Nessuna modifica fatta»), o `null` se si può. */
@@ -357,7 +557,7 @@ function failureText(
  * nome di mod (P-04). Serve a capire cosa risponde GIANTS quando un'azione non ha effetto (D-117).
  */
 function logReceipt(
-  action: ModAction,
+  action: ModAction | 'install',
   receipt: CommandReceipt,
   count: number,
   seen: readonly string[],

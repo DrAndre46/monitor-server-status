@@ -1,4 +1,4 @@
-// Comandi di scrittura sull'interfaccia web GIANTS (T-49, T-50, T-51; R-44, R-45, P-03, P-04, P-12; D-108,
+// Comandi di scrittura sull'interfaccia web GIANTS (T-49, T-50, T-51, T-52; R-44, R-45, P-03, P-04, P-12; D-108,
 // D-109, D-112; 02-design.md §6.5). È l'unico modulo che scrive sul server di gioco; la lettura sta in giants-web.ts.
 // Riusa il login di giants-web.ts (D-78): ogni comando riceve la sessione già aperta.
 // Solo le richieste di `COMMANDS` possono partire e ognuna passa da `assertAllowedCommand` prima di
@@ -14,7 +14,7 @@ import {
   START_FIELD_PATTERNS,
   type StartFields,
 } from '../../core/giants/parse-home-page';
-import { MAX_MODS_PER_ACTION, MOD_FILE_PATTERN } from '../../shared/commands';
+import { MAX_MODS_PER_ACTION, MODHUB_ID_PATTERN, MOD_FILE_PATTERN } from '../../shared/commands';
 import type { Config } from '../config';
 import { formFetch } from './form-fetch';
 import {
@@ -45,7 +45,8 @@ export type ControlCommand =
   | 'activateMods'
   | 'deactivateMods'
   | 'deleteActiveMod'
-  | 'deleteInactiveMod';
+  | 'deleteInactiveMod'
+  | 'installFromModHub';
 
 /**
  * Cosa ha risposto GIANTS al comando, solo per il log e per la verifica (D-117). Lo stato (303 a qualunque
@@ -87,6 +88,7 @@ const COMMAND_NAMES: readonly ControlCommand[] = [
   'deactivateMods',
   'deleteActiveMod',
   'deleteInactiveMod',
+  'installFromModHub',
 ];
 
 /**
@@ -129,6 +131,8 @@ const COMMANDS: Readonly<Record<ControlCommand, CommandTemplate>> = {
   },
   deleteActiveMod: { method: 'POST', path: '/mods.html', query: { lang: 'en' }, fields: {} },
   deleteInactiveMod: { method: 'POST', path: '/mods.html', query: { lang: 'en' }, fields: {} },
+  // Installa da ModHub (T-52, D-120): il pulsante «Install» del catalogo, `startmoddownload=<id>` (campione del 5/12)
+  installFromModHub: { method: 'POST', path: '/mods.html', query: { lang: 'en' }, fields: {} },
 };
 
 // Nome del campo che segna una mod: una casella per file (`modactivate_<file>=on`, come la manda Chrome per una
@@ -141,6 +145,7 @@ const DELETE_FIELD: Readonly<Record<'deleteActiveMod' | 'deleteInactiveMod', str
   deleteActiveMod: 'deleteactive',
   deleteInactiveMod: 'deleteinactive',
 };
+const INSTALL_FIELD = 'startmoddownload';
 
 // I campi che partono sempre con Avvia: tutti tranne la partita nuova e la casella del crossplay (una
 // casella non segnata non parte, come in un browser)
@@ -219,6 +224,18 @@ function isAllowedDeleteBody(
   );
 }
 
+/** Il corpo di Installa da ModHub: un solo campo, `startmoddownload` con un id numerico (`MODHUB_ID_PATTERN`). */
+function isAllowedInstallBody(body: URLSearchParams): boolean {
+  const entries = [...body];
+  const [entry] = entries;
+  return (
+    entries.length === 1 &&
+    entry !== undefined &&
+    entry[0] === INSTALL_FIELD &&
+    MODHUB_ID_PATTERN.test(entry[1])
+  );
+}
+
 // Il corpo di Avvia e quelli delle mod variano: li controllano funzioni apposta; gli altri hanno corpo fisso
 function bodyMatches(name: ControlCommand, body: URLSearchParams): boolean {
   switch (name) {
@@ -230,6 +247,8 @@ function bodyMatches(name: ControlCommand, body: URLSearchParams): boolean {
     case 'deleteActiveMod':
     case 'deleteInactiveMod':
       return isAllowedDeleteBody(name, body);
+    case 'installFromModHub':
+      return isAllowedInstallBody(body);
     case 'stopServer':
     case 'restartServer':
       return sameEntries(body, COMMANDS[name].fields);
@@ -312,6 +331,7 @@ const COMMAND_LABELS: Readonly<Record<ControlCommand, string>> = {
   deactivateMods: 'disattiva le mod',
   deleteActiveMod: 'elimina una mod attiva',
   deleteInactiveMod: 'elimina una mod non attiva',
+  installFromModHub: 'installa una mod da ModHub',
 };
 
 /** Errore tipizzato dei comandi: l'endpoint lo traduce in GIANTS_LOGIN_FAILED, TIMEOUT o COMMAND_FAILED. */
@@ -450,6 +470,34 @@ export function deleteMod(
   const name = active ? 'deleteActiveMod' : 'deleteInactiveMod';
   const body = new URLSearchParams([[DELETE_FIELD[name], file]]);
   return send(name, config, session, withModTimeout(deps), body);
+}
+
+/**
+ * Il timeout di Installa da ModHub: più largo, perché GIANTS potrebbe rispondere solo dopo il download (V-16,
+ * D-120). Se scade, la mod può comunque essere in arrivo: lo dice chi chiama.
+ */
+export const INSTALL_COMMAND_TIMEOUT_MS = 60_000;
+
+/**
+ * Installa una mod da ModHub per numero (R-45, D-109, D-120, T-52): il pulsante «Install» del catalogo della pagina
+ * Mod, `startmoddownload=<id>`. `id` è il `mod_id` di farming-simulator.com (`MODHUB_ID_PATTERN`): se non lo è la
+ * richiesta non parte (`FORBIDDEN_REQUEST`). Non si riprova mai da soli; se la mod è arrivata lo dice la pagina Mod
+ * riletta da chi chiama (D-117).
+ */
+export function installFromModHub(
+  config: Pick<Config, 'giantsBaseUrl'>,
+  session: GiantsSession,
+  id: string,
+  deps: GiantsDeps = {},
+): Promise<CommandReceipt> {
+  const body = new URLSearchParams([[INSTALL_FIELD, id]]);
+  return send(
+    'installFromModHub',
+    config,
+    session,
+    { ...deps, timeoutMs: deps.timeoutMs ?? INSTALL_COMMAND_TIMEOUT_MS },
+    body,
+  );
 }
 
 // Se chi chiama non ha scelto un tempo (i test lo scelgono) vale quello dei comandi sulle mod
