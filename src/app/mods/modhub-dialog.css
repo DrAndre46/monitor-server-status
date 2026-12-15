@@ -1,0 +1,47 @@
+/* Il campo a contorno prende lo sfondo del dialogo: l'etichetta alzata copre il bordo con quel colore */
+.hub-dialog {
+  --field-surface: var(--surface-raised);
+}
+
+/* Attesa o da controllare: il colore dell'avviso, con l'icona che dice lo stesso (P-08) */
+.head.warn {
+  color: var(--status-starting);
+}
+
+.link-help {
+  min-height: 1.5rem;
+  font: var(--type-support);
+}
+
+.recognized,
+.problem {
+  display: inline-flex;
+  align-items: flex-start;
+  gap: var(--space-1);
+}
+
+.recognized {
+  color: var(--accent);
+}
+
+.problem {
+  color: var(--status-unreachable);
+}
+
+.recognized app-icon,
+.problem app-icon {
+  flex: none;
+}
+
+/* Il link esterno ha l'icona accanto al testo e si ricorda che apre un'altra scheda */
+.body a {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+/* Come i pulsanti di conferma delle altre azioni: spento resta visibile e non fa nulla (aria-disabled) */
+.btn[aria-disabled='true'] {
+  opacity: 0.5;
+  cursor: not-allowed;
+}

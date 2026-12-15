@@ -1,0 +1,120 @@
+<!-- 1B-3: la vista «ModHub» è solo il catalogo. Categoria e «Da link» su una riga, pagine, filtro sulla pagina aperta, righe -->
+@if (error(); as text) {
+<div class="error">
+  <p role="alert">
+    <app-icon name="alert" />
+    <span>{{ text }}</span>
+  </p>
+  <button type="button" class="btn" [disabled]="loading()" (click)="reload()">
+    {{ loading() ? 'Nuovo tentativo…' : 'Riprova' }}
+  </button>
+</div>
+} @if (blockedText(); as text) {
+<p class="note">
+  <app-icon name="alert" />
+  <span>{{ text }}</span>
+</p>
+} @else if (cooldownSec() > 0) {
+<!-- Il conto alla rovescia non è una regione «live»: ogni secondo sarebbe un annuncio -->
+<p class="note muted">
+  Dopo ogni modifica si aspetta un minuto: la prossima è possibile tra {{ cooldownSec() }} s.
+</p>
+} @if (catalog()) {
+<div class="hub-toolbar">
+  <div class="text-field hub-category">
+    <select id="modhub-category" [disabled]="loading()" (change)="chooseCategory($event)">
+      @for (item of categories(); track item.id) {
+      <option [value]="item.id" [selected]="item.id === category()">{{ item.label }}</option>
+      }
+    </select>
+    <label for="modhub-category">Categoria</label>
+  </div>
+  <button
+    type="button"
+    class="btn"
+    [attr.aria-disabled]="actionsEnabled() ? null : 'true'"
+    (click)="askLink()"
+  >
+    <app-icon name="link" />
+    Da link
+  </button>
+</div>
+
+<div class="hub-pager">
+  <p class="hub-range" role="status">{{ loading() ? 'Leggo il catalogo…' : range() }}</p>
+  <button
+    type="button"
+    class="icon-button hub-page"
+    aria-label="Pagina precedente"
+    [disabled]="!hasPrevious() || loading()"
+    (click)="previousPage()"
+  >
+    <app-icon name="chevron-left" />
+  </button>
+  <button
+    type="button"
+    class="icon-button hub-page"
+    aria-label="Pagina successiva"
+    [disabled]="!hasNext() || loading()"
+    (click)="nextPage()"
+  >
+    <app-icon name="chevron-right" />
+  </button>
+</div>
+
+<div class="controls">
+  <app-search-field
+    fieldId="modhub-search"
+    label="Cerca in questa pagina"
+    [value]="query()"
+    (valueChange)="query.set($event)"
+  />
+  <!-- Il catalogo di GIANTS non ha una ricerca: il filtro vale solo per le mod già lette (D-120) -->
+  <p class="summary">
+    {{ summary() }}. Il catalogo non ha una ricerca: il filtro vale solo per questa pagina.
+  </p>
+</div>
+
+@if (message(); as text) {
+<p class="summary empty" role="status">{{ text }}</p>
+}
+
+<ul class="list" aria-label="Mod del catalogo ModHub" [attr.aria-busy]="loading()">
+  @for (row of visibleRows(); track row.entry.id) {
+  <li class="entry">
+    <div class="info">
+      <span class="title">{{ row.entry.title }}</span>
+      <span class="sub"
+        >{{ row.entry.author }} · v{{ row.entry.version }} · {{ row.entry.size }}</span
+      >
+      <span class="file">{{ row.entry.file }}</span>
+      @if (row.requires; as text) {
+      <span class="requires">{{ text }}</span>
+      }
+    </div>
+    @if (row.installed) {
+    <span class="badge installed">Già sul server</span>
+    } @else {
+    <button
+      type="button"
+      class="icon-button install"
+      [attr.aria-disabled]="actionsEnabled() ? null : 'true'"
+      [attr.aria-label]="'Installa ' + row.entry.title"
+      (click)="askEntry(row)"
+    >
+      <app-icon name="download" />
+    </button>
+    }
+  </li>
+  }
+</ul>
+} @else if (loading()) {
+<p class="summary empty" role="status" aria-busy="true">
+  Leggo il catalogo da GIANTS: può richiedere qualche secondo.
+</p>
+} @else if (!error()) {
+<!-- Né catalogo, né errore, né lettura: è il momento prima della prima richiesta -->
+<p class="summary empty" role="status">Catalogo non letto.</p>
+}
+
+<app-mod-hub-dialog [stopped]="availability().kind === 'ready'" />

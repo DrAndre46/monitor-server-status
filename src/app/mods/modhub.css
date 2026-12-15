@@ -1,0 +1,78 @@
+/* Categoria e «Da link» sulla stessa riga; a 360 px il menu si stringe e il pulsante resta intero */
+.hub-toolbar {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--space-2);
+}
+
+.hub-category {
+  flex: 1 1 0;
+}
+
+.hub-toolbar .btn {
+  flex: none;
+  white-space: nowrap;
+}
+
+/* «1–250 di 5058» e le frecce delle pagine sulla stessa riga */
+.hub-pager {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.hub-range {
+  flex: 1;
+  color: var(--text-muted);
+  font: var(--type-label);
+  font-variant-numeric: tabular-nums;
+}
+
+.hub-page {
+  color: var(--text);
+}
+
+.hub-page:disabled {
+  color: var(--text-muted);
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* Una riga: le informazioni a sinistra, «Installa» o «Già sul server» a destra */
+.entry {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) 0;
+  border-top: 1px solid var(--border);
+}
+
+.entry:first-child {
+  border-top: 0;
+}
+
+.entry .info {
+  padding-top: 0;
+}
+
+.requires {
+  color: var(--text-muted);
+  font: var(--type-support);
+  overflow-wrap: anywhere;
+}
+
+/* «Installa» è un pulsante a icona: colore dell'accento, a differenza del cestino */
+.install {
+  color: var(--accent);
+}
+
+.install[aria-disabled='true'] {
+  color: var(--text-muted);
+}
+
+.badge.installed {
+  background: var(--secondary-container);
+  border-color: transparent;
+  color: var(--on-secondary-container);
+}
