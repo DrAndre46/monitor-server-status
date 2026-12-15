@@ -25,6 +25,7 @@ legend {
 /* Pulsante segmentato di M3: contorno unico a pillola, voci di pari larghezza */
 .segments {
   display: flex;
+  max-width: 24rem;
   overflow: hidden;
   border: 1px solid var(--outline);
   border-radius: 9999px;
