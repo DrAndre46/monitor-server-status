@@ -8,6 +8,11 @@ import {
   provideFakeModManageStore,
   type FakeModManageStore,
 } from '../core/mod-manage-store.testing';
+import {
+  fakeModHubStore,
+  provideFakeModHubStore,
+  type FakeModHubStore,
+} from '../core/modhub-store.testing';
 import { ModManage } from './mod-manage';
 import type { ManageAvailability } from './mod-manage-view';
 
@@ -40,10 +45,14 @@ function list(
 
 describe('ModManage', () => {
   let store: FakeModManageStore;
+  let hub: FakeModHubStore;
 
   beforeEach(() => {
     store = fakeModManageStore();
-    TestBed.configureTestingModule({ providers: [provideFakeModManageStore(store)] });
+    hub = fakeModHubStore();
+    TestBed.configureTestingModule({
+      providers: [provideFakeModManageStore(store), provideFakeModHubStore(hub)],
+    });
     // jsdom non implementa showModal() e close() di <dialog>: li si imita come fa il browser
     HTMLDialogElement.prototype.showModal = function showModal(this: HTMLDialogElement) {
       this.open = true;
@@ -357,6 +366,70 @@ describe('ModManage', () => {
       expect(isOff(barButton(fixture, 'Attiva'))).toBe(false);
       expect(isOff(trash(items(fixture)[2] as HTMLElement))).toBe(false);
       expect(root(fixture).querySelector('.note')).toBeNull();
+    });
+  });
+
+  describe('vista «Sul server | ModHub» (D-121, 1B-3)', () => {
+    const segments = (fixture: ComponentFixture<ModManage>): HTMLInputElement[] =>
+      Array.from(root(fixture).querySelectorAll<HTMLInputElement>('input[name="mod-manage-view"]'));
+
+    async function chooseView(fixture: ComponentFixture<ModManage>, label: string): Promise<void> {
+      const segment = Array.from(root(fixture).querySelectorAll('.segment')).find(
+        (candidate) => text(candidate) === label,
+      );
+      segment?.querySelector<HTMLInputElement>('input')?.click();
+      await fixture.whenStable();
+    }
+
+    it('l’interruttore ha «Sul server» e «ModHub», e all’inizio c’è la lista di GIANTS', async () => {
+      store.list.set(list());
+      const fixture = await render();
+
+      const labels = Array.from(root(fixture).querySelectorAll('.segment')).map((s) => text(s));
+      expect(labels).toEqual(['Sul server', 'ModHub']);
+      expect(segments(fixture).map((input) => input.checked)).toEqual([true, false]);
+      expect(items(fixture)).toHaveLength(4);
+      expect(root(fixture).querySelector('app-mod-hub')).toBeNull();
+      expect(hub.openCatalog).not.toHaveBeenCalled();
+    });
+
+    it('«ModHub» mostra il catalogo al posto della lista e lo apre', async () => {
+      store.list.set(list());
+      const fixture = await render();
+
+      await chooseView(fixture, 'ModHub');
+
+      expect(root(fixture).querySelector('app-mod-hub')).not.toBeNull();
+      expect(hub.openCatalog).toHaveBeenCalledOnce();
+      expect(items(fixture)).toEqual([]);
+      expect(root(fixture).querySelector('.bar')).toBeNull();
+      expect(root(fixture).querySelector('.read-at')).toBeNull();
+    });
+
+    it('«Sul server» riporta la lista, con le scelte e la ricerca come erano', async () => {
+      store.list.set(list());
+      const fixture = await render();
+      await search(fixture, 'casa');
+
+      await chooseView(fixture, 'ModHub');
+      await chooseView(fixture, 'Sul server');
+
+      expect(root(fixture).querySelector('app-mod-hub')).toBeNull();
+      expect(titles(fixture)).toEqual(['Casa Rossa']);
+      expect(text(root(fixture).querySelector('.read-at'))).toContain('Da GIANTS alle');
+    });
+
+    it('«Fine» c’è in entrambe le viste', async () => {
+      store.list.set(list());
+      const fixture = await render();
+      await chooseView(fixture, 'ModHub');
+
+      const finish = Array.from(root(fixture).querySelectorAll<HTMLButtonElement>('button')).find(
+        (button) => text(button) === 'Fine',
+      );
+      finish?.click();
+
+      expect(store.close).toHaveBeenCalledOnce();
     });
   });
 

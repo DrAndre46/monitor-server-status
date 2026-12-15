@@ -1,6 +1,6 @@
 <!-- 1B: la stessa lista, letta da GIANTS. 2A: una lista sola con i chip Tutte/Attive/Non attive e la barra delle azioni -->
 <app-panel heading="Gestione delle mod">
-  @if (readAt(); as at) {
+  @if (view() === 'server' && readAt(); as at) {
   <span panel-subtitle class="read-at">
     {{ at }} ·
     <button type="button" class="link" [disabled]="loading()" (click)="reload()">
@@ -10,7 +10,17 @@
   }
   <button panel-actions type="button" class="btn" (click)="finish()">Fine</button>
 
-  @if (error(); as text) {
+  <app-segmented
+    legend="Vista"
+    name="mod-manage-view"
+    [options]="views"
+    [selected]="view()"
+    (selectedChange)="view.set($event)"
+  />
+
+  @if (view() === 'modhub') {
+  <app-mod-hub [availability]="availability()" />
+  } @else { @if (error(); as text) {
   <div class="error">
     <p role="alert">
       <app-icon name="alert" />
@@ -141,7 +151,7 @@
       }
     </div>
   </div>
-  }
+  } }
 </app-panel>
 
 <app-mod-manage-dialog [stopped]="availability().kind === 'ready'" />
