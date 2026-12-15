@@ -369,60 +369,92 @@ describe('ModManage', () => {
     });
   });
 
-  describe('vista «Sul server | ModHub» (D-121, 1B-3)', () => {
-    const segments = (fixture: ComponentFixture<ModManage>): HTMLInputElement[] =>
-      Array.from(root(fixture).querySelectorAll<HTMLInputElement>('input[name="mod-manage-view"]'));
-
-    async function chooseView(fixture: ComponentFixture<ModManage>, label: string): Promise<void> {
-      const segment = Array.from(root(fixture).querySelectorAll('.segment')).find(
-        (candidate) => text(candidate) === label,
+  describe('«Installa da ModHub» (D-122, scelta B)', () => {
+    // Due pulsanti nel DOM: quello dell'intestazione (da 900 px) e quello flottante (sotto); il CSS ne mostra uno
+    const installButtons = (fixture: ComponentFixture<ModManage>): HTMLButtonElement[] =>
+      Array.from(root(fixture).querySelectorAll<HTMLButtonElement>('button')).filter(
+        (button) => text(button) === 'Installa da ModHub',
       );
-      segment?.querySelector<HTMLInputElement>('input')?.click();
+    const back = (fixture: ComponentFixture<ModManage>): HTMLButtonElement | null =>
+      root(fixture).querySelector<HTMLButtonElement>('button[aria-label^="Indietro"]');
+
+    async function openHub(fixture: ComponentFixture<ModManage>): Promise<void> {
+      installButtons(fixture)[0]?.click();
       await fixture.whenStable();
     }
 
-    it('l’interruttore ha «Sul server» e «ModHub», e all’inizio c’è la lista di GIANTS', async () => {
+    it('all’inizio c’è la lista di GIANTS, senza interruttore e senza catalogo', async () => {
       store.list.set(list());
       const fixture = await render();
 
-      const labels = Array.from(root(fixture).querySelectorAll('.segment')).map((s) => text(s));
-      expect(labels).toEqual(['Sul server', 'ModHub']);
-      expect(segments(fixture).map((input) => input.checked)).toEqual([true, false]);
+      expect(text(root(fixture).querySelector('h2'))).toBe('Gestione delle mod');
       expect(items(fixture)).toHaveLength(4);
       expect(root(fixture).querySelector('app-mod-hub')).toBeNull();
+      expect(root(fixture).querySelector('.segment')).toBeNull();
+      expect(back(fixture)).toBeNull();
       expect(hub.openCatalog).not.toHaveBeenCalled();
     });
 
-    it('«ModHub» mostra il catalogo al posto della lista e lo apre', async () => {
+    it('ci sono due pulsanti, uno nell’intestazione accanto a «Fine» e uno flottante in fondo', async () => {
       store.list.set(list());
       const fixture = await render();
 
-      await chooseView(fixture, 'ModHub');
+      const [inHeader, floating] = installButtons(fixture);
+      expect(installButtons(fixture)).toHaveLength(2);
+      expect(inHeader?.closest('header')).not.toBeNull();
+      expect(inHeader?.classList.contains('head-install')).toBe(true);
+      expect(floating?.closest('header')).toBeNull();
+      expect(floating?.classList.contains('fab')).toBe(true);
+    });
+
+    it('il pulsante flottante si nasconde con mod scelte: lo sostituisce la barra delle azioni', async () => {
+      store.list.set(list());
+      store.selected.set(['FS25_Silver.zip']);
+      store.toActivate.set([SILVER]);
+      const fixture = await render();
+
+      expect(installButtons(fixture)).toHaveLength(1);
+      expect(installButtons(fixture)[0]?.classList.contains('head-install')).toBe(true);
+      expect(root(fixture).querySelector('.bar')).not.toBeNull();
+    });
+
+    it('il pulsante apre il catalogo al posto della lista, con il titolo e la freccia', async () => {
+      store.list.set(list());
+      const fixture = await render();
+
+      await openHub(fixture);
 
       expect(root(fixture).querySelector('app-mod-hub')).not.toBeNull();
       expect(hub.openCatalog).toHaveBeenCalledOnce();
+      expect(text(root(fixture).querySelector('h2'))).toBe('Catalogo ModHub');
+      expect(back(fixture)).not.toBeNull();
       expect(items(fixture)).toEqual([]);
       expect(root(fixture).querySelector('.bar')).toBeNull();
       expect(root(fixture).querySelector('.read-at')).toBeNull();
+      // Nel catalogo non c'è un altro «Installa da ModHub»
+      expect(installButtons(fixture)).toEqual([]);
     });
 
-    it('«Sul server» riporta la lista, con le scelte e la ricerca come erano', async () => {
+    it('la freccia riporta alla lista, con la ricerca e le scelte come erano', async () => {
       store.list.set(list());
       const fixture = await render();
       await search(fixture, 'casa');
 
-      await chooseView(fixture, 'ModHub');
-      await chooseView(fixture, 'Sul server');
+      await openHub(fixture);
+      back(fixture)?.click();
+      await fixture.whenStable();
 
       expect(root(fixture).querySelector('app-mod-hub')).toBeNull();
+      expect(text(root(fixture).querySelector('h2'))).toBe('Gestione delle mod');
       expect(titles(fixture)).toEqual(['Casa Rossa']);
       expect(text(root(fixture).querySelector('.read-at'))).toContain('Da GIANTS alle');
+      expect(back(fixture)).toBeNull();
     });
 
-    it('«Fine» c’è in entrambe le viste', async () => {
+    it('«Fine» c’è anche nel catalogo ed esce da «Gestisci»', async () => {
       store.list.set(list());
       const fixture = await render();
-      await chooseView(fixture, 'ModHub');
+      await openHub(fixture);
 
       const finish = Array.from(root(fixture).querySelectorAll<HTMLButtonElement>('button')).find(
         (button) => text(button) === 'Fine',
@@ -430,6 +462,19 @@ describe('ModManage', () => {
       finish?.click();
 
       expect(store.close).toHaveBeenCalledOnce();
+    });
+
+    it('il pulsante c’è anche con la partita non ferma: leggere il catalogo si può sempre', async () => {
+      store.list.set(list());
+      const fixture = await render({
+        kind: 'blocked',
+        text: 'Le mod si cambiano a partita ferma: ferma prima la partita.',
+      });
+
+      await openHub(fixture);
+
+      expect(isOff(installButtons(fixture)[0] ?? root(fixture))).toBe(false);
+      expect(root(fixture).querySelector('app-mod-hub')).not.toBeNull();
     });
   });
 

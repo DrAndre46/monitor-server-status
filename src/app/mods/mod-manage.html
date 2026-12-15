@@ -1,6 +1,16 @@
-<!-- 1B: la stessa lista, letta da GIANTS. 2A: una lista sola con i chip Tutte/Attive/Non attive e la barra delle azioni -->
-<app-panel heading="Gestione delle mod">
-  @if (view() === 'server' && readAt(); as at) {
+<!-- 1B: la stessa lista, letta da GIANTS. 2A: una lista sola con i chip Tutte/Attive/Non attive e la barra delle azioni. D-122: «Installa da ModHub» apre il catalogo -->
+<app-panel [heading]="view() === 'modhub' ? 'Catalogo ModHub' : 'Gestione delle mod'">
+  @if (view() === 'modhub') {
+  <button
+    panel-leading
+    type="button"
+    class="icon-button back"
+    aria-label="Indietro: torna all’elenco delle mod"
+    (click)="backToList()"
+  >
+    <app-icon name="chevron-left" />
+  </button>
+  } @if (view() === 'server' && readAt(); as at) {
   <span panel-subtitle class="read-at">
     {{ at }} ·
     <button type="button" class="link" [disabled]="loading()" (click)="reload()">
@@ -8,15 +18,16 @@
     </button>
   </span>
   }
-  <button panel-actions type="button" class="btn" (click)="finish()">Fine</button>
-
-  <app-segmented
-    legend="Vista"
-    name="mod-manage-view"
-    [options]="views"
-    [selected]="view()"
-    (selectedChange)="view.set($event)"
-  />
+  <div panel-actions class="head-actions">
+    @if (view() === 'server') {
+    <!-- D-122 scelta B2: da 900 px il pulsante sta nell'intestazione; sotto c'è quello flottante in fondo -->
+    <button type="button" class="btn btn-primary head-install" (click)="openHub()">
+      <app-icon name="download" />
+      Installa da ModHub
+    </button>
+    }
+    <button type="button" class="btn" (click)="finish()">Fine</button>
+  </div>
 
   @if (view() === 'modhub') {
   <app-mod-hub [availability]="availability()" />
@@ -151,6 +162,12 @@
       }
     </div>
   </div>
+  } @if (selectedCount() === 0) {
+  <!-- D-122 scelta B: pulsante flottante in basso a destra sul telefono; con mod scelte lo sostituisce la barra -->
+  <button type="button" class="btn btn-primary fab" (click)="openHub()">
+    <app-icon name="download" />
+    Installa da ModHub
+  </button>
   } }
 </app-panel>
 

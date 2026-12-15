@@ -23,6 +23,14 @@
   gap: var(--space-2);
 }
 
+/* Ciò che precede il titolo (per esempio una freccia «Indietro», T-52) e il titolo: restano uniti a sinistra */
+.start {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
 /* Titolo e, sotto, l'eventuale riga che lo accompagna */
 .titles {
   min-width: 0;

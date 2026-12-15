@@ -6,7 +6,6 @@ import { formatTime } from '../shared/format';
 import { Icon } from '../shared/icon';
 import { Panel } from '../shared/panel';
 import { SearchField } from '../shared/search-field';
-import { Segmented, type SegmentOption } from '../shared/segmented';
 import {
   filterManageRows,
   manageRows,
@@ -31,13 +30,8 @@ const NONE: Readonly<Record<ManageFilter, string>> = {
   'non-attive': 'Nessuna mod non attiva',
 };
 
-/** Le due viste di «Gestisci» (D-121, scelta 1B-3): le mod che GIANTS ha già, e il catalogo ModHub da cui installarne. */
+/** Le due viste di «Gestisci» (D-122): l'elenco delle mod che GIANTS ha già, e il catalogo ModHub da cui installarne. */
 type ManageView = 'server' | 'modhub';
-
-const VIEWS: readonly SegmentOption<ManageView>[] = [
-  { id: 'server', label: 'Sul server' },
-  { id: 'modhub', label: 'ModHub' },
-];
 
 const SAVEGAME_UNKNOWN =
   'Il salvataggio non si è letto: non so quali mod usa la partita. Il dialogo di conferma non può avvisarti.';
@@ -46,12 +40,13 @@ const SAVEGAME_UNKNOWN =
  * «Gestisci» dell'elenco delle mod (R-45, D-109, D-119; 02-design.md §6.5, scelte 1B 2A): la stessa lista, ma
  * letta da GIANTS, con le caselle per attivare e disattivare fino a 5 mod per volta e il cestino per eliminarne
  * una. Le mod richieste da altre mod attive hanno il lucchetto e nessuna azione: GIANTS non le lascia toccare.
- * Le azioni partono dal dialogo di conferma (ModManageDialog); qui non si invia nulla. L'interruttore «Sul server |
- * ModHub» (R-45, D-121, scelta 1B-3) porta dalla lista alla vista del catalogo ModHub (ModHub), per installare.
+ * Le azioni partono dal dialogo di conferma (ModManageDialog); qui non si invia nulla. «Installa da ModHub» (R-45,
+ * D-122, scelta B) apre il catalogo ModHub (ModHub) al posto della lista: pulsante flottante sul telefono, nell'intestazione
+ * da 900 px; la freccia «Indietro» riporta alla lista.
  */
 @Component({
   selector: 'app-mod-manage',
-  imports: [FilterChips, Icon, ModHub, ModManageDialog, Panel, SearchField, Segmented],
+  imports: [FilterChips, Icon, ModHub, ModManageDialog, Panel, SearchField],
   templateUrl: './mod-manage.html',
   styleUrl: './mod-manage.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -67,7 +62,6 @@ export class ModManage {
   protected readonly cooldownSec = this.store.cooldownSec;
   protected readonly maxMods = MAX_MODS_PER_ACTION;
 
-  protected readonly views = VIEWS;
   protected readonly view = signal<ManageView>('server');
 
   protected readonly filter = signal<ManageFilter>('tutte');
@@ -176,6 +170,14 @@ export class ModManage {
 
   protected reload(): void {
     this.store.load();
+  }
+
+  protected openHub(): void {
+    this.view.set('modhub');
+  }
+
+  protected backToList(): void {
+    this.view.set('server');
   }
 
   protected finish(): void {
