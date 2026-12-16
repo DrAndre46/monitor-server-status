@@ -1044,6 +1044,23 @@ describe('GET /api/mods/catalog', () => {
     await expectNoSecrets(response);
   });
 
+  it('con «No new mods are available» al posto della lista risponde 409 e riporta la frase di GIANTS (D-125)', async () => {
+    const emptyNotice =
+      '<h2 id="newMods">New Mods</h2><div>No new mods are available at the moment</div>';
+    const html = MODS_PAGE.slice(0, MODS_PAGE.indexOf('<h2 id="newMods">')) + emptyNotice;
+    for (const page of [html, setOnline(html)]) {
+      giantsThat({ pages: [page] });
+      const response = await GET(catalogRequest());
+      expect(response.status).toBe(409);
+      const body = await readError(response);
+      expect(body.error).toBe('STATE_CONFLICT');
+      expect(body.message).toBe(
+        'GIANTS non elenca nessuna mod nel catalogo ModHub in questo momento: la sua pagina dice «No new mods are available at the moment». Riprova più tardi.',
+      );
+      await expectNoSecrets(response);
+    }
+  });
+
   it('a partita ferma e senza catalogo il messaggio dice cosa manca, con un testo fisso (D-123)', async () => {
     giantsThat({ pages: [MODS_PAGE.slice(0, MODS_PAGE.indexOf('<h2 id="newMods">'))] });
     const response = await GET(catalogRequest());

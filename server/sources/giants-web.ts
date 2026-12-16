@@ -461,6 +461,8 @@ export interface ModHubQuery {
 export interface ModHubPage {
   readonly mods: ModsPage;
   readonly catalog: ModHubCatalog | null;
+  /** Perché manca il catalogo: partita accesa (D-123) o GIANTS non elenca mod (D-125); `null` se c'è. */
+  readonly gap: 'GAME_ONLINE' | 'GIANTS_EMPTY' | null;
 }
 
 /**
@@ -611,15 +613,15 @@ function readModHubPage(html: string): ModHubPage {
   try {
     const mods = parseModsPage(html);
     try {
-      return { mods, catalog: parseModHubCatalog(html) };
+      return { mods, catalog: parseModHubCatalog(html), gap: null };
     } catch (error) {
-      // Partita accesa e nessuna sezione del catalogo: la pagina non lo mostra, non è un formato sbagliato (D-123)
-      if (
-        error instanceof ModHubCatalogParseError &&
-        error.reason === 'NO_CATALOG' &&
-        mods.serverOnline
-      ) {
-        return { mods, catalog: null };
+      if (error instanceof ModHubCatalogParseError) {
+        // GIANTS scrive che non ci sono mod: la pagina è valida e il catalogo è vuoto (D-125)
+        if (error.reason === 'EMPTY_CATALOG') return { mods, catalog: null, gap: 'GIANTS_EMPTY' };
+        // Partita accesa e nessuna sezione del catalogo: la pagina non lo mostra, non è un formato sbagliato (D-123)
+        if (error.reason === 'NO_CATALOG' && mods.serverOnline) {
+          return { mods, catalog: null, gap: 'GAME_ONLINE' };
+        }
       }
       throw error;
     }

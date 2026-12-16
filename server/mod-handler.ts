@@ -154,7 +154,9 @@ function catalogResponse(read: ModHubPage, category: number, page: number): Resp
   if (catalog === null) {
     return errorResponse('STATE_CONFLICT', {
       message:
-        'La partita è accesa e la pagina delle mod del server non mostra il catalogo ModHub. Ferma la partita e riprova.',
+        read.gap === 'GIANTS_EMPTY'
+          ? 'GIANTS non elenca nessuna mod nel catalogo ModHub in questo momento: la sua pagina dice «No new mods are available at the moment». Riprova più tardi.'
+          : 'La partita è accesa e la pagina delle mod del server non mostra il catalogo ModHub. Ferma la partita e riprova.',
     });
   }
   const body: ModHubCatalogResponse = {

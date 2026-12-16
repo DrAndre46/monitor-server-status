@@ -218,3 +218,42 @@ describe('parseModHubCatalog con la sezione vuota: il motivo dice cosa c’è al
     expect(parseError(page).detail).not.toContain('testo:');
   });
 });
+
+describe('parseModHubCatalog quando GIANTS scrive che non ci sono mod (D-125)', () => {
+  // La sezione della pagina vera del 16/12: titolo, testo di GIANTS e lo script di navigazione, 1 kB
+  const script =
+    '<script type="text/javascript">function navigateCategory(c, p) { return c + p; }</script>';
+  const noMods = (inner: string): string =>
+    `<html><body><h2 id="newMods">New Mods</h2>${inner}<a name="modUpload"></a></body></html>`;
+
+  it('«No new mods are available at the moment» è un catalogo vuoto per GIANTS, motivo EMPTY_CATALOG', () => {
+    const error = parseError(
+      noMods(`<div class="row column">No new mods are available at the moment</div>${script}`),
+    );
+    expect(error.reason).toBe('EMPTY_CATALOG');
+    expect(error.detail).toBe('GIANTS scrive che non ci sono mod nel catalogo');
+  });
+
+  it('riconosce la frase anche con altre maiuscole, tra altri tag e con spazi in più', () => {
+    const error = parseError(noMods('<p>  <b>NO NEW MODS</b> are\n available at the moment </p>'));
+    expect(error.reason).toBe('EMPTY_CATALOG');
+    const same = parseError(noMods('<p>no new mods are   available now</p>'));
+    expect(same.reason).toBe('EMPTY_CATALOG');
+  });
+
+  it('la frase dentro uno script non conta: il testo visibile è quello che GIANTS scrive', () => {
+    const error = parseError(
+      noMods('<script>var m = "No new mods are available";</script><p>Altro</p>'),
+    );
+    expect(error.reason).toBe('UNEXPECTED_PAGE');
+    expect(error.detail).toContain('testo: «New Mods Altro»');
+  });
+
+  it('con la posizione e le righe la frase non cambia nulla: il catalogo si legge', () => {
+    const page = withCatalog().replace(
+      '<h2 id="newMods">',
+      '<h2 id="newMods">No new mods are available',
+    );
+    expect(parseModHubCatalog(page).entries.length).toBeGreaterThan(0);
+  });
+});

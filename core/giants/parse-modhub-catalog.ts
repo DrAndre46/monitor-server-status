@@ -24,6 +24,8 @@ export type ModHubCatalogParseErrorReason =
   | 'LOGIN_PAGE'
   /** La pagina non ha la sezione del catalogo (D-123: può succedere con la partita accesa). */
   | 'NO_CATALOG'
+  /** La sezione c'è e GIANTS scrive «No new mods are available» al posto della lista: catalogo vuoto (D-125). */
+  | 'EMPTY_CATALOG'
   /** La pagina ha il catalogo, ma non nella forma attesa. */
   | 'UNEXPECTED_PAGE';
 
@@ -48,6 +50,10 @@ const CATALOG_END = '<a name="modUpload">';
 const ROW_START = '<div class="container-row grid-row">';
 const OPTION = /<option id="optionCategory(\d+)" value="(\d+)"[^>]*>([^<]*)<\/option>/g;
 const RANGE = /<span>(\d+)-(\d+) of (\d+)<\/span>/;
+// Il testo di GIANTS al posto della lista quando non ha mod da mostrare (pagina vera del 16/12)
+const EMPTY_NOTICE = /no new mods are available/i;
+// Script e stili non sono testo da leggere
+const SCRIPT_OR_STYLE = /<(script|style)\b[\s\S]*?<\/\1>/gi;
 // L'id sta nel pulsante «Install»: è l'unico posto in cui la riga lo dà
 const INSTALL_BUTTON = /<button [^>]*\bname="startmoddownload"[^>]*\bvalue="([^"]*)"/;
 
@@ -61,11 +67,7 @@ export function parseModHubCatalog(html: string): ModHubCatalog {
   const end = html.indexOf(CATALOG_END, start);
   const region = html.slice(start, end < 0 ? html.length : end);
 
-  const range = RANGE.exec(region);
-  if (range === null) {
-    throw unexpected(`manca la posizione nel catalogo («1-250 of …»); ${shapeOf(region)}`);
-  }
-  const [from, to, total] = [range[1], range[2], range[3]].map(Number) as [number, number, number];
+  const [from, to, total] = readRange(region);
 
   const categories: ModHubCategory[] = [];
   for (const option of region.matchAll(OPTION)) {
@@ -89,7 +91,22 @@ export function parseModHubCatalog(html: string): ModHubCatalog {
   return { categories, from, to, total, entries };
 }
 
-const SCRIPT_OR_STYLE = /<(script|style)\b[\s\S]*?<\/\1>/gi;
+/**
+ * «1-250 of 5058»: da, a e totale. Senza, se GIANTS scrive che non ci sono mod il catalogo è vuoto (`EMPTY_CATALOG`,
+ * D-125); altrimenti la pagina non è quella attesa e il motivo riporta i numeri (D-123).
+ */
+function readRange(region: string): readonly [number, number, number] {
+  const range = RANGE.exec(region);
+  if (range !== null) return [Number(range[1]), Number(range[2]), Number(range[3])];
+  if (EMPTY_NOTICE.test(plainText(region.replace(SCRIPT_OR_STYLE, ' ')))) {
+    throw new ModHubCatalogParseError(
+      'EMPTY_CATALOG',
+      'GIANTS scrive che non ci sono mod nel catalogo',
+    );
+  }
+  throw unexpected(`manca la posizione nel catalogo («1-250 of …»); ${shapeOf(region)}`);
+}
+
 const IPV4 = /\b\d{1,3}(?:\.\d{1,3}){3}(?::\d+)?\b/g;
 // Una parola così lunga è un codice o un percorso, non un testo da leggere
 const LONG_TOKEN = /[A-Za-z0-9_-]{24,}/g;

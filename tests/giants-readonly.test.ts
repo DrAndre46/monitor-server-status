@@ -1050,8 +1050,26 @@ describe('modHubPage', () => {
       { fetch: fakeFetch(async () => new Response(withoutCatalog)) },
     );
     expect(page.catalog).toBeNull();
+    expect(page.gap).toBe('GAME_ONLINE');
     expect(page.mods.serverOnline).toBe(true);
     expect(page.mods.mods.length).toBeGreaterThan(0);
+  });
+
+  it('con «No new mods are available» al posto della lista dà le mod e catalogo nullo, motivo GIANTS_EMPTY (D-125)', async () => {
+    const emptyNotice =
+      '<h2 id="newMods">New Mods</h2><div>No new mods are available at the moment</div><script>var a = 1;</script>';
+    const withoutList = MODS_PAGE.slice(0, MODS_PAGE.indexOf('<h2 id="newMods">')) + emptyNotice;
+    for (const html of [withoutList, setOnline(withoutList)]) {
+      const page = await modHubPage(
+        CONFIG,
+        await newSession(),
+        {},
+        { fetch: fakeFetch(async () => new Response(html)) },
+      );
+      expect(page.catalog).toBeNull();
+      expect(page.gap).toBe('GIANTS_EMPTY');
+      expect(page.mods.mods.length).toBeGreaterThan(0);
+    }
   });
 
   it('a partita accesa un catalogo che c’è ma ha un’altra forma resta un formato inatteso', async () => {
