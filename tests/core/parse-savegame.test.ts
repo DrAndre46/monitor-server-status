@@ -83,7 +83,7 @@ describe('parseSavegame sul fixture del 28/10', () => {
 
   it('coincide con le mod del feed dello stesso periodo, per nome e hash (V-4)', () => {
     // L'ordine è diverso (il feed è alfabetico, il salvataggio no): si confrontano le coppie ordinate
-    const pairs = (list: readonly { name: string; hash: string }[]): string[] =>
+    const pairs = (list: readonly { name: string; hash: string | null }[]): string[] =>
       list.map((mod) => `${mod.name} ${mod.hash}`).sort();
     expect(pairs(mods)).toEqual(pairs(parseFeed(FEED).mods));
   });

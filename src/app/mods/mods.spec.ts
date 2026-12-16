@@ -400,7 +400,7 @@ describe('Mods', () => {
     expect(alertText(fixture)).toBe('Impossibile contattare il sito: controlla la connessione.');
   });
 
-  it('dopo 15 s senza risposta annulla la richiesta e lo dice (come D-56)', async () => {
+  it('dopo 45 s senza risposta annulla la richiesta e lo dice (D-124)', async () => {
     vi.useFakeTimers();
     const fixture = TestBed.createComponent(Mods);
     const request = http.expectOne(MODS_URL);

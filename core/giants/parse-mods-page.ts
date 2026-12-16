@@ -8,6 +8,18 @@
 import type { InstalledMod } from '../../shared/api-types';
 import { decodeEntities, plainText } from './html-text';
 
+/**
+ * Un pacchetto DLC come lo elenca la pagina Mod (`.dlc`): sempre presente, senza azioni (D-124). Il nome è quello
+ * del feed e del salvataggio: `pdlc_` più il file senza `.dlc`.
+ */
+export interface InstalledDlc {
+  readonly name: string;
+  readonly title: string;
+  readonly version: string;
+  readonly author: string;
+  readonly active: boolean;
+}
+
 /** Ciò che serve di `mods.html` per gestire le mod. */
 export interface ModsPage {
   /** L'indicatore in alto dice ONLINE: la partita è accesa. A partita ferma dice OFFLINE. */
@@ -16,6 +28,8 @@ export interface ModsPage {
   readonly mods: readonly InstalledMod[];
   /** Pacchetti DLC (`.dlc`): sempre presenti, senza azioni, non si gestiscono. */
   readonly dlcCount: number;
+  /** I DLC di cui la pagina dà file e stato (D-124); `dlcCount` conta anche una riga senza link che non lo dà. */
+  readonly dlcs: readonly InstalledDlc[];
 }
 
 export type ModsPageParseErrorReason =
@@ -66,21 +80,41 @@ export function parseModsPage(html: string): ModsPage {
   const region = html.slice(start, end < 0 ? html.length : end);
 
   const mods: InstalledMod[] = [];
+  const dlcs: InstalledDlc[] = [];
   let dlcCount = 0;
   // Il primo pezzo è l'intestazione della tabella: le righe sono quelle dopo
   for (const row of region.split(ROW_START).slice(1)) {
     // «Scarica tutte» e la quota di spazio hanno la stessa classe ma non sono mod
     if (!row.includes('<b>Filename</b>')) continue;
     const mod = readRow(row);
-    if (mod === 'DLC') dlcCount += 1;
-    else mods.push(mod);
+    if (mod === 'DLC') {
+      dlcCount += 1;
+      const dlc = readDlc(row);
+      if (dlc !== null) dlcs.push(dlc);
+    } else mods.push(mod);
   }
   if (mods.length === 0 && dlcCount === 0) throw unexpected('nessuna mod nella tabella');
-  return { serverOnline: status[1] === 'online', mods, dlcCount };
+  return { serverOnline: status[1] === 'online', mods, dlcCount, dlcs };
 }
 
 function unexpected(detail: string): ModsPageParseError {
   return new ModsPageParseError('UNEXPECTED_PAGE', detail);
+}
+
+const DLC_FILE = /^([A-Za-z0-9_][A-Za-z0-9_.-]*)\.dlc$/;
+
+/** Un DLC della pagina; `null` se la riga non dà un file `.dlc` o la cella Active: non si inventa (P-09). */
+function readDlc(row: string): InstalledDlc | null {
+  const stem = DLC_FILE.exec(titledValue(row, 'Filename') ?? '')?.[1];
+  const active = yesNo(cellText(row, 'Active'));
+  if (stem === undefined || active === null) return null;
+  return {
+    name: `pdlc_${stem}`,
+    title: titledValue(row, 'Name') ?? '',
+    version: titledValue(row, 'Version') ?? '',
+    author: titledValue(row, 'Author') ?? '',
+    active,
+  };
 }
 
 function readRow(row: string): InstalledMod | 'DLC' {

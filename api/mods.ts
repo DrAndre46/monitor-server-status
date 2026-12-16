@@ -1,11 +1,14 @@
 // GET /api/mods (T-25; 02-design.md §3.2; R-30; D-77).
-// Mod attive, cioè quelle del feed, DLC compresi (R-30, D-70). È separata da /api/status perché
+// Mod attive, cioè quelle del feed, DLC compresi (R-30, D-70); a partita ferma, in Production, quelle accese
+// per il server secondo la pagina Mod di GIANTS (D-124). È separata da /api/status perché
 // l'elenco (circa 150 KB) non serve a ogni aggiornamento (§3.2). Prima la sessione, poi il feed (P-05).
 import { parseFeed } from '../core/feed/parse-feed';
 import type { ModsResponse } from '../shared/api-types';
 import { requireSession } from '../server/auth/require-session';
 import { loadConfig, type Config } from '../server/config';
+import { commandsEnabled } from '../server/guards';
 import { errorResponse, internalErrorResponse, jsonResponse, redact } from '../server/http';
+import { activeModsFromGiants } from '../server/mod-handler';
 import { FeedError, fetchFeed } from '../server/sources/feed';
 
 export async function GET(request: Request): Promise<Response> {
@@ -33,8 +36,17 @@ async function modsResponse(config: Config): Promise<Response> {
     console.error(redact(`Mod: ${error.message}`, config));
     return errorResponse('FEED_UNAVAILABLE');
   }
-  // parseFeed sta fuori dal try: un XML non valido arriva al catch di GET e diventa 500 (D-54).
-  // Feed senza partita: nessuna mod, quindi `active: []` (D-77). L'ora è quella in cui il feed è arrivato
-  const body: ModsResponse = { checkedAt: new Date().toISOString(), active: parseFeed(xml).mods };
+  // parseFeed sta fuori dal try: un XML non valido arriva al catch di GET e diventa 500 (D-54)
+  const feed = parseFeed(xml);
+  let active = feed.mods;
+  // Feed senza partita: è vuoto (D-77). In Production l'Elenco si legge allora dalla pagina Mod di GIANTS, così
+  // resta uguale a quando la partita è accesa (D-124); da Preview e dal locale GIANTS non si contatta (P-03)
+  if (feed.server === null && commandsEnabled()) {
+    const read = await activeModsFromGiants(config);
+    if (read instanceof Response) return read;
+    active = read;
+  }
+  // L'ora è quella in cui il dato è arrivato
+  const body: ModsResponse = { checkedAt: new Date().toISOString(), active };
   return jsonResponse(body);
 }

@@ -31,8 +31,11 @@ import { TabPager } from './tab-pager';
 
 const MODS_URL = '/api/mods';
 
-/** Come per lo stato (D-56): oltre questo tempo la richiesta si annulla e conta come un errore. */
-export const MODS_TIMEOUT_MS = 15_000;
+/**
+ * Oltre questo tempo la richiesta si annulla e conta come un errore (come D-56 per lo stato). 45 s e non 15: a
+ * partita ferma il server legge la pagina Mod di GIANTS, circa 5 MB (D-124).
+ */
+export const MODS_TIMEOUT_MS = 45_000;
 
 const NETWORK_ERROR = 'Impossibile contattare il sito: controlla la connessione.';
 const TIMEOUT_ERROR = 'Il sito non ha risposto in tempo.';
@@ -42,7 +45,7 @@ const GENERIC_ERROR = 'Elenco delle mod non disponibile.';
 const TAB_PARAM = 'scheda';
 const LINKED_TABS: readonly ModsTab[] = ['problemi', 'conflitti', 'non-aggiunte'];
 
-// TimeoutError = annullata dopo 15 s; status 0 = nessuna risposta. Il resto ha il messaggio dell'API
+// TimeoutError = annullata dopo 45 s; status 0 = nessuna risposta. Il resto ha il messaggio dell'API
 function errorMessage(error: unknown): string {
   if (error instanceof TimeoutError) return TIMEOUT_ERROR;
   if (error instanceof HttpErrorResponse && error.status === 0) return NETWORK_ERROR;

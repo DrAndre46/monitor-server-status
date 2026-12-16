@@ -104,7 +104,7 @@ export interface ModInfo {
   title: string;
   author: string;
   version: string;
-  hash: string;
+  hash: string | null; // null a partita ferma: la pagina Mod di GIANTS non lo dà (D-124)
   isDlc: boolean; // prefisso pdlc_
 }
 
@@ -192,7 +192,7 @@ export interface ModHubCatalogResponse {
 
 export interface ModsResponse {
   checkedAt: string;
-  active: ModInfo[]; // dal feed
+  active: ModInfo[]; // dal feed; a partita ferma dalla pagina Mod di GIANTS (D-124)
 }
 
 export interface RuleRef {

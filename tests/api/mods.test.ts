@@ -9,6 +9,7 @@ import { GET as mods } from '../../api/mods';
 import type { ApiError, ModsResponse } from '../../shared/api-types';
 import { SESSION_COOKIE_NAME, createSessionToken } from '../../server/auth/session';
 import { FEED_MAX_BYTES, FEED_TIMEOUT_MS } from '../../server/sources/feed';
+import { MODS_PAGE } from '../support/mods-page';
 
 const USER = 'utente-finto';
 const SECRET = 'segreto-finto-della-sessione-0123456789';
@@ -212,4 +213,117 @@ describe('GET /api/mods: errori del feed (§3.2, D-77)', () => {
     expect(body.message).toBe('Errore interno: riprova più tardi.');
     await expectNoSecrets(response);
   });
+});
+
+// --- Partita ferma: l'Elenco si legge da GIANTS (D-124) ----------------------------------------
+
+describe('GET /api/mods: a partita ferma, in Production, si legge la pagina Mod di GIANTS (D-124)', () => {
+  const FEED_PATH = '/feed/dedicated-server-stats.xml';
+  const loginOk = (): Response =>
+    new Response(null, {
+      status: 302,
+      headers: [
+        ['Location', '/index.html'],
+        ['Set-Cookie', 'SessionID=cookie-finto-della-sessione; Path=/'],
+      ],
+    });
+
+  /** Smista per percorso, come l'interfaccia vera: feed, login e pagina Mod. */
+  function giantsAnswers(
+    options: {
+      feed?: BodyInit;
+      login?: () => Response;
+      page?: () => Response;
+    } = {},
+  ) {
+    return feedThat(async (input) => {
+      const url = new URL(String(input));
+      if (url.pathname === FEED_PATH) return new Response(options.feed ?? FEED_NO_GAME);
+      if (url.pathname === '/index.html') return (options.login ?? loginOk)();
+      if (url.pathname === '/mods.html') return (options.page ?? (() => new Response(MODS_PAGE)))();
+      return new Response('non trovato', { status: 404 });
+    });
+  }
+
+  const paths = (fetch: ReturnType<typeof giantsAnswers>): string[] =>
+    fetch.mock.calls.map(([input]) => new URL(String(input)).pathname);
+
+  beforeEach(() => {
+    vi.stubEnv('VERCEL_ENV', 'production');
+  });
+
+  it('dà le mod e i DLC accesi per il server, nella forma del feed e senza hash', async () => {
+    const fetch = giantsAnswers();
+    const response = await mods(modsRequest());
+    const body = await readMods(response);
+    // Il fixture ha House, Warrior, Station e Silo attive e Silver spenta, più il DLC attivo
+    expect(body.active.map((mod) => mod.name)).toEqual([
+      'FS25_ExampleHouse',
+      'FS25_ExampleWarrior',
+      'FS25_ExampleStation',
+      'FS25_ExampleSilo',
+      'pdlc_beansAndAlpacasPack',
+    ]);
+    const dlc = body.active.find((mod) => mod.isDlc);
+    expect(dlc).toEqual({
+      name: 'pdlc_beansAndAlpacasPack',
+      title: 'Beans & Alpacas Expansion',
+      author: 'GIANTS Software',
+      version: '1.1.1.0',
+      hash: null,
+      isDlc: true,
+    });
+    expect(body.active.filter((mod) => !mod.isDlc).every((mod) => mod.hash === null)).toBe(true);
+    expect(body.active.every((mod) => mod.title !== '' && mod.version !== '')).toBe(true);
+    expect(paths(fetch)).toEqual([FEED_PATH, '/index.html', '/mods.html']);
+    await expectNoSecrets(response);
+  });
+
+  it('con la partita accesa non contatta GIANTS: l’elenco è quello del feed', async () => {
+    const fetch = giantsAnswers({ feed: FEED_BYTES });
+    const body = await readMods(await mods(modsRequest()));
+    expect(body.active).toHaveLength(1001);
+    expect(paths(fetch)).toEqual([FEED_PATH]);
+  });
+
+  it.each(['preview', 'development', ''])(
+    'con VERCEL_ENV=«%s» non contatta GIANTS e l’elenco resta vuoto (P-03)',
+    async (env) => {
+      vi.stubEnv('VERCEL_ENV', env);
+      const fetch = giantsAnswers();
+      const body = await readMods(await mods(modsRequest()));
+      expect(body.active).toEqual([]);
+      expect(paths(fetch)).toEqual([FEED_PATH]);
+    },
+  );
+
+  it.each([
+    [
+      'il login rifiutato',
+      { login: () => new Response('no', { status: 401 }) },
+      502,
+      'GIANTS_LOGIN_FAILED',
+    ],
+    [
+      'la pagina Mod che risponde 500',
+      { page: () => new Response('errore', { status: 500 }) },
+      502,
+      'COMMAND_FAILED',
+    ],
+    [
+      'una pagina Mod che non è quella attesa',
+      { page: () => new Response('<html><body>niente</body></html>') },
+      502,
+      'COMMAND_FAILED',
+    ],
+  ] as [string, Parameters<typeof giantsAnswers>[0], number, ApiError['error']][])(
+    'con %s dà un errore, non una lista vuota, e senza segreti (P-09)',
+    async (_case, options, status, code) => {
+      giantsAnswers(options);
+      const response = await mods(modsRequest());
+      expect(response.status).toBe(status);
+      expect((await readError(response)).error).toBe(code);
+      await expectNoSecrets(response);
+    },
+  );
 });

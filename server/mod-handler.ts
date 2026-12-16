@@ -17,6 +17,7 @@ import type {
   InstalledMod,
   InstalledModsResponse,
   ModHubCatalogResponse,
+  ModInfo,
   ModInstallResponse,
   ModsActionResponse,
 } from '../shared/api-types';
@@ -168,6 +169,49 @@ function catalogResponse(read: ModHubPage, category: number, page: number): Resp
     installedFiles: read.mods.mods.map((mod) => mod.file),
   };
   return jsonResponse(body);
+}
+
+/** Il nome tecnico di una mod: il file senza `.zip`, come lo scrivono il feed e il salvataggio. */
+const ZIP_SUFFIX = /\.zip$/i;
+
+/** Le mod e i DLC accesi per il server, come li elenca il feed: stessa forma, `hash` ignoto (D-124). */
+function activeModInfos(page: ModsPage): ModInfo[] {
+  const mods = page.mods
+    .filter((mod) => mod.active)
+    .map((mod) => ({
+      name: mod.file.replace(ZIP_SUFFIX, ''),
+      title: mod.title,
+      author: mod.author,
+      version: mod.version,
+      hash: null,
+      isDlc: false,
+    }));
+  const dlcs = page.dlcs
+    .filter((dlc) => dlc.active)
+    .map((dlc) => ({
+      name: dlc.name,
+      title: dlc.title,
+      author: dlc.author,
+      version: dlc.version,
+      hash: null,
+      isDlc: true,
+    }));
+  return [...mods, ...dlcs];
+}
+
+/**
+ * Le mod attive lette dalla pagina Mod di GIANTS, per l'Elenco a partita ferma, quando il feed è vuoto (R-30,
+ * D-124). Solo lettura: login e pagina Mod, senza attesa di 60 s. Un errore di GIANTS è un errore dell'Elenco
+ * (la risposta già pronta), non una lista vuota (P-09).
+ */
+export async function activeModsFromGiants(config: Config): Promise<ModInfo[] | Response> {
+  try {
+    const session = await login(config);
+    return activeModInfos(await modsPage(config, session));
+  } catch (error) {
+    if (isGiantsError(error)) return giantsErrorResponse(error, config, 'read');
+    return internalErrorResponse(error, config);
+  }
 }
 
 // Un parametro facoltativo: `undefined` se manca, `null` se c'è ma non ha la forma attesa o è ripetuto

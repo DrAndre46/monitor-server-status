@@ -35,6 +35,28 @@ describe('parseModsPage sul fixture', () => {
     expect(page.dlcCount).toBe(1);
   });
 
+  it('legge anche il DLC, con il nome del feed (pdlc_ più il file senza .dlc), titolo, autore e versione (D-124)', () => {
+    expect(page.dlcs).toEqual([
+      {
+        name: 'pdlc_beansAndAlpacasPack',
+        title: 'Beans & Alpacas Expansion',
+        version: '1.1.1.0',
+        author: 'GIANTS Software',
+        active: true,
+      },
+    ]);
+  });
+
+  it('un DLC non attivo lo dice, e una riga senza link né file .dlc conta ma non entra in dlcs', () => {
+    const off = parseModsPage(setActive(MODS_PAGE, 'beansAndAlpacasPack.dlc', false));
+    expect(off.dlcs.map((dlc) => dlc.active)).toEqual([false]);
+    const odd = parseModsPage(
+      MODS_PAGE.replaceAll('beansAndAlpacasPack.dlc', 'beansAndAlpacasPack.altro'),
+    );
+    expect(odd.dlcCount).toBe(1);
+    expect(odd.dlcs).toEqual([]);
+  });
+
   it('non legge il catalogo di ModHub dopo il primo form, né «Scarica tutte» e la quota di spazio', () => {
     expect(MODS_PAGE).toContain('id="newMods"');
     // Il catalogo ha righe con la stessa classe e anche link di scarico: nessuna deve entrare
@@ -135,6 +157,10 @@ describe.skipIf(!existsSync(join(samples, 'mods.html')))(
       expect(page.mods.filter((mod) => mod.active)).toHaveLength(994);
       expect(page.mods.filter((mod) => mod.neededBy !== null)).toHaveLength(72);
       expect(page.dlcCount).toBe(11);
+      // I nomi sono quelli `pdlc_` del feed e del salvataggio; i DLC non posseduti (in corsivo) sono spenti (D-124)
+      expect(page.dlcs).toHaveLength(11);
+      expect(page.dlcs.every((dlc) => /^pdlc_[A-Za-z0-9]+$/.test(dlc.name))).toBe(true);
+      expect(page.dlcs.filter((dlc) => dlc.active)).toHaveLength(7);
       // Nessun nome strano: tutti `.zip` con i soli caratteri ammessi
       expect(page.mods.every((mod) => /^[A-Za-z0-9_][A-Za-z0-9_.-]*\.zip$/.test(mod.file))).toBe(
         true,
