@@ -26,11 +26,14 @@ export type ModsPageParseErrorReason =
 
 export class ModsPageParseError extends Error {
   readonly reason: ModsPageParseErrorReason;
+  /** Testo fisso del parser, mai dati ricevuti (D-123). */
+  readonly detail: string;
 
   constructor(reason: ModsPageParseErrorReason, detail: string) {
     super(`Pagina Mod GIANTS non riconosciuta (${reason}): ${detail}`);
     this.name = 'ModsPageParseError';
     this.reason = reason;
+    this.detail = detail;
   }
 }
 

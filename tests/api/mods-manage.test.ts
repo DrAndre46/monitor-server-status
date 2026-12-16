@@ -1033,6 +1033,29 @@ describe('GET /api/mods/catalog', () => {
     },
   );
 
+  it('a partita accesa e senza catalogo nella pagina risponde 409 con il motivo chiaro, senza attese (D-123)', async () => {
+    giantsThat({ pages: [setOnline(MODS_PAGE.slice(0, MODS_PAGE.indexOf('<h2 id="newMods">')))] });
+    const response = await GET(catalogRequest());
+    expect(response.status).toBe(409);
+    const body = await readError(response);
+    expect(body.error).toBe('STATE_CONFLICT');
+    expect(body.message).toContain('Ferma la partita');
+    expect(response.headers.get('Set-Cookie')).toBeNull();
+    await expectNoSecrets(response);
+  });
+
+  it('a partita ferma e senza catalogo il messaggio dice cosa manca, con un testo fisso (D-123)', async () => {
+    giantsThat({ pages: [MODS_PAGE.slice(0, MODS_PAGE.indexOf('<h2 id="newMods">'))] });
+    const response = await GET(catalogRequest());
+    expect(response.status).toBe(502);
+    const body = await readError(response);
+    expect(body.error).toBe('COMMAND_FAILED');
+    expect(body.message).toBe(
+      'La pagina delle mod del server non ha il formato atteso (manca il catalogo).',
+    );
+    await expectNoSecrets(response);
+  });
+
   it('senza risposta dalla pagina Mod entro 25 s risponde 504', async () => {
     useFakeTimers();
     giantsThat({ pages: [hangs] });

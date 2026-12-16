@@ -15,7 +15,7 @@ import {
   type MockInstance,
 } from 'vitest';
 import { parseLogPage } from '../core/log/parse-log-page';
-import { MODS_PAGE } from './support/mods-page';
+import { MODS_PAGE, setOnline } from './support/mods-page';
 import { withCatalog } from './support/modhub-catalog';
 import * as giantsWeb from '../server/sources/giants-web';
 import {
@@ -959,8 +959,8 @@ describe('modHubPage', () => {
     expect(request.headers.get('Cookie')).toBe(`SessionID=${COOKIE_VALUE}`);
     expect(request.init?.redirect).toBe('manual');
     expect(page.mods.mods).toHaveLength(5);
-    expect(page.catalog.entries.map((entry) => entry.id)).toEqual(['366198', '372670', '378104']);
-    expect(page.catalog.total).toBe(5058);
+    expect(page.catalog?.entries.map((entry) => entry.id)).toEqual(['366198', '372670', '378104']);
+    expect(page.catalog?.total).toBe(5058);
     expectOnlyAllowed(fetch);
   });
 
@@ -1024,9 +1024,9 @@ describe('modHubPage', () => {
     expect(error.request).toBe('modHubPage');
   });
 
-  it('una pagina senza catalogo è un formato inatteso', async () => {
+  it('una pagina senza catalogo a partita ferma è un formato inatteso, con il motivo (D-123)', async () => {
     const withoutCatalog = MODS_PAGE.slice(0, MODS_PAGE.indexOf('<h2 id="newMods">'));
-    await expectGiantsError(
+    const error = await expectGiantsError(
       modHubPage(
         CONFIG,
         await newSession(),
@@ -1037,6 +1037,35 @@ describe('modHubPage', () => {
       ),
       'UNEXPECTED_PAGE',
     );
+    expect(error.detail).toBe('manca il catalogo');
+    expect(error.message).toContain('manca il catalogo');
+  });
+
+  it('una pagina senza catalogo a partita accesa dà le mod e catalogo nullo, senza errore (D-123)', async () => {
+    const withoutCatalog = setOnline(MODS_PAGE.slice(0, MODS_PAGE.indexOf('<h2 id="newMods">')));
+    const page = await modHubPage(
+      CONFIG,
+      await newSession(),
+      {},
+      { fetch: fakeFetch(async () => new Response(withoutCatalog)) },
+    );
+    expect(page.catalog).toBeNull();
+    expect(page.mods.serverOnline).toBe(true);
+    expect(page.mods.mods.length).toBeGreaterThan(0);
+  });
+
+  it('a partita accesa un catalogo che c’è ma ha un’altra forma resta un formato inatteso', async () => {
+    const broken = setOnline(catalogPage().replace(/<span>[^<]*of[^<]*<\/span>/, ''));
+    const error = await expectGiantsError(
+      modHubPage(
+        CONFIG,
+        await newSession(),
+        {},
+        { fetch: fakeFetch(async () => new Response(broken)) },
+      ),
+      'UNEXPECTED_PAGE',
+    );
+    expect(error.detail).toContain('posizione');
   });
 
   it('non segue nessun rimando', async () => {
@@ -1062,7 +1091,7 @@ describe('modHubPage', () => {
         fetch: fakeFetch(async () => new Response(big)),
       },
     );
-    expect(page.catalog.entries).toHaveLength(3);
+    expect(page.catalog?.entries).toHaveLength(3);
 
     const tooBig = new Response(catalogPage(), {
       headers: { 'Content-Length': String(GIANTS_MODS_MAX_BYTES + 1) },

@@ -22,16 +22,21 @@ export interface ModHubCatalog {
 export type ModHubCatalogParseErrorReason =
   /** La pagina di accesso al posto della pagina Mod: sessione non valida. */
   | 'LOGIN_PAGE'
-  /** La pagina non ha la forma attesa o non ha il catalogo. */
+  /** La pagina non ha la sezione del catalogo (D-123: può succedere con la partita accesa). */
+  | 'NO_CATALOG'
+  /** La pagina ha il catalogo, ma non nella forma attesa. */
   | 'UNEXPECTED_PAGE';
 
 export class ModHubCatalogParseError extends Error {
   readonly reason: ModHubCatalogParseErrorReason;
+  /** Testo fisso del parser, mai dati ricevuti: si può scrivere nei log e nel messaggio d'errore (D-123). */
+  readonly detail: string;
 
   constructor(reason: ModHubCatalogParseErrorReason, detail: string) {
     super(`Catalogo ModHub di GIANTS non riconosciuto (${reason}): ${detail}`);
     this.name = 'ModHubCatalogParseError';
     this.reason = reason;
+    this.detail = detail;
   }
 }
 
@@ -52,7 +57,7 @@ export function parseModHubCatalog(html: string): ModHubCatalog {
     throw new ModHubCatalogParseError('LOGIN_PAGE', 'campo password nella pagina');
   }
   const start = html.indexOf(CATALOG_START);
-  if (start < 0) throw unexpected('manca il catalogo');
+  if (start < 0) throw new ModHubCatalogParseError('NO_CATALOG', 'manca il catalogo');
   const end = html.indexOf(CATALOG_END, start);
   const region = html.slice(start, end < 0 ? html.length : end);
 

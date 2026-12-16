@@ -48,6 +48,7 @@ import {
   modHubPage,
   modsPage,
   type GiantsSession,
+  type ModHubPage,
 } from './sources/giants-web';
 
 /**
@@ -137,24 +138,36 @@ export async function handleModHubCatalog(request: Request): Promise<Response> {
       ...(category === undefined ? {} : { category }),
       ...(page === undefined ? {} : { page }),
     });
-    const body: ModHubCatalogResponse = {
-      checkedAt: new Date().toISOString(),
-      category: category ?? 1,
-      page: page ?? 1,
-      from: read.catalog.from,
-      to: read.catalog.to,
-      total: read.catalog.total,
-      categories: [...read.catalog.categories],
-      entries: [...read.catalog.entries],
-      installedFiles: read.mods.mods.map((mod) => mod.file),
-    };
-    return jsonResponse(body);
+    return catalogResponse(read, category ?? 1, page ?? 1);
   } catch (error) {
     if (config !== undefined && isGiantsError(error)) {
       return giantsErrorResponse(error, config, 'read');
     }
     return internalErrorResponse(error, config);
   }
+}
+
+/** La risposta del catalogo; senza catalogo (partita accesa) GIANTS è stato solo letto e nulla è cambiato (D-123). */
+function catalogResponse(read: ModHubPage, category: number, page: number): Response {
+  const { catalog } = read;
+  if (catalog === null) {
+    return errorResponse('STATE_CONFLICT', {
+      message:
+        'La partita è accesa e la pagina delle mod del server non mostra il catalogo ModHub. Ferma la partita e riprova.',
+    });
+  }
+  const body: ModHubCatalogResponse = {
+    checkedAt: new Date().toISOString(),
+    category,
+    page,
+    from: catalog.from,
+    to: catalog.to,
+    total: catalog.total,
+    categories: [...catalog.categories],
+    entries: [...catalog.entries],
+    installedFiles: read.mods.mods.map((mod) => mod.file),
+  };
+  return jsonResponse(body);
 }
 
 // Un parametro facoltativo: `undefined` se manca, `null` se c'è ma non ha la forma attesa o è ripetuto
@@ -605,10 +618,14 @@ function giantsErrorResponse(
       return internalErrorResponse(error, config);
     case 'UNEXPECTED_PAGE':
     case 'UNEXPECTED_FORM':
-    case 'TOO_LARGE':
+    case 'TOO_LARGE': {
+      // Il motivo è un testo fisso del parser: aiuta a capire cosa manca senza i log di Vercel (D-123)
+      const detail =
+        error instanceof GiantsWebError && error.detail !== null ? ` (${error.detail})` : '';
       return errorResponse('COMMAND_FAILED', {
-        message: notDone('La pagina delle mod del server non ha il formato atteso', stage),
+        message: notDone(`La pagina delle mod del server non ha il formato atteso${detail}`, stage),
       });
+    }
     default:
       return errorResponse('COMMAND_FAILED', {
         message:

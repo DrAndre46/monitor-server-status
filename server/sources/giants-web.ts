@@ -204,6 +204,8 @@ export class GiantsWebError extends Error {
   readonly status: number | null;
   /** Codice dell'errore di rete (es. ECONNREFUSED), solo per NETWORK e se riconosciuto. */
   readonly code: string | null;
+  /** Motivo scritto dal parser per UNEXPECTED_PAGE e UNEXPECTED_FORM: testo fisso, mai dati ricevuti (D-123). */
+  readonly detail: string | null;
 
   constructor(reason: GiantsWebErrorReason, details: GiantsWebErrorDetails = {}) {
     const request = details.request ?? null;
@@ -216,6 +218,7 @@ export class GiantsWebError extends Error {
     this.request = request;
     this.status = status;
     this.code = code;
+    this.detail = details.detail ?? null;
   }
 }
 
@@ -241,7 +244,7 @@ function errorText(
     case 'LOGIN_FAILED':
       return `Accesso all'interfaccia GIANTS rifiutato${status === null ? '' : ` (stato HTTP ${String(status)})`}`;
     case 'UNEXPECTED_PAGE':
-      return "La pagina dell'interfaccia GIANTS non ha il formato atteso";
+      return `La pagina dell'interfaccia GIANTS non ha il formato atteso${detail === '' ? '' : `: ${detail}`}`;
     case 'UNEXPECTED_FORM':
       return `Il form di avvio dell'interfaccia GIANTS non ha i campi attesi${detail === '' ? '' : `: ${detail}`}`;
   }
@@ -451,10 +454,13 @@ export interface ModHubQuery {
   readonly page?: number;
 }
 
-/** La pagina Mod letta per il catalogo: le mod già sul server e la pagina del catalogo chiesta (T-52, D-120). */
+/**
+ * La pagina Mod letta per il catalogo: le mod già sul server e la pagina del catalogo chiesta (T-52, D-120).
+ * `catalog` è `null` se la pagina dice che la partita è accesa e non ha il catalogo (D-123).
+ */
 export interface ModHubPage {
   readonly mods: ModsPage;
-  readonly catalog: ModHubCatalog;
+  readonly catalog: ModHubCatalog | null;
 }
 
 /**
@@ -595,21 +601,36 @@ function readModsPage(html: string): ModsPage {
   } catch (error) {
     if (!(error instanceof ModsPageParseError)) throw error;
     // La pagina di accesso al posto della pagina Mod: sessione non valida
-    const reason = error.reason === 'LOGIN_PAGE' ? 'LOGIN_FAILED' : 'UNEXPECTED_PAGE';
-    throw new GiantsWebError(reason, { request: 'modsPage' });
+    if (error.reason === 'LOGIN_PAGE')
+      throw new GiantsWebError('LOGIN_FAILED', { request: 'modsPage' });
+    throw new GiantsWebError('UNEXPECTED_PAGE', { request: 'modsPage', detail: error.detail });
   }
 }
 
 function readModHubPage(html: string): ModHubPage {
   try {
-    return { mods: parseModsPage(html), catalog: parseModHubCatalog(html) };
+    const mods = parseModsPage(html);
+    try {
+      return { mods, catalog: parseModHubCatalog(html) };
+    } catch (error) {
+      // Partita accesa e nessuna sezione del catalogo: la pagina non lo mostra, non è un formato sbagliato (D-123)
+      if (
+        error instanceof ModHubCatalogParseError &&
+        error.reason === 'NO_CATALOG' &&
+        mods.serverOnline
+      ) {
+        return { mods, catalog: null };
+      }
+      throw error;
+    }
   } catch (error) {
     if (!(error instanceof ModsPageParseError || error instanceof ModHubCatalogParseError)) {
       throw error;
     }
     // La pagina di accesso al posto della pagina Mod: sessione non valida
-    const reason = error.reason === 'LOGIN_PAGE' ? 'LOGIN_FAILED' : 'UNEXPECTED_PAGE';
-    throw new GiantsWebError(reason, { request: 'modHubPage' });
+    if (error.reason === 'LOGIN_PAGE')
+      throw new GiantsWebError('LOGIN_FAILED', { request: 'modHubPage' });
+    throw new GiantsWebError('UNEXPECTED_PAGE', { request: 'modHubPage', detail: error.detail });
   }
 }
 

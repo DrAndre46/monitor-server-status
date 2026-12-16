@@ -85,8 +85,18 @@ describe('parseModHubCatalog su pagine rotte', () => {
     expect(parseError(login).reason).toBe('LOGIN_PAGE');
   });
 
-  it('rifiuta una pagina senza catalogo', () => {
-    expect(parseError('<html><body>niente</body></html>').reason).toBe('UNEXPECTED_PAGE');
+  it('una pagina senza la sezione del catalogo ha un motivo suo, NO_CATALOG (D-123)', () => {
+    const error = parseError('<html><body>niente</body></html>');
+    expect(error.reason).toBe('NO_CATALOG');
+    expect(error.detail).toBe('manca il catalogo');
+  });
+
+  it('con la sezione ma senza la forma attesa il motivo è UNEXPECTED_PAGE, con il dettaglio fisso', () => {
+    const page = withCatalog();
+    const error = parseError(page.replace(/<span>[^<]*of[^<]*<\/span>/, ''));
+    expect(error.reason).toBe('UNEXPECTED_PAGE');
+    expect(error.detail).toContain('posizione');
+    expect(error.detail).not.toContain('<');
   });
 
   it('rifiuta un catalogo senza la posizione o senza categorie', () => {
