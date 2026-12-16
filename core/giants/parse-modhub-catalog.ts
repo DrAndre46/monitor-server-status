@@ -62,7 +62,9 @@ export function parseModHubCatalog(html: string): ModHubCatalog {
   const region = html.slice(start, end < 0 ? html.length : end);
 
   const range = RANGE.exec(region);
-  if (range === null) throw unexpected('manca la posizione nel catalogo («1-250 of …»)');
+  if (range === null) {
+    throw unexpected(`manca la posizione nel catalogo («1-250 of …»); ${shapeOf(region)}`);
+  }
   const [from, to, total] = [range[1], range[2], range[3]].map(Number) as [number, number, number];
 
   const categories: ModHubCategory[] = [];
@@ -71,7 +73,7 @@ export function parseModHubCatalog(html: string): ModHubCatalog {
     if (option[1] !== option[2]) throw unexpected('categoria con numero incoerente');
     categories.push({ id: Number(option[2]), label: plainText(option[3] ?? '') });
   }
-  if (categories.length === 0) throw unexpected('mancano le categorie');
+  if (categories.length === 0) throw unexpected(`mancano le categorie; ${shapeOf(region)}`);
 
   const entries: ModHubEntry[] = [];
   // Il primo pezzo è l'intestazione della tabella: le righe sono quelle dopo
@@ -81,9 +83,20 @@ export function parseModHubCatalog(html: string): ModHubCatalog {
     if (entry !== null) entries.push(entry);
   }
   // Un intervallo che dice «da 1 a 250» con zero righe non è una pagina vuota: è una pagina non letta (P-09)
-  if (entries.length === 0 && to >= from && total > 0)
-    throw unexpected('nessuna riga nel catalogo');
+  if (entries.length === 0 && to >= from && total > 0) {
+    throw unexpected(`nessuna riga nel catalogo; ${shapeOf(region)}`);
+  }
   return { categories, from, to, total, entries };
+}
+
+/**
+ * Solo numeri, mai testo della pagina: righe, categorie e dimensione della sezione. Nel messaggio d'errore dicono
+ * se la sezione è vuota, a metà o piena senza la posizione, e bastano a distinguere le cause (D-123).
+ */
+function shapeOf(region: string): string {
+  const rows = region.split(ROW_START).length - 1;
+  const options = [...region.matchAll(OPTION)].length;
+  return `${String(rows)} righe, ${String(options)} categorie, ${String(Math.round(region.length / 1024))} kB`;
 }
 
 function unexpected(detail: string): ModHubCatalogParseError {

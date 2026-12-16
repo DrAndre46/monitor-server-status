@@ -97,6 +97,13 @@ describe('parseModHubCatalog su pagine rotte', () => {
     expect(error.reason).toBe('UNEXPECTED_PAGE');
     expect(error.detail).toContain('posizione');
     expect(error.detail).not.toContain('<');
+    // Solo numeri: le righe e le categorie della sezione e i suoi kB, per capire cosa c'è senza vedere la pagina
+    expect(error.detail).toMatch(/; 3 righe, 12 categorie, \d+ kB$/);
+  });
+
+  it('senza la posizione e senza righe il dettaglio dice 0 righe', () => {
+    const page = withCatalog(MODS_PAGE, []).replace(/<span>[^<]*of[^<]*<\/span>/, '');
+    expect(parseError(page).detail).toMatch(/; 0 righe, 12 categorie, \d+ kB$/);
   });
 
   it('rifiuta un catalogo senza la posizione o senza categorie', () => {
