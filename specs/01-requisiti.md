@@ -174,6 +174,7 @@ Come giocatore voglio capire a colpo d'occhio se posso entrare a giocare.
 - Il sistema DEVE offrire una ricerca per nome o titolo e un filtro per stato: attive, non caricate, scartate.
 - Per ogni mod il sistema DEVE mostrare: titolo, nome tecnico, autore e versione.
 - Le mod `pdlc_*` sono DLC di GIANTS e si mostrano come tali.
+- A partita ferma il feed è vuoto: l'Elenco si legge allora dalla pagina Mod di GIANTS (mod e DLC attivi) e ha lo stesso aspetto di quando la partita è accesa, senza note né pulsanti in più (D-124). Se la lettura non riesce, si mostra l'errore, non «nessuna mod». La mappa non c'è a partita ferma.
 - La versione può contenere spazi (es. `1.0.0.0 [RC]`): il parser deve tenerne conto.
 - Relazione su Bisect (V-4, 10/11/2026): mod attive = mod del salvataggio = mod del feed = `adding mod`; attive = presenti + DLC aggiunti − non aggiunte (1011 + 7 − 29 = 989). La formula di VeryGames sottraeva solo le scartate: qui le non aggiunte sono anche mod non selezionate (R-32).
 

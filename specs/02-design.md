@@ -182,13 +182,13 @@ export interface ModInfo {
   title: string;
   author: string;
   version: string;
-  hash: string;
+  hash: string | null;       // null a partita ferma: la pagina Mod di GIANTS non lo dà (D-124)
   isDlc: boolean;            // prefisso pdlc_
 }
 
 export interface ModsResponse {
   checkedAt: string;
-  active: ModInfo[];         // dal feed
+  active: ModInfo[];         // dal feed; a partita ferma dalla pagina Mod di GIANTS (D-124)
 }
 
 // Una mod presente sul server, come la elenca la pagina Mod di GIANTS: attiva o no (R-45, D-119)
@@ -320,7 +320,7 @@ export interface LogAnalysis {
 | `POST /api/logout` | — | `204`, cookie cancellato | — | R-03 |
 | `GET /api/session` | — | `200 { user: string; expiresAt: string }` | `401` | R-02 |
 | `GET /api/status` | — | `200 StatusResponse` | `401`, `500 INTERNAL`, `502 FEED_UNAVAILABLE` | R-10…R-13, R-20 |
-| `GET /api/mods` | — | `200 ModsResponse` | `401`, `500 INTERNAL`, `502 FEED_UNAVAILABLE` | R-30 |
+| `GET /api/mods` | — | `200 ModsResponse` | `401`, `500 INTERNAL`, `502 FEED_UNAVAILABLE`, a partita ferma anche `502 GIANTS_LOGIN_FAILED`, `502 COMMAND_FAILED`, `504 TIMEOUT` (D-124) | R-30 |
 | `GET /api/map` | — | `200 image/jpeg` | `401`, `502` | R-12 |
 | `POST /api/log/analyze` | — | `200 LogAnalysis` | `401`, `429 COOLDOWN`, `502 GIANTS_LOGIN_FAILED`, `502 LOG_UNAVAILABLE`, `504 TIMEOUT` | R-14, R-31…R-33, R-40…R-43 |
 | `POST /api/server/stop` | — | `204` | `401`, `403 FORBIDDEN_ORIGIN`, `403 COMMANDS_DISABLED`, `409 STATE_CONFLICT`, `429 COOLDOWN`, `502 FEED_UNAVAILABLE`, `502 GIANTS_LOGIN_FAILED`, `502 COMMAND_FAILED`, `504 TIMEOUT` | R-44 |
@@ -335,7 +335,7 @@ export interface LogAnalysis {
 
 Note:
 - Con la sessione valida `/api/status` risponde 200 anche quando il feed non risponde: "Irraggiungibile" è uno stato valido, non un errore [R-10]. Risponde con un errore solo se il feed risponde ma non si può leggere (§4.4, D-54).
-- `/api/mods` è separato da `/api/status` perché l'elenco delle mod (1001 voci, circa 150 KB) non serve a ogni refresh. Legge solo il feed: ogni errore del feed, anche timeout e rete, dà `502 FEED_UNAVAILABLE`; XML non valido o formato inatteso `500 INTERNAL`, come per `/api/status`; un feed senza partita dà `active: []` (D-77). La pagina Mod lo chiede una volta all'apertura, senza polling (D-77).
+- `/api/mods` è separato da `/api/status` perché l'elenco delle mod (1001 voci, circa 150 KB) non serve a ogni refresh. Legge solo il feed: ogni errore del feed, anche timeout e rete, dà `502 FEED_UNAVAILABLE`; XML non valido o formato inatteso `500 INTERNAL`, come per `/api/status`; un feed senza partita dava `active: []` (D-77); dal D-124, in Production, la lista si legge allora dalla pagina Mod di GIANTS (mod e DLC con `Active = Yes`, `hash: null`) e un errore di quella lettura è un errore dell'Elenco, non una lista vuota. La pagina Mod lo chiede una volta all'apertura, senza polling (D-77), con un tempo massimo di 45 s.
 - `/api/server/stop` e `/api/server/restart` (T-49) sono `POST` senza corpo, in `api/server/stop.ts` e `restart.ts`; il flusso comune sta in `server/command-handler.ts`: protezioni (§6.5) → stato riletto dal feed → login admin → comando. Rispondono `204`; un altro metodo dà `405`. Se il comando non è ammesso dallo stato, `409 STATE_CONFLICT` con il motivo in italiano; se il server non risponde in tempo, `504 TIMEOUT` con il testo «il comando potrebbe essere partito lo stesso» (P-09). Ogni errore ha testo fisso, senza indirizzo né credenziali (P-04) (D-114).
 - `/api/server/start` (T-50, D-115) è un `POST` senza corpo, in `api/server/start.ts`, con lo stesso flusso ma con un passo in più: dopo il login legge la pagina iniziale GIANTS (§6.4, `homePage`) e manda i campi del form letti da lì. Pagina con Stop o Riavvia (partita già avviata) → `409 STATE_CONFLICT`; pagina di accesso → `502 GIANTS_LOGIN_FAILED`; form senza i campi attesi, con un campo sconosciuto o di forma diversa → `502 COMMAND_FAILED` «La pagina del server non ha le impostazioni attese: nessun comando inviato.», senza inviare nulla. Gli errori prima dell'invio dicono «nessun comando inviato»; dopo l'invio il timeout dice «potrebbe essere partito lo stesso» (P-09).
 - `/api/server/start-settings` (T-50, D-115) è un `GET` in `api/server/start-settings.ts`: login, lettura della pagina iniziale, risposta `StartSettings` (slot, mappa, partita nuova sì/no, lingua, minuti del salvataggio automatico, pausa se vuota, crossplay). Non invia nulla a GIANTS, non legge il feed, non controlla `Origin` e non apre l'attesa di 60 s; richiede sessione e Production (`guardRead`, §6.5). Il testo viene dalla pagina: si ripulisce e si accorcia, e i soldi del salvataggio non passano. I suoi errori non parlano di comandi.
