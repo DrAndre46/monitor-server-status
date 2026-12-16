@@ -24,6 +24,8 @@ import {
 } from '../../core/giants/parse-mods-page';
 import { LogPageParseError, parseLogPage, type ParsedLogPage } from '../../core/log/parse-log-page';
 import type { Config } from '../config';
+import { formFetch } from './form-fetch';
+import { GIANTS_USER_AGENT } from './giants-agent';
 
 /** Timeout di ogni richiesta, download compreso (§6.4). */
 export const GIANTS_TIMEOUT_MS = 8000;
@@ -466,6 +468,20 @@ export interface ModHubPage {
 }
 
 /**
+ * Gli header di un `GET` di Chrome sulla pagina Mod, aperta dal link o dal menu della pagina stessa (D-126):
+ * `Referer` è la pagina Mod senza parametri. Cookie, `Host` e `Connection` li aggiungono `exchange` e `formFetch`.
+ */
+function browserPageHeaders(url: URL): Headers {
+  const headers = new Headers();
+  headers.set('Upgrade-Insecure-Requests', '1');
+  headers.set('User-Agent', GIANTS_USER_AGENT);
+  headers.set('Accept', 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8');
+  headers.set('Referer', new URL('/mods.html?lang=en', url).href);
+  headers.set('Accept-Language', 'en');
+  return headers;
+}
+
+/**
  * Legge la pagina Mod con il catalogo ModHub di una categoria e di una pagina (T-52, D-120): da un'unica lettura
  * escono sia il catalogo (250 mod per pagina) sia l'elenco delle mod già sul server, per segnare «Già sul server».
  * Stesso tempo e stesso limite di `modsPage`. `category` e `page` fuori misura non partono (`FORBIDDEN_REQUEST`).
@@ -486,11 +502,16 @@ export async function modHubPage(
     body: null,
   };
   const cookieHeader = sessionCookies.get(session) ?? null;
+  // Come il browser (D-126): `formFetch` scrive i nomi degli header con le maiuscole, che GIANTS riconosce
   return exchange(
     request,
     config,
     cookieHeader,
-    { ...deps, timeoutMs: deps.timeoutMs ?? GIANTS_MODS_TIMEOUT_MS },
+    {
+      ...deps,
+      fetch: deps.fetch ?? formFetch,
+      timeoutMs: deps.timeoutMs ?? GIANTS_MODS_TIMEOUT_MS,
+    },
     async (response) => {
       const error = statusError(response, 'modHubPage', request.url);
       if (error !== null) {
@@ -500,6 +521,7 @@ export async function modHubPage(
       const bytes = await readLimited(response, 'modHubPage', GIANTS_MODS_MAX_BYTES);
       return readModHubPage(new TextDecoder('utf-8').decode(bytes));
     },
+    browserPageHeaders(request.url),
   );
 }
 
@@ -513,6 +535,7 @@ async function exchange<T>(
   cookieHeader: string | null,
   deps: GiantsDeps,
   handle: (response: Response) => Promise<T>,
+  extraHeaders?: Headers,
 ): Promise<T> {
   const name = assertAllowedRequest(request, config.giantsBaseUrl);
   const doFetch = deps.fetch ?? fetch;
@@ -520,7 +543,7 @@ async function exchange<T>(
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), deps.timeoutMs ?? GIANTS_TIMEOUT_MS);
   try {
-    const headers = new Headers();
+    const headers = new Headers(extraHeaders);
     if (cookieHeader !== null) headers.set('Cookie', cookieHeader);
     // `manual`: nessun reindirizzamento si segue, nemmeno sullo stesso host (D-76)
     const response = await doFetch(request.url, {

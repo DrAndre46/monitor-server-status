@@ -17,6 +17,7 @@ import {
 import { MAX_MODS_PER_ACTION, MODHUB_ID_PATTERN, MOD_FILE_PATTERN } from '../../shared/commands';
 import type { Config } from '../config';
 import { formFetch } from './form-fetch';
+import { GIANTS_USER_AGENT } from './giants-agent';
 import {
   GIANTS_TIMEOUT_MS,
   sessionCookieHeader,
@@ -565,9 +566,7 @@ function formHeaders(url: URL, cookieHeader: string | null): Headers {
   headers.set('Accept-Language', 'en');
   headers.set('Cache-Control', 'max-age=0');
   headers.set('Upgrade-Insecure-Requests', '1');
-  // Il log di GIANTS mostra il User-Agent dei browser e niente per il sito: ne diamo uno che dice chi siamo
-  // e ha il token che hanno tutti i browser
-  headers.set('User-Agent', 'Mozilla/5.0 (compatible; FS25-Monitor)');
+  headers.set('User-Agent', GIANTS_USER_AGENT);
   if (cookieHeader !== null) headers.set('Cookie', cookieHeader);
   return headers;
 }

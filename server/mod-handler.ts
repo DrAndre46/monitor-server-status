@@ -135,11 +135,8 @@ export async function handleModHubCatalog(request: Request): Promise<Response> {
     const page = readNumber(params, 'page', PAGE_PARAM);
     if (category === null || page === null) return errorResponse('INVALID_REQUEST');
     const session = await login(config);
-    const read = await modHubPage(config, session, {
-      ...(category === undefined ? {} : { category }),
-      ...(page === undefined ? {} : { page }),
-    });
-    return catalogResponse(read, category ?? 1, page ?? 1);
+    const { read, reads } = await readCatalog(config, session, category, page);
+    return catalogResponse(read, category ?? 1, page ?? 1, reads);
   } catch (error) {
     if (config !== undefined && isGiantsError(error)) {
       return giantsErrorResponse(error, config, 'read');
@@ -148,14 +145,54 @@ export async function handleModHubCatalog(request: Request): Promise<Response> {
   }
 }
 
-/** La risposta del catalogo; senza catalogo (partita accesa) GIANTS è stato solo letto e nulla è cambiato (D-123). */
-function catalogResponse(read: ModHubPage, category: number, page: number): Response {
+/**
+ * Se GIANTS risponde con la sezione vuota («No new mods are available…») si rilegge nella stessa sessione dopo
+ * queste attese (in ms): la lista potrebbe riempirsi con la prima richiesta (D-126). Nessuna rilettura parte
+ * oltre `CATALOG_RETRY_BUDGET_MS` dalla prima lettura; una lettura dura al massimo `GIANTS_MODS_TIMEOUT_MS`.
+ */
+const CATALOG_RETRY_WAITS_MS: readonly number[] = [3000, 3000];
+const CATALOG_RETRY_BUDGET_MS = 20_000;
+
+/**
+ * Legge la pagina del catalogo come la chiede il browser (D-126): `category` e `page` solo se diversi da 1, perché
+ * la prima pagina di «All» è `mods.html?lang=en`. Con la sezione vuota rilegge; `reads` sono le letture fatte.
+ */
+async function readCatalog(
+  config: Config,
+  session: GiantsSession,
+  category: number | undefined,
+  page: number | undefined,
+): Promise<{ read: ModHubPage; reads: number }> {
+  const query = {
+    ...(category === undefined || category === 1 ? {} : { category }),
+    ...(page === undefined || page === 1 ? {} : { page }),
+  };
+  const started = Date.now();
+  let read = await modHubPage(config, session, query);
+  let reads = 1;
+  for (const wait of CATALOG_RETRY_WAITS_MS) {
+    if (read.gap !== 'GIANTS_EMPTY' || Date.now() - started > CATALOG_RETRY_BUDGET_MS) break;
+    await new Promise((resolve) => setTimeout(resolve, wait));
+    read = await modHubPage(config, session, query);
+    reads += 1;
+  }
+  return { read, reads };
+}
+
+/** La risposta del catalogo; senza catalogo GIANTS è stato solo letto e nulla è cambiato (D-123, D-125). */
+function catalogResponse(
+  read: ModHubPage,
+  category: number,
+  page: number,
+  reads: number,
+): Response {
   const { catalog } = read;
   if (catalog === null) {
+    const times = reads === 1 ? 'una volta' : `${String(reads)} volte`;
     return errorResponse('STATE_CONFLICT', {
       message:
         read.gap === 'GIANTS_EMPTY'
-          ? 'GIANTS non elenca nessuna mod nel catalogo ModHub in questo momento: la sua pagina dice «No new mods are available at the moment». Riprova più tardi.'
+          ? `GIANTS non elenca nessuna mod nel catalogo ModHub: la sua pagina, letta ${times}, dice sempre «No new mods are available at the moment». Riprova più tardi.`
           : 'La partita è accesa e la pagina delle mod del server non mostra il catalogo ModHub. Ferma la partita e riprova.',
     });
   }

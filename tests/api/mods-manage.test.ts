@@ -1044,21 +1044,117 @@ describe('GET /api/mods/catalog', () => {
     await expectNoSecrets(response);
   });
 
-  it('con «No new mods are available» al posto della lista risponde 409 e riporta la frase di GIANTS (D-125)', async () => {
+  describe('quando GIANTS risponde con la sezione vuota (D-125, D-126)', () => {
     const emptyNotice =
       '<h2 id="newMods">New Mods</h2><div>No new mods are available at the moment</div>';
-    const html = MODS_PAGE.slice(0, MODS_PAGE.indexOf('<h2 id="newMods">')) + emptyNotice;
-    for (const page of [html, setOnline(html)]) {
-      giantsThat({ pages: [page] });
-      const response = await GET(catalogRequest());
+    const emptyPage = MODS_PAGE.slice(0, MODS_PAGE.indexOf('<h2 id="newMods">')) + emptyNotice;
+
+    it('rilegge tre volte nella stessa sessione, poi risponde 409 con la frase di GIANTS e le letture fatte', async () => {
+      useFakeTimers();
+      for (const page of [emptyPage, setOnline(emptyPage)]) {
+        const { pageReads, requests } = giantsThat({ pages: [page] });
+        const response = await afterWaiting(GET(catalogRequest()));
+        expect(response.status).toBe(409);
+        const body = await readError(response);
+        expect(body.error).toBe('STATE_CONFLICT');
+        expect(body.message).toBe(
+          'GIANTS non elenca nessuna mod nel catalogo ModHub: la sua pagina, letta 3 volte, dice sempre «No new mods are available at the moment». Riprova più tardi.',
+        );
+        expect(pageReads()).toHaveLength(3);
+        // Una sola sessione: un solo login e lo stesso cookie in tutte le letture
+        expect(requests.filter((r) => r.url.searchParams.has('login'))).toHaveLength(1);
+        expect(new Set(pageReads().map((r) => r.cookie)).size).toBe(1);
+        await expectNoSecrets(response);
+      }
+    });
+
+    it('se la lista compare alla seconda lettura risponde 200 con il catalogo', async () => {
+      useFakeTimers();
+      const { pageReads } = giantsThat({ pages: [emptyPage, withCatalog()] });
+      const response = await afterWaiting(GET(catalogRequest()));
+      expect(response.status).toBe(200);
+      const body = (await response.clone().json()) as ModHubCatalogResponse;
+      expect(body.entries.map((entry) => entry.id)).toEqual(['366198', '372670', '378104']);
+      expect(pageReads()).toHaveLength(2);
+    });
+
+    it('se la lista compare alla terza lettura risponde 200 e non ne fa una quarta', async () => {
+      useFakeTimers();
+      const { pageReads } = giantsThat({ pages: [emptyPage, emptyPage, withCatalog()] });
+      const response = await afterWaiting(GET(catalogRequest()));
+      expect(response.status).toBe(200);
+      expect(pageReads()).toHaveLength(3);
+    });
+
+    it('le riletture aspettano 3 s e poi altri 3 s, non partono tutte insieme', async () => {
+      useFakeTimers();
+      const { pageReads } = giantsThat({ pages: [emptyPage] });
+      const pending = GET(catalogRequest());
+      await vi.advanceTimersByTimeAsync(2_900);
+      expect(pageReads()).toHaveLength(1);
+      await vi.advanceTimersByTimeAsync(200);
+      expect(pageReads()).toHaveLength(2);
+      await vi.advanceTimersByTimeAsync(2_700);
+      expect(pageReads()).toHaveLength(2);
+      await vi.advanceTimersByTimeAsync(300);
+      expect(pageReads()).toHaveLength(3);
+      expect((await pending).status).toBe(409);
+    });
+
+    it('se la prima lettura ha già preso più di 20 s non rilegge e dice «una volta»', async () => {
+      useFakeTimers();
+      const slow = (): Response => {
+        vi.setSystemTime(Date.now() + 25_000);
+        return new Response(emptyPage);
+      };
+      const { pageReads } = giantsThat({ pages: [slow] });
+      const response = await afterWaiting(GET(catalogRequest()));
       expect(response.status).toBe(409);
-      const body = await readError(response);
-      expect(body.error).toBe('STATE_CONFLICT');
-      expect(body.message).toBe(
-        'GIANTS non elenca nessuna mod nel catalogo ModHub in questo momento: la sua pagina dice «No new mods are available at the moment». Riprova più tardi.',
-      );
-      await expectNoSecrets(response);
-    }
+      expect((await readError(response)).message).toContain('letta una volta');
+      expect(pageReads()).toHaveLength(1);
+    });
+
+    it('con la partita accesa e senza sezione, o con un formato diverso, non rilegge', async () => {
+      useFakeTimers();
+      const online = setOnline(MODS_PAGE.slice(0, MODS_PAGE.indexOf('<h2 id="newMods">')));
+      const other =
+        MODS_PAGE.slice(0, MODS_PAGE.indexOf('<h2 id="newMods">')) +
+        '<h2 id="newMods">New Mods</h2><p>Altro testo</p>';
+      for (const page of [online, other]) {
+        const { pageReads } = giantsThat({ pages: [page] });
+        await afterWaiting(GET(catalogRequest()));
+        expect(pageReads()).toHaveLength(1);
+      }
+    });
+  });
+
+  it('legge la pagina come il browser: nessun parametro per «All» e la prima pagina, header di Chrome (D-126)', async () => {
+    const { fetch } = giantsThat({ pages: [withCatalog()] });
+    const response = await GET(catalogRequest('?category=1&page=1'));
+    expect(response.status).toBe(200);
+    const call = fetch.mock.calls.find(
+      ([input]) => new URL(String(input)).pathname === '/mods.html',
+    );
+    expect(new URL(String(call?.[0])).search).toBe('?lang=en');
+    const headers = new Headers(call?.[1]?.headers);
+    expect(headers.get('user-agent')).toBe('Mozilla/5.0 (compatible; FS25-Monitor)');
+    expect(headers.get('accept')).toContain('text/html');
+    expect(headers.get('accept-language')).toBe('en');
+    expect(headers.get('upgrade-insecure-requests')).toBe('1');
+    expect(headers.get('referer')).toBe('http://giants.invalid:8080/mods.html?lang=en');
+    expect(headers.get('cookie')).not.toBeNull();
+  });
+
+  it.each([
+    ['?category=1&page=2', '?lang=en&page=2'],
+    ['?category=10&page=1', '?lang=en&category=10'],
+    ['?category=10&page=3', '?lang=en&category=10&page=3'],
+    ['?category=1', '?lang=en'],
+    ['', '?lang=en'],
+  ])('con %s chiede a GIANTS %s, come i link della pagina (D-126)', async (query, expected) => {
+    const { pageReads } = giantsThat({ pages: [withCatalog()] });
+    await GET(catalogRequest(query));
+    expect(pageReads()[0]?.url.search).toBe(expected);
   });
 
   it('a partita ferma e senza catalogo il messaggio dice cosa manca, con un testo fisso (D-123)', async () => {
