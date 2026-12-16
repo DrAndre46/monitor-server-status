@@ -330,7 +330,7 @@ export interface LogAnalysis {
 | `GET /api/mods/installed` | — | `200 InstalledModsResponse` | `401`, `403 COMMANDS_DISABLED`, `502 GIANTS_LOGIN_FAILED`, `502 COMMAND_FAILED`, `504 TIMEOUT` | R-45 |
 | `POST /api/mods/activate`, `POST /api/mods/deactivate` | `{ files: string[] }` (da 1 a 5) | `200 ModsActionResponse` | `400 INVALID_REQUEST`, `401`, `403 FORBIDDEN_ORIGIN`, `403 COMMANDS_DISABLED`, `409 STATE_CONFLICT`, `429 COOLDOWN`, `502 FEED_UNAVAILABLE`, `502 GIANTS_LOGIN_FAILED`, `502 COMMAND_FAILED`, `504 TIMEOUT` | R-45 |
 | `POST /api/mods/delete` | `{ file: string }` | `200 ModsActionResponse` | come `activate` | R-45 |
-| `GET /api/mods/catalog?category=<n>&page=<n>` | — (parametri facoltativi: categoria 1-99, pagina 1-9999; senza, «All» e prima pagina) | `200 ModHubCatalogResponse` | `400 INVALID_REQUEST`, `401`, `403 COMMANDS_DISABLED`, `502 GIANTS_LOGIN_FAILED`, `502 COMMAND_FAILED`, `504 TIMEOUT` | R-45 |
+| `GET /api/mods/catalog?category=<n>&page=<n>` | — (parametri facoltativi: categoria 1-99, pagina 1-9999; senza, «All» e prima pagina) | `200 ModHubCatalogResponse` | `400 INVALID_REQUEST`, `401`, `403 COMMANDS_DISABLED`, `409 STATE_CONFLICT` (partita accesa e catalogo assente, D-123), `502 GIANTS_LOGIN_FAILED`, `502 COMMAND_FAILED`, `504 TIMEOUT` | R-45 |
 | `POST /api/mods/install` | `{ id: string }` (numero da 1 a 9 cifre) | `200 ModInstallResponse` | come `activate` | R-45 |
 
 Note:
