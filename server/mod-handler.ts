@@ -663,9 +663,12 @@ function giantsErrorResponse(
     case 'UNEXPECTED_PAGE':
     case 'UNEXPECTED_FORM':
     case 'TOO_LARGE': {
-      // Il motivo è un testo fisso del parser: aiuta a capire cosa manca senza i log di Vercel (D-123)
+      // Il motivo viene dal parser (testi fissi, numeri e al più un estratto ripulito): aiuta a capire cosa manca
+      // senza i log di Vercel (D-123); `redact` è una seconda protezione per indirizzi e codici (P-04)
       const detail =
-        error instanceof GiantsWebError && error.detail !== null ? ` (${error.detail})` : '';
+        error instanceof GiantsWebError && error.detail !== null
+          ? ` (${redact(error.detail, config)})`
+          : '';
       return errorResponse('COMMAND_FAILED', {
         message: notDone(`La pagina delle mod del server non ha il formato atteso${detail}`, stage),
       });

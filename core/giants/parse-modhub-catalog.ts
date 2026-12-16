@@ -89,14 +89,43 @@ export function parseModHubCatalog(html: string): ModHubCatalog {
   return { categories, from, to, total, entries };
 }
 
+const SCRIPT_OR_STYLE = /<(script|style)\b[\s\S]*?<\/\1>/gi;
+const IPV4 = /\b\d{1,3}(?:\.\d{1,3}){3}(?::\d+)?\b/g;
+// Una parola così lunga è un codice o un percorso, non un testo da leggere
+const LONG_TOKEN = /[A-Za-z0-9_-]{24,}/g;
+const NOT_PLAIN = /[^\p{L}\p{N} .,:;!?()'’\-–«»…]/gu;
+const EXCERPT_LENGTH = 160;
+
 /**
- * Solo numeri, mai testo della pagina: righe, categorie e dimensione della sezione. Nel messaggio d'errore dicono
- * se la sezione è vuota, a metà o piena senza la posizione, e bastano a distinguere le cause (D-123).
+ * Il testo che si vede nella sezione, ripulito: senza script e stili, solo lettere, cifre e punteggiatura semplice,
+ * indirizzi IP e parole lunghe come codici sostituiti da «…», al massimo 160 caratteri. Serve solo quando la sezione
+ * è vuota: dice cosa scrive GIANTS al posto del catalogo (D-123).
+ */
+function excerptOf(region: string): string {
+  const text = plainText(region.replace(SCRIPT_OR_STYLE, ' '))
+    .replace(IPV4, '…')
+    .replace(LONG_TOKEN, '…')
+    .replace(NOT_PLAIN, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  return text === '' ? 'nessun testo' : text.slice(0, EXCERPT_LENGTH);
+}
+
+/**
+ * Numeri, e solo con la sezione vuota un estratto ripulito del suo testo: righe, categorie e dimensione dicono se
+ * è vuota, a metà o piena senza la posizione; i tag contati e l'estratto dicono cosa c'è al posto del catalogo
+ * (D-123).
  */
 function shapeOf(region: string): string {
   const rows = region.split(ROW_START).length - 1;
   const options = [...region.matchAll(OPTION)].length;
-  return `${String(rows)} righe, ${String(options)} categorie, ${String(Math.round(region.length / 1024))} kB`;
+  const shape = `${String(rows)} righe, ${String(options)} categorie, ${String(Math.round(region.length / 1024))} kB`;
+  if (rows > 0 || options > 0) return shape;
+  const count = (tag: string): number => region.split(`<${tag}`).length - 1;
+  const tags = ['div', 'a', 'form', 'script', 'select', 'table']
+    .map((tag) => `${tag} ${String(count(tag))}`)
+    .join(', ');
+  return `${shape}; tag: ${tags}; testo: «${excerptOf(region)}»`;
 }
 
 function unexpected(detail: string): ModHubCatalogParseError {

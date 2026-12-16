@@ -170,3 +170,51 @@ describe.skipIf(!existsSync(join(samples, 'mods.html')))(
     });
   },
 );
+
+describe('parseModHubCatalog con la sezione vuota: il motivo dice cosa c’è al posto del catalogo (D-123)', () => {
+  // Come la pagina vera del 16/12: «New Mods» senza categorie, senza righe e senza posizione
+  const emptyWith = (inner: string): string =>
+    `<html><body><h2 id="newMods">New Mods</h2>${inner}<a name="modUpload"></a></body></html>`;
+
+  it('conta i tag e riporta il testo visibile, senza script né stili', () => {
+    const error = parseError(
+      emptyWith(
+        '<div class="x"><p>ModHub is currently not available.</p></div><script>var a = 1;</script><style>.x{}</style>',
+      ),
+    );
+    expect(error.reason).toBe('UNEXPECTED_PAGE');
+    expect(error.detail).toContain('0 righe, 0 categorie');
+    expect(error.detail).toContain('tag: div 1, a 0, form 0, script 1, select 0, table 0');
+    expect(error.detail).toContain('testo: «New Mods ModHub is currently not available.»');
+    expect(error.detail).not.toContain('var a');
+    expect(error.detail).not.toContain('.x{}');
+  });
+
+  it('mette «…» al posto di indirizzi IP e di parole lunghe come codici, e toglie i simboli', () => {
+    const error = parseError(
+      emptyWith(
+        '<p>Errore 192.168.10.20:8080 codice abcdefghijklmnopqrstuvwxyz0123 percorso /a/b?x=1&amp;y=2 {ok}</p>',
+      ),
+    );
+    expect(error.detail).toContain('testo: «New Mods Errore … codice … percorso a b?x 1 y 2 ok»');
+    expect(error.detail).not.toContain('192.168');
+    expect(error.detail).not.toContain('abcdefghij');
+  });
+
+  it('taglia il testo a 160 caratteri', () => {
+    const error = parseError(emptyWith(`<p>${'parola '.repeat(100)}</p>`));
+    const excerpt = /testo: «([^»]*)»/.exec(error.detail)?.[1] ?? '';
+    expect(excerpt.length).toBeLessThanOrEqual(160);
+    expect(excerpt.length).toBeGreaterThan(100);
+  });
+
+  it('senza testo dice «nessun testo»', () => {
+    const empty = `<html><body><h2 id="newMods"></h2><a name="modUpload"></a></body></html>`;
+    expect(parseError(empty).detail).toContain('testo: «nessun testo»');
+  });
+
+  it('con righe o categorie nella sezione non riporta il testo: solo i numeri', () => {
+    const page = withCatalog().replace(/<span>[^<]*of[^<]*<\/span>/, '');
+    expect(parseError(page).detail).not.toContain('testo:');
+  });
+});
