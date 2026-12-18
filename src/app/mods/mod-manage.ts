@@ -13,7 +13,6 @@ import {
   type ManageFilter,
   type ManageRow,
 } from './mod-manage-view';
-import { ModHub } from './modhub';
 import { ModManageDialog } from './mod-manage-dialog';
 import { searchRows } from './mod-view';
 
@@ -30,9 +29,6 @@ const NONE: Readonly<Record<ManageFilter, string>> = {
   'non-attive': 'Nessuna mod non attiva',
 };
 
-/** Le due viste di «Gestisci» (D-122): l'elenco delle mod che GIANTS ha già, e il catalogo ModHub da cui installarne. */
-type ManageView = 'server' | 'modhub';
-
 const SAVEGAME_UNKNOWN =
   'Il salvataggio non si è letto: non so quali mod usa la partita. Il dialogo di conferma non può avvisarti.';
 
@@ -40,13 +36,11 @@ const SAVEGAME_UNKNOWN =
  * «Gestisci» dell'elenco delle mod (R-45, D-109, D-119; 02-design.md §6.5, scelte 1B 2A): la stessa lista, ma
  * letta da GIANTS, con le caselle per attivare e disattivare fino a 5 mod per volta e il cestino per eliminarne
  * una. Le mod richieste da altre mod attive hanno il lucchetto e nessuna azione: GIANTS non le lascia toccare.
- * Le azioni partono dal dialogo di conferma (ModManageDialog); qui non si invia nulla. «Installa da ModHub» (R-45,
- * D-122, scelta B) apre il catalogo ModHub (ModHub) al posto della lista: pulsante flottante sul telefono, nell'intestazione
- * da 900 px; la freccia «Indietro» riporta alla lista.
+ * Le azioni partono dal dialogo di conferma (ModManageDialog); qui non si invia nulla.
  */
 @Component({
   selector: 'app-mod-manage',
-  imports: [FilterChips, Icon, ModHub, ModManageDialog, Panel, SearchField],
+  imports: [FilterChips, Icon, ModManageDialog, Panel, SearchField],
   templateUrl: './mod-manage.html',
   styleUrl: './mod-manage.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -61,8 +55,6 @@ export class ModManage {
   protected readonly error = this.store.error;
   protected readonly cooldownSec = this.store.cooldownSec;
   protected readonly maxMods = MAX_MODS_PER_ACTION;
-
-  protected readonly view = signal<ManageView>('server');
 
   protected readonly filter = signal<ManageFilter>('tutte');
   protected readonly query = signal('');
@@ -170,14 +162,6 @@ export class ModManage {
 
   protected reload(): void {
     this.store.load();
-  }
-
-  protected openHub(): void {
-    this.view.set('modhub');
-  }
-
-  protected backToList(): void {
-    this.view.set('server');
   }
 
   protected finish(): void {

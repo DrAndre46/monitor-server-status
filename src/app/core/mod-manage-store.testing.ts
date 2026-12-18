@@ -27,9 +27,6 @@ export interface FakeModManageStore {
   readonly ask: Mock;
   readonly confirm: Mock;
   readonly dismiss: Mock;
-  readonly startWait: Mock;
-  readonly clearWait: Mock;
-  readonly adoptList: Mock;
 }
 
 export function fakeModManageStore(): FakeModManageStore {
@@ -53,9 +50,6 @@ export function fakeModManageStore(): FakeModManageStore {
     ask: vi.fn(),
     confirm: vi.fn(),
     dismiss: vi.fn(),
-    startWait: vi.fn(),
-    clearWait: vi.fn(),
-    adoptList: vi.fn(),
   };
 }
 

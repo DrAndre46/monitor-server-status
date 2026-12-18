@@ -15,8 +15,7 @@ import {
   type MockInstance,
 } from 'vitest';
 import { parseLogPage } from '../core/log/parse-log-page';
-import { MODS_PAGE, setOnline } from './support/mods-page';
-import { withCatalog } from './support/modhub-catalog';
+import { MODS_PAGE } from './support/mods-page';
 import * as giantsWeb from '../server/sources/giants-web';
 import {
   GIANTS_MAX_BYTES,
@@ -28,7 +27,6 @@ import {
   homePage,
   login,
   logsPage,
-  modHubPage,
   modsPage,
   type GiantsWebErrorReason,
   type OutgoingRequest,
@@ -173,7 +171,7 @@ afterEach(() => {
 });
 
 describe('modulo: solo login, pagina dei log, pagina iniziale e pagina Mod', () => {
-  it('esporta solo login, logsPage, homePage, modsPage, modHubPage, il controllo puro, l’errore, i limiti di §6.4 e il cookie per giants-control', () => {
+  it('esporta solo login, logsPage, homePage, modsPage, il controllo puro, l’errore, i limiti di §6.4 e il cookie per giants-control', () => {
     expect(Object.keys(giantsWeb).sort()).toEqual([
       'GIANTS_MAX_BYTES',
       'GIANTS_MODS_MAX_BYTES',
@@ -184,7 +182,6 @@ describe('modulo: solo login, pagina dei log, pagina iniziale e pagina Mod', () 
       'homePage',
       'login',
       'logsPage',
-      'modHubPage',
       'modsPage',
       'sessionCookieHeader',
     ]);
@@ -244,25 +241,6 @@ describe('assertAllowedRequest: la lista chiusa', () => {
     expect(
       assertAllowedRequest({ method: 'GET', url: at('/mods.html?lang=en'), body: null }, BASE),
     ).toBe('modsPage');
-    // Stesso percorso della pagina Mod: con `category` e/o `page` numerici è il catalogo ModHub (T-52)
-    expect(
-      assertAllowedRequest(
-        { method: 'GET', url: at('/mods.html?lang=en&category=3&page=2'), body: null },
-        BASE,
-      ),
-    ).toBe('modHubPage');
-    expect(
-      assertAllowedRequest(
-        { method: 'GET', url: at('/mods.html?lang=en&page=21'), body: null },
-        BASE,
-      ),
-    ).toBe('modHubPage');
-    expect(
-      assertAllowedRequest(
-        { method: 'GET', url: at('/mods.html?lang=en&category=14'), body: null },
-        BASE,
-      ),
-    ).toBe('modHubPage');
   });
 
   const forbidden: [string, OutgoingRequest][] = [
@@ -319,56 +297,6 @@ describe('assertAllowedRequest: la lista chiusa', () => {
       },
     ],
     ['pagina di una mod', { method: 'GET', url: at('/mod.html?lang=en&mod_index=3'), body: null }],
-    [
-      'catalogo con una categoria che non è un numero',
-      { method: 'GET', url: at('/mods.html?lang=en&category=abc'), body: null },
-    ],
-    [
-      'catalogo con la categoria 0',
-      { method: 'GET', url: at('/mods.html?lang=en&category=0'), body: null },
-    ],
-    [
-      'catalogo con una categoria a tre cifre',
-      { method: 'GET', url: at('/mods.html?lang=en&category=100'), body: null },
-    ],
-    [
-      'catalogo con la pagina 0',
-      { method: 'GET', url: at('/mods.html?lang=en&page=0'), body: null },
-    ],
-    [
-      'catalogo con una pagina a cinque cifre',
-      { method: 'GET', url: at('/mods.html?lang=en&page=10000'), body: null },
-    ],
-    [
-      'catalogo con una pagina negativa',
-      { method: 'GET', url: at('/mods.html?lang=en&page=-1'), body: null },
-    ],
-    [
-      'catalogo con una pagina vuota',
-      { method: 'GET', url: at('/mods.html?lang=en&page='), body: null },
-    ],
-    [
-      'catalogo con la categoria ripetuta',
-      { method: 'GET', url: at('/mods.html?lang=en&category=3&category=4'), body: null },
-    ],
-    [
-      'catalogo con un parametro in più',
-      {
-        method: 'GET',
-        url: at('/mods.html?lang=en&category=3&startmoddownload=366198'),
-        body: null,
-      },
-    ],
-    ['catalogo senza lang', { method: 'GET', url: at('/mods.html?category=3&page=2'), body: null }],
-    [
-      'catalogo con un corpo',
-      { method: 'GET', url: at('/mods.html?lang=en&category=3'), body: loginBody() },
-    ],
-    ['catalogo con POST', { method: 'POST', url: at('/mods.html?lang=en&category=3'), body: null }],
-    [
-      'categoria e pagina sulla pagina dei log',
-      { method: 'GET', url: at('/logs.html?lang=en&category=3&page=2'), body: null },
-    ],
     [
       'parametri nel percorso',
       { method: 'GET', url: at('/logs.html%3Fdelete_log=a?lang=en'), body: null },
@@ -895,6 +823,18 @@ describe('modsPage', () => {
     );
   });
 
+  it('il formato inatteso porta il motivo scritto dal parser, a testo fisso (D-123)', async () => {
+    const error = await expectGiantsError(
+      modsPage(CONFIG, await newSession(), {
+        fetch: fakeFetch(async () => new Response('<html><body>Status</body></html>')),
+      }),
+      'UNEXPECTED_PAGE',
+    );
+    expect(error.request).toBe('modsPage');
+    expect(error.detail).not.toBeNull();
+    expect(error.message).toContain(error.detail ?? '');
+  });
+
   it.each([
     ['sullo stesso host', '/mods.html?lang=en'],
     ['verso un altro host', 'http://altro.example.test/mods.html'],
@@ -938,210 +878,6 @@ describe('modsPage', () => {
       modsPage({ giantsBaseUrl: 'http://u:p@giants.example.test:8080' }, await newSession(), {
         fetch,
       }),
-      'FORBIDDEN_REQUEST',
-    );
-    expect(fetch).not.toHaveBeenCalled();
-  });
-});
-
-describe('modHubPage', () => {
-  const catalogPage = () => withCatalog();
-
-  it('senza parametri invia solo GET /mods.html?lang=en, come modsPage, e legge catalogo e mod', async () => {
-    const fetch = fakeFetch(async () => new Response(catalogPage()));
-    const page = await modHubPage(CONFIG, await newSession(), {}, { fetch });
-
-    expect(fetch).toHaveBeenCalledTimes(1);
-    const request = sent(fetch);
-    expect(request.method).toBe('GET');
-    expect(request.url.href).toBe(`${BASE}/mods.html?lang=en`);
-    expect(request.body).toBeNull();
-    expect(request.headers.get('Cookie')).toBe(`SessionID=${COOKIE_VALUE}`);
-    expect(request.init?.redirect).toBe('manual');
-    expect(page.mods.mods).toHaveLength(5);
-    expect(page.catalog?.entries.map((entry) => entry.id)).toEqual(['366198', '372670', '378104']);
-    expect(page.catalog?.total).toBe(5058);
-    expectOnlyAllowed(fetch);
-  });
-
-  it('aggiunge category e page all’indirizzo, e solo quelli', async () => {
-    const fetch = fakeFetch(async () => new Response(catalogPage()));
-    await modHubPage(CONFIG, await newSession(), { category: 14, page: 3 }, { fetch });
-
-    const request = sent(fetch);
-    expect(request.url.pathname).toBe('/mods.html');
-    expect([...request.url.searchParams]).toEqual([
-      ['lang', 'en'],
-      ['category', '14'],
-      ['page', '3'],
-    ]);
-    expect(request.body).toBeNull();
-    const everything = [request.url.href, ...[...request.headers].flat()].join(' ');
-    expect(everything).not.toContain(CONFIG.giantsWebUser);
-    expect(everything).not.toContain('Password-Finta');
-    expectOnlyAllowed(fetch);
-  });
-
-  it('con un solo parametro manda solo quello', async () => {
-    const fetch = fakeFetch(async () => new Response(catalogPage()));
-    await modHubPage(CONFIG, await newSession(), { page: 2 }, { fetch });
-    expect([...sent(fetch).url.searchParams]).toEqual([
-      ['lang', 'en'],
-      ['page', '2'],
-    ]);
-  });
-
-  it.each([
-    ['categoria 0', { category: 0 }],
-    ['categoria negativa', { category: -1 }],
-    ['categoria con la virgola', { category: 1.5 }],
-    ['categoria a tre cifre', { category: 100 }],
-    ['pagina 0', { page: 0 }],
-    ['pagina a cinque cifre', { page: 10_000 }],
-    ['pagina non finita', { page: Number.NaN }],
-    ['pagina infinita', { page: Number.POSITIVE_INFINITY }],
-  ])('%s non parte: FORBIDDEN_REQUEST e nessun fetch', async (_label, query) => {
-    const fetch = fakeFetch(async () => new Response(catalogPage()));
-    await expectGiantsError(
-      modHubPage(CONFIG, await newSession(), query, { fetch }),
-      'FORBIDDEN_REQUEST',
-    );
-    expect(fetch).not.toHaveBeenCalled();
-  });
-
-  it('la pagina di accesso al posto della pagina Mod vuol dire accesso rifiutato', async () => {
-    const error = await expectGiantsError(
-      modHubPage(
-        CONFIG,
-        await newSession(),
-        {},
-        {
-          fetch: fakeFetch(async () => new Response(LOGIN_PAGE)),
-        },
-      ),
-      'LOGIN_FAILED',
-    );
-    expect(error.request).toBe('modHubPage');
-  });
-
-  it('una pagina senza catalogo a partita ferma è un formato inatteso, con il motivo (D-123)', async () => {
-    const withoutCatalog = MODS_PAGE.slice(0, MODS_PAGE.indexOf('<h2 id="newMods">'));
-    const error = await expectGiantsError(
-      modHubPage(
-        CONFIG,
-        await newSession(),
-        {},
-        {
-          fetch: fakeFetch(async () => new Response(withoutCatalog)),
-        },
-      ),
-      'UNEXPECTED_PAGE',
-    );
-    expect(error.detail).toBe('manca il catalogo');
-    expect(error.message).toContain('manca il catalogo');
-  });
-
-  it('una pagina senza catalogo a partita accesa dà le mod e catalogo nullo, senza errore (D-123)', async () => {
-    const withoutCatalog = setOnline(MODS_PAGE.slice(0, MODS_PAGE.indexOf('<h2 id="newMods">')));
-    const page = await modHubPage(
-      CONFIG,
-      await newSession(),
-      {},
-      { fetch: fakeFetch(async () => new Response(withoutCatalog)) },
-    );
-    expect(page.catalog).toBeNull();
-    expect(page.gap).toBe('GAME_ONLINE');
-    expect(page.mods.serverOnline).toBe(true);
-    expect(page.mods.mods.length).toBeGreaterThan(0);
-  });
-
-  it('con «No new mods are available» al posto della lista dà le mod e catalogo nullo, motivo GIANTS_EMPTY (D-125)', async () => {
-    const emptyNotice =
-      '<h2 id="newMods">New Mods</h2><div>No new mods are available at the moment</div><script>var a = 1;</script>';
-    const withoutList = MODS_PAGE.slice(0, MODS_PAGE.indexOf('<h2 id="newMods">')) + emptyNotice;
-    for (const html of [withoutList, setOnline(withoutList)]) {
-      const page = await modHubPage(
-        CONFIG,
-        await newSession(),
-        {},
-        { fetch: fakeFetch(async () => new Response(html)) },
-      );
-      expect(page.catalog).toBeNull();
-      expect(page.gap).toBe('GIANTS_EMPTY');
-      expect(page.mods.mods.length).toBeGreaterThan(0);
-    }
-  });
-
-  it('a partita accesa un catalogo che c’è ma ha un’altra forma resta un formato inatteso', async () => {
-    const broken = setOnline(catalogPage().replace(/<span>[^<]*of[^<]*<\/span>/, ''));
-    const error = await expectGiantsError(
-      modHubPage(
-        CONFIG,
-        await newSession(),
-        {},
-        { fetch: fakeFetch(async () => new Response(broken)) },
-      ),
-      'UNEXPECTED_PAGE',
-    );
-    expect(error.detail).toContain('posizione');
-  });
-
-  it('non segue nessun rimando', async () => {
-    const fetch = fakeFetch(
-      async () => new Response(null, { status: 302, headers: { Location: '/mods.html?lang=en' } }),
-    );
-    await expectGiantsError(modHubPage(CONFIG, await newSession(), {}, { fetch }), 'REDIRECT');
-    expect(fetch).toHaveBeenCalledTimes(1);
-  });
-
-  it.each([401, 403])('lo stato %i vuol dire accesso rifiutato', async (status) => {
-    const fetch = fakeFetch(async () => new Response('no', { status }));
-    await expectGiantsError(modHubPage(CONFIG, await newSession(), {}, { fetch }), 'LOGIN_FAILED');
-  });
-
-  it('ha gli stessi 25 s e lo stesso limite di modsPage', async () => {
-    const big = catalogPage() + 'x'.repeat(9 * 1024 * 1024);
-    const page = await modHubPage(
-      CONFIG,
-      await newSession(),
-      {},
-      {
-        fetch: fakeFetch(async () => new Response(big)),
-      },
-    );
-    expect(page.catalog?.entries).toHaveLength(3);
-
-    const tooBig = new Response(catalogPage(), {
-      headers: { 'Content-Length': String(GIANTS_MODS_MAX_BYTES + 1) },
-    });
-    await expectGiantsError(
-      modHubPage(CONFIG, await newSession(), {}, { fetch: fakeFetch(async () => tooBig) }),
-      'TOO_LARGE',
-    );
-
-    const session = await newSession();
-    vi.useFakeTimers();
-    const check = expectGiantsError(
-      modHubPage(CONFIG, session, {}, { fetch: hangingFetch() }),
-      'TIMEOUT',
-    );
-    let settled = false;
-    void check.then(() => (settled = true));
-    await vi.advanceTimersByTimeAsync(GIANTS_TIMEOUT_MS);
-    expect(settled).toBe(false);
-    await vi.advanceTimersByTimeAsync(GIANTS_MODS_TIMEOUT_MS - GIANTS_TIMEOUT_MS);
-    await check;
-  });
-
-  it('controlla la richiesta prima di chiamare fetch', async () => {
-    const fetch = fakeFetch(async () => new Response(catalogPage()));
-    await expectGiantsError(
-      modHubPage(
-        { giantsBaseUrl: 'http://u:p@giants.example.test:8080' },
-        await newSession(),
-        {},
-        { fetch },
-      ),
       'FORBIDDEN_REQUEST',
     );
     expect(fetch).not.toHaveBeenCalled();

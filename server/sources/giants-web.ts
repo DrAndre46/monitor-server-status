@@ -1,7 +1,7 @@
 // Client dell'interfaccia web GIANTS: login admin, pagina dei log, pagina iniziale e pagina Mod (T-16, T-50,
-// T-51, T-52; R-40, R-44, R-45, P-03, P-04, P-12; D-36, D-76; 02-design.md §6.4). È l'unico modulo che usa le
+// T-51; R-40, R-44, R-45, P-03, P-04, P-12; D-36, D-76; 02-design.md §6.4). È l'unico modulo che usa le
 // credenziali admin.
-// Sola lettura: si possono inviare soltanto le cinque richieste di `ALLOWED_REQUESTS` e ognuna passa
+// Sola lettura: si possono inviare soltanto le quattro richieste di `ALLOWED_REQUESTS` e ognuna passa
 // da `assertAllowedRequest` prima di aprire la connessione. Non esiste una funzione generica
 // «invia richiesta» (P-12).
 // Gli errori si scrivono qui da zero: mai indirizzo, utente, password, cookie, né il messaggio o la
@@ -13,19 +13,12 @@ import {
   type HomePage,
 } from '../../core/giants/parse-home-page';
 import {
-  ModHubCatalogParseError,
-  parseModHubCatalog,
-  type ModHubCatalog,
-} from '../../core/giants/parse-modhub-catalog';
-import {
   ModsPageParseError,
   parseModsPage,
   type ModsPage,
 } from '../../core/giants/parse-mods-page';
 import { LogPageParseError, parseLogPage, type ParsedLogPage } from '../../core/log/parse-log-page';
 import type { Config } from '../config';
-import { formFetch } from './form-fetch';
-import { GIANTS_USER_AGENT } from './giants-agent';
 
 /** Timeout di ogni richiesta, download compreso (§6.4). */
 export const GIANTS_TIMEOUT_MS = 8000;
@@ -43,7 +36,7 @@ const SAFE_CODE = /^[A-Z][A-Z0-9_]{1,40}$/;
 
 // --- Lista chiusa (§6.4, P-12) ----------------------------------------------------------------
 
-type AllowedName = 'login' | 'logsPage' | 'homePage' | 'modsPage' | 'modHubPage';
+type AllowedName = 'login' | 'logsPage' | 'homePage' | 'modsPage';
 
 interface AllowedRequest {
   readonly method: 'GET';
@@ -52,17 +45,9 @@ interface AllowedRequest {
   readonly query: Readonly<Record<string, string>>;
   /** Parametri dell'indirizzo con le credenziali (solo login): nome fisso, valore dalle env. */
   readonly credentialParams: readonly string[];
-  /** Parametri facoltativi: nome fisso, valore con la forma data (per il catalogo ModHub: numeri). */
-  readonly optionalParams?: Readonly<Record<string, RegExp>>;
 }
 
-const ALLOWED_NAMES: readonly AllowedName[] = [
-  'login',
-  'logsPage',
-  'homePage',
-  'modsPage',
-  'modHubPage',
-];
+const ALLOWED_NAMES: readonly AllowedName[] = ['login', 'logsPage', 'homePage', 'modsPage'];
 
 /**
  * Le sole richieste che il sito può fare con l'account admin. Il login copia il link del
@@ -81,15 +66,6 @@ const ALLOWED_REQUESTS: Readonly<Record<AllowedName, AllowedRequest>> = {
   homePage: { method: 'GET', path: '/index.html', query: { lang: 'en' }, credentialParams: [] },
   // Pagina Mod: tutte le mod del server, attive e non, con i blocchi di GIANTS (T-51, R-45)
   modsPage: { method: 'GET', path: '/mods.html', query: { lang: 'en' }, credentialParams: [] },
-  // La stessa pagina con il catalogo ModHub di una categoria e di una pagina (T-52, D-120): come lo script della
-  // pagina, `category` e `page` sono numeri nell'indirizzo. Viene dopo `modsPage`: senza i due parametri vale quella
-  modHubPage: {
-    method: 'GET',
-    path: '/mods.html',
-    query: { lang: 'en' },
-    credentialParams: [],
-    optionalParams: { category: /^[1-9]\d?$/, page: /^[1-9]\d{0,3}$/ },
-  },
 };
 
 /** Una richiesta da controllare: metodo, indirizzo e corpo (nessuna richiesta ammessa ne ha). */
@@ -130,21 +106,19 @@ function forbid(detail: string): never {
   throw new GiantsWebError('FORBIDDEN_REQUEST', { detail });
 }
 
-// Ogni parametro atteso una volta sola: i fissi con il loro valore, le credenziali con un valore qualunque, i
-// facoltativi con un valore della forma data; nessun altro. I fissi e le credenziali ci sono sempre
+// Ogni parametro atteso una volta sola: i fissi con il loro valore, le credenziali con un valore
+// qualunque; nessun altro
 function sameParams(params: URLSearchParams, allowed: AllowedRequest): boolean {
   const entries = [...params];
   const names = new Set(entries.map(([name]) => name));
-  if (names.size !== entries.length) return false;
-  const optional = allowed.optionalParams ?? {};
-  const required = [...Object.keys(allowed.query), ...allowed.credentialParams];
   return (
-    required.every((name) => names.has(name)) &&
-    entries.every(([name, value]) => {
-      if (Object.hasOwn(allowed.query, name)) return allowed.query[name] === value;
-      if (Object.hasOwn(optional, name)) return optional[name]?.test(value) === true;
-      return allowed.credentialParams.includes(name);
-    })
+    entries.length === Object.keys(allowed.query).length + allowed.credentialParams.length &&
+    names.size === entries.length &&
+    entries.every(([name, value]) =>
+      Object.hasOwn(allowed.query, name)
+        ? allowed.query[name] === value
+        : allowed.credentialParams.includes(name),
+    )
   );
 }
 
@@ -153,13 +127,10 @@ function buildUrl(
   giantsBaseUrl: string,
   allowed: AllowedRequest,
   credentials: Readonly<Record<string, string>> = {},
-  extra: Readonly<Record<string, string>> = {},
 ): URL {
   const url = new URL(allowed.path, giantsBaseUrl);
   for (const [name, value] of Object.entries(allowed.query)) url.searchParams.append(name, value);
   for (const [name, value] of Object.entries(credentials)) url.searchParams.append(name, value);
-  // I facoltativi (catalogo ModHub) li controlla `assertAllowedRequest` come ogni altro parametro
-  for (const [name, value] of Object.entries(extra)) url.searchParams.append(name, value);
   return url;
 }
 
@@ -194,7 +165,6 @@ const REQUEST_LABELS: Readonly<Record<AllowedName, string>> = {
   logsPage: 'pagina dei log',
   homePage: 'pagina iniziale',
   modsPage: 'pagina delle mod',
-  modHubPage: 'catalogo ModHub',
 };
 
 /** Errore tipizzato del client: T-22 lo traduce in GIANTS_LOGIN_FAILED, LOG_UNAVAILABLE o TIMEOUT. */
@@ -450,81 +420,6 @@ export async function modsPage(
   );
 }
 
-/** Una pagina del catalogo ModHub: `category` e `page` sono numeri positivi; senza, «All» e la prima pagina. */
-export interface ModHubQuery {
-  readonly category?: number;
-  readonly page?: number;
-}
-
-/**
- * La pagina Mod letta per il catalogo: le mod già sul server e la pagina del catalogo chiesta (T-52, D-120).
- * `catalog` è `null` se la pagina dice che la partita è accesa e non ha il catalogo (D-123).
- */
-export interface ModHubPage {
-  readonly mods: ModsPage;
-  readonly catalog: ModHubCatalog | null;
-  /** Perché manca il catalogo: partita accesa (D-123) o GIANTS non elenca mod (D-125); `null` se c'è. */
-  readonly gap: 'GAME_ONLINE' | 'GIANTS_EMPTY' | null;
-}
-
-/**
- * Gli header di un `GET` di Chrome sulla pagina Mod, aperta dal link o dal menu della pagina stessa (D-126):
- * `Referer` è la pagina Mod senza parametri. Cookie, `Host` e `Connection` li aggiungono `exchange` e `formFetch`.
- */
-function browserPageHeaders(url: URL): Headers {
-  const headers = new Headers();
-  headers.set('Upgrade-Insecure-Requests', '1');
-  headers.set('User-Agent', GIANTS_USER_AGENT);
-  headers.set('Accept', 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8');
-  headers.set('Referer', new URL('/mods.html?lang=en', url).href);
-  headers.set('Accept-Language', 'en');
-  return headers;
-}
-
-/**
- * Legge la pagina Mod con il catalogo ModHub di una categoria e di una pagina (T-52, D-120): da un'unica lettura
- * escono sia il catalogo (250 mod per pagina) sia l'elenco delle mod già sul server, per segnare «Già sul server».
- * Stesso tempo e stesso limite di `modsPage`. `category` e `page` fuori misura non partono (`FORBIDDEN_REQUEST`).
- */
-export async function modHubPage(
-  config: Pick<Config, 'giantsBaseUrl'>,
-  session: GiantsSession,
-  query: ModHubQuery = {},
-  deps: GiantsDeps = {},
-): Promise<ModHubPage> {
-  const allowed = ALLOWED_REQUESTS.modHubPage;
-  const extra: Record<string, string> = {};
-  if (query.category !== undefined) extra['category'] = String(query.category);
-  if (query.page !== undefined) extra['page'] = String(query.page);
-  const request: OutgoingRequest = {
-    method: allowed.method,
-    url: buildUrl(config.giantsBaseUrl, allowed, {}, extra),
-    body: null,
-  };
-  const cookieHeader = sessionCookies.get(session) ?? null;
-  // Come il browser (D-126): `formFetch` scrive i nomi degli header con le maiuscole, che GIANTS riconosce
-  return exchange(
-    request,
-    config,
-    cookieHeader,
-    {
-      ...deps,
-      fetch: deps.fetch ?? formFetch,
-      timeoutMs: deps.timeoutMs ?? GIANTS_MODS_TIMEOUT_MS,
-    },
-    async (response) => {
-      const error = statusError(response, 'modHubPage', request.url);
-      if (error !== null) {
-        await discardBody(response);
-        throw error;
-      }
-      const bytes = await readLimited(response, 'modHubPage', GIANTS_MODS_MAX_BYTES);
-      return readModHubPage(new TextDecoder('utf-8').decode(bytes));
-    },
-    browserPageHeaders(request.url),
-  );
-}
-
 /**
  * Invia una richiesta della lista chiusa e passa la risposta a `handle`, tutto entro il timeout.
  * `assertAllowedRequest` viene prima di `fetch`: una richiesta non ammessa non parte mai.
@@ -535,7 +430,6 @@ async function exchange<T>(
   cookieHeader: string | null,
   deps: GiantsDeps,
   handle: (response: Response) => Promise<T>,
-  extraHeaders?: Headers,
 ): Promise<T> {
   const name = assertAllowedRequest(request, config.giantsBaseUrl);
   const doFetch = deps.fetch ?? fetch;
@@ -543,7 +437,7 @@ async function exchange<T>(
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), deps.timeoutMs ?? GIANTS_TIMEOUT_MS);
   try {
-    const headers = new Headers(extraHeaders);
+    const headers = new Headers();
     if (cookieHeader !== null) headers.set('Cookie', cookieHeader);
     // `manual`: nessun reindirizzamento si segue, nemmeno sullo stesso host (D-76)
     const response = await doFetch(request.url, {
@@ -629,33 +523,6 @@ function readModsPage(html: string): ModsPage {
     if (error.reason === 'LOGIN_PAGE')
       throw new GiantsWebError('LOGIN_FAILED', { request: 'modsPage' });
     throw new GiantsWebError('UNEXPECTED_PAGE', { request: 'modsPage', detail: error.detail });
-  }
-}
-
-function readModHubPage(html: string): ModHubPage {
-  try {
-    const mods = parseModsPage(html);
-    try {
-      return { mods, catalog: parseModHubCatalog(html), gap: null };
-    } catch (error) {
-      if (error instanceof ModHubCatalogParseError) {
-        // GIANTS scrive che non ci sono mod: la pagina è valida e il catalogo è vuoto (D-125)
-        if (error.reason === 'EMPTY_CATALOG') return { mods, catalog: null, gap: 'GIANTS_EMPTY' };
-        // Partita accesa e nessuna sezione del catalogo: la pagina non lo mostra, non è un formato sbagliato (D-123)
-        if (error.reason === 'NO_CATALOG' && mods.serverOnline) {
-          return { mods, catalog: null, gap: 'GAME_ONLINE' };
-        }
-      }
-      throw error;
-    }
-  } catch (error) {
-    if (!(error instanceof ModsPageParseError || error instanceof ModHubCatalogParseError)) {
-      throw error;
-    }
-    // La pagina di accesso al posto della pagina Mod: sessione non valida
-    if (error.reason === 'LOGIN_PAGE')
-      throw new GiantsWebError('LOGIN_FAILED', { request: 'modHubPage' });
-    throw new GiantsWebError('UNEXPECTED_PAGE', { request: 'modHubPage', detail: error.detail });
   }
 }
 

@@ -161,7 +161,7 @@ function yesNo(text: string | null): boolean | null {
 }
 
 // Il contenuto della cella che segue l'etichetta `<b>Etichetta</b>`; nelle celle non ci sono altri `<div>`
-export function cellText(row: string, label: string): string | null {
+function cellText(row: string, label: string): string | null {
   const match = new RegExp(`<b>${label}</b></div>\\s*<div[^>]*>([\\s\\S]*?)</div>`).exec(row);
   return match === null ? null : plainText(match[1] ?? '');
 }
@@ -170,7 +170,7 @@ export function cellText(row: string, label: string): string | null {
  * Il valore intero di una cella: il suo contenitore lo ripete nell'attributo `title`, e lì non è mai
  * accorciato con i puntini come il testo di una cella stretta («Modding Association -...»).
  */
-export function titledValue(row: string, label: string): string | null {
+function titledValue(row: string, label: string): string | null {
   const titled = new RegExp(`title="([^"]*)"[^>]*>\\s*<div[^>]*>\\s*<b>${label}</b>`).exec(row);
   const value = titled === null ? cellText(row, label) : plainText(titled[1] ?? '');
   return value === '' ? null : value;

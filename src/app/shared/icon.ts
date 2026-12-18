@@ -43,15 +43,6 @@ export const ICONS = {
   // Gestione delle mod (T-51): elimina e mod richiesta da altre mod
   trash: ['M4 7h16', 'M9 7V4h6v3', 'M6 7l1 13h10l1-13', 'M10 11v5', 'M14 11v5'],
   lock: ['M6 11h12v9H6z', 'M8.5 11V8a3.5 3.5 0 0 1 7 0v3', 'M12 15v2'],
-  // Installa da ModHub (T-52): scarica, link, pagine del catalogo e apertura in un'altra scheda
-  download: ['M12 4v11', 'M7.5 11l4.5 4.5 4.5-4.5', 'M5 20h14'],
-  link: [
-    'M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1',
-    'M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1',
-  ],
-  'chevron-left': ['M15 5l-7 7 7 7'],
-  'chevron-right': ['M9 5l7 7-7 7'],
-  external: ['M14 4h6v6', 'M20 4l-9 9', 'M18 14v6H4V6h6'],
 } as const satisfies Record<string, readonly string[]>;
 
 export type IconName = keyof typeof ICONS;

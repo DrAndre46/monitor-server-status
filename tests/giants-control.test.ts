@@ -17,13 +17,11 @@ import {
 import * as giantsControl from '../server/sources/giants-control';
 import {
   GiantsControlError,
-  INSTALL_COMMAND_TIMEOUT_MS,
   MOD_COMMAND_TIMEOUT_MS,
   activateMods,
   assertAllowedCommand,
   deactivateMods,
   deleteMod,
-  installFromModHub,
   restartServer,
   startServer,
   stopServer,
@@ -185,17 +183,15 @@ function listFiles(dir: string): string[] {
   });
 }
 
-describe('modulo: solo Ferma, Riavvia, Avvia, le azioni sulle mod e Installa da ModHub', () => {
-  it('esporta solo i comandi della lista, il controllo puro, l’errore e i tempi delle mod', () => {
+describe('modulo: solo Ferma, Riavvia, Avvia e le azioni sulle mod', () => {
+  it('esporta solo i comandi della lista, il controllo puro, l’errore e il tempo delle mod', () => {
     expect(Object.keys(giantsControl).sort()).toEqual([
       'GiantsControlError',
-      'INSTALL_COMMAND_TIMEOUT_MS',
       'MOD_COMMAND_TIMEOUT_MS',
       'activateMods',
       'assertAllowedCommand',
       'deactivateMods',
       'deleteMod',
-      'installFromModHub',
       'restartServer',
       'startServer',
       'stopServer',
@@ -675,12 +671,6 @@ describe('assertAllowedCommand: le azioni sulle mod', () => {
     expect(allowed(mods, [['deleteinactive', 'FS25_Uno.zip']])).toBe('deleteInactiveMod');
   });
 
-  it('ammette Installa da ModHub con il solo campo startmoddownload e un id numerico da 1 a 9 cifre (T-52)', () => {
-    expect(allowed(mods, [['startmoddownload', '366198']])).toBe('installFromModHub');
-    expect(allowed(mods, [['startmoddownload', '1']])).toBe('installFromModHub');
-    expect(allowed(mods, [['startmoddownload', '123456789']])).toBe('installFromModHub');
-  });
-
   const box = (file: string): [string, string] => ['modactivate_' + file, 'on'];
   const button: [string, string] = ['activate_mods', 'Activate'];
 
@@ -728,39 +718,6 @@ describe('assertAllowedCommand: le azioni sulle mod', () => {
         ['x', '1'],
       ],
     ],
-    ['Installa senza id', mods, [['startmoddownload', '']]],
-    ['Installa con un id che non è un numero', mods, [['startmoddownload', 'abc']]],
-    ['Installa con un id con uno zero davanti', mods, [['startmoddownload', '0123']]],
-    ['Installa con l’id 0', mods, [['startmoddownload', '0']]],
-    ['Installa con un id di dieci cifre', mods, [['startmoddownload', '1234567890']]],
-    ['Installa con un id negativo', mods, [['startmoddownload', '-5']]],
-    ['Installa con un id con uno spazio', mods, [['startmoddownload', '123 ']]],
-    ['Installa con un file al posto dell’id', mods, [['startmoddownload', 'FS25_Uno.zip']]],
-    [
-      'Installa di due mod',
-      mods,
-      [
-        ['startmoddownload', '1'],
-        ['startmoddownload', '2'],
-      ],
-    ],
-    [
-      'Installa con un campo in più',
-      mods,
-      [
-        ['startmoddownload', '366198'],
-        ['x', '1'],
-      ],
-    ],
-    [
-      'Installa insieme a Elimina',
-      mods,
-      [
-        ['startmoddownload', '366198'],
-        ['deleteactive', 'FS25_Uno.zip'],
-      ],
-    ],
-    ['Installa sulla pagina iniziale', index, [['startmoddownload', '366198']]],
     ['la pagina Mod con Stop', mods, [['stop_server', 'Stop']]],
     ['il form di caricamento delle mod', at('/mods.html?lang=en'), [['modFile', 'FS25_Uno.zip']]],
   ] as [string, URL, [string, string][]][])('rifiuta: %s', (_case, url, fields) => {
@@ -771,9 +728,6 @@ describe('assertAllowedCommand: le azioni sulle mod', () => {
     forbidden(index, [box('FS25_Uno.zip'), button], 'GET');
     forbidden(at('/mods.html?lang=en&x=1'), [['deleteactive', 'FS25_Uno.zip']]);
     forbidden(at('/mods.html'), [['deleteactive', 'FS25_Uno.zip']]);
-    forbidden(mods, [['startmoddownload', '366198']], 'GET');
-    forbidden(at('/mods.html?lang=en&page=2'), [['startmoddownload', '366198']]);
-    forbidden(at('/mods.html'), [['startmoddownload', '366198']]);
   });
 });
 
@@ -913,83 +867,4 @@ describe('deleteMod', () => {
       expect(fetchMock).not.toHaveBeenCalled();
     },
   );
-});
-
-describe('installFromModHub', () => {
-  it('invia una sola POST /mods.html?lang=en con il solo campo startmoddownload', async () => {
-    const session = await newSession();
-    const fetchMock = fakeFetch(async () => new Response(GAME_PAGE));
-    await installFromModHub(CONFIG, session, '366198', { fetch: fetchMock });
-
-    expect(fetchMock).toHaveBeenCalledTimes(1);
-    const request = sent(fetchMock);
-    expect(request.method).toBe('POST');
-    expect(request.url.pathname).toBe('/mods.html');
-    expect([...request.url.searchParams]).toEqual([['lang', 'en']]);
-    expect([...(request.body ?? [])]).toEqual([['startmoddownload', '366198']]);
-    expect(request.headers.get('Cookie')).toBe(`SessionID=${COOKIE_VALUE}`);
-    expect(request.headers.get('Referer')).toBe(`${BASE}/mods.html?lang=en`);
-    expect(request.headers.get('Content-Type')).toBe('application/x-www-form-urlencoded');
-    expect(request.init?.redirect).toBe('manual');
-  });
-
-  it('restituisce lo stato HTTP e il solo percorso del rimando, come gli altri comandi', async () => {
-    const session = await newSession();
-    const fetchMock = fakeFetch(
-      async () =>
-        new Response(null, {
-          status: 303,
-          headers: { Location: 'mods.html?lang=en&x-status=-2' },
-        }),
-    );
-    await expect(
-      installFromModHub(CONFIG, session, '366198', { fetch: fetchMock }),
-    ).resolves.toEqual({ status: 303, redirectPath: '/mods.html', xStatus: '-2' });
-  });
-
-  it.each(['', '0', '0123', 'abc', '1234567890', 'FS25_Uno.zip', '366198&x=1', '12 3', '-5'])(
-    'con l’id «%s» non invia nulla (FORBIDDEN_REQUEST)',
-    async (id) => {
-      const session = await newSession();
-      const fetchMock = fakeFetch(async () => new Response(GAME_PAGE));
-      const error = await expectControlError(
-        installFromModHub(CONFIG, session, id, { fetch: fetchMock }),
-        'FORBIDDEN_REQUEST',
-      );
-      expect(error.command).toBeNull();
-      expect(fetchMock).not.toHaveBeenCalled();
-    },
-  );
-
-  it('senza risposta entro il tempo di Installa dà TIMEOUT e non riprova', async () => {
-    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
-    const session = await newSession();
-    const fetchMock = hangingFetch();
-    const pending = expectControlError(
-      installFromModHub(CONFIG, session, '366198', { fetch: fetchMock }),
-      'TIMEOUT',
-    );
-    // GIANTS potrebbe rispondere solo dopo il download: più tempo delle azioni sulle mod
-    expect(INSTALL_COMMAND_TIMEOUT_MS).toBe(60_000);
-    expect(INSTALL_COMMAND_TIMEOUT_MS).toBeGreaterThan(MOD_COMMAND_TIMEOUT_MS);
-    await vi.advanceTimersByTimeAsync(INSTALL_COMMAND_TIMEOUT_MS);
-    await pending;
-    expect(fetchMock).toHaveBeenCalledTimes(1);
-  });
-
-  it('rifiuta la sessione con lo stato 401 e un errore 500 senza riprovare', async () => {
-    const session = await newSession();
-    await expectControlError(
-      installFromModHub(CONFIG, session, '366198', {
-        fetch: fakeFetch(async () => new Response('x', { status: 401 })),
-      }),
-      'LOGIN_FAILED',
-    );
-    const fetchMock = fakeFetch(async () => new Response('x', { status: 500 }));
-    await expectControlError(
-      installFromModHub(CONFIG, session, '366198', { fetch: fetchMock }),
-      'HTTP_STATUS',
-    );
-    expect(fetchMock).toHaveBeenCalledTimes(1);
-  });
 });

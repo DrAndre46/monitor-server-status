@@ -9,7 +9,6 @@ import {
 import { Router, RouterOutlet, isActive } from '@angular/router';
 import { AnalysisStore } from '../core/analysis-store';
 import { CommandStore } from '../core/command-store';
-import { ModHubStore } from '../core/modhub-store';
 import { ModManageStore } from '../core/mod-manage-store';
 import { StatusStore } from '../core/status-store';
 import { Icon } from '../shared/icon';
@@ -31,9 +30,8 @@ const DESKTOP_MIN_WIDTH = 900;
   // analisi, che si cancella dalla sessione del browser quando la shell si chiude (D-82). Il CommandStore tiene
   // il dialogo di Ferma e Riavvia e la loro attesa di 60 s: stessa vita della shell (D-112). Il ModManageStore
   // tiene la gestione delle mod (elenco di GIANTS, scelte, dialogo e attesa di 60 s): lasciando la pagina Mod la
-  // gestione resta com'era, e con il logout sparisce (D-119). Il ModHubStore tiene il catalogo ModHub e il dialogo
-  // di Installa con la sua attesa fino a 3 minuti: stessa vita della shell (D-121)
-  providers: [StatusStore, AnalysisStore, CommandStore, ModManageStore, ModHubStore],
+  // gestione resta com'era, e con il logout sparisce (D-119)
+  providers: [StatusStore, AnalysisStore, CommandStore, ModManageStore],
   // Ascolta il resize della finestra, come $(window).on('resize', …) in AngularJS
   host: { '(window:resize)': 'closeMenuOnDesktop()' },
 })

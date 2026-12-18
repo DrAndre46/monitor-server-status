@@ -143,53 +143,6 @@ export interface ModsActionResponse {
   mods: InstalledMod[];
 }
 
-/**
- * Risposta di `POST /api/mods/install` (R-45, D-120): l'elenco riletto da GIANTS e i file comparsi dopo l'invio.
- * `added` vuoto non è un errore: GIANTS può scaricare più lentamente delle letture, o l'id non esiste, o la mod
- * c'è già, e il sito non può distinguere i casi.
- */
-export interface ModInstallResponse extends ModsActionResponse {
-  added: string[];
-}
-
-/** Una mod del catalogo ModHub di GIANTS (R-45, D-120). */
-export interface ModHubEntry {
-  /** Numero della mod: lo stesso `mod_id` dei link di farming-simulator.com. */
-  id: string;
-  /** Nome del file, per esempio `FS25_OrionTRex.zip`. */
-  file: string;
-  title: string;
-  version: string;
-  author: string;
-  /** Come lo scrive GIANTS, per esempio «16.07 MB». */
-  size: string;
-  /** Nomi delle mod richieste («Deps»); vuoto = nessuna. */
-  deps: string[];
-}
-
-export interface ModHubCategory {
-  /** Valore del parametro `category`. */
-  id: number;
-  /** Come lo scrive GIANTS (in inglese), per esempio «Map (Europe)». */
-  label: string;
-}
-
-/** Risposta di `GET /api/mods/catalog`: una pagina del catalogo ModHub di GIANTS (R-45, D-120). */
-export interface ModHubCatalogResponse {
-  checkedAt: string;
-  /** Categoria e pagina (da 1) della pagina letta. */
-  category: number;
-  page: number;
-  /** «1-250 of 5058»: da, a e totale delle mod della categoria. */
-  from: number;
-  to: number;
-  total: number;
-  categories: ModHubCategory[];
-  entries: ModHubEntry[];
-  /** Nomi dei file già sul server, per segnare «Già sul server». */
-  installedFiles: string[];
-}
-
 export interface ModsResponse {
   checkedAt: string;
   active: ModInfo[]; // dal feed; a partita ferma dalla pagina Mod di GIANTS (D-124)

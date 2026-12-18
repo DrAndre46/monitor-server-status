@@ -1,11 +1,8 @@
 <section class="card panel">
   <header class="head">
-    <div class="start">
-      <ng-content select="[panel-leading]" />
-      <div class="titles">
-        <h2 class="heading">{{ heading() }}</h2>
-        <ng-content select="[panel-subtitle]" />
-      </div>
+    <div class="titles">
+      <h2 class="heading">{{ heading() }}</h2>
+      <ng-content select="[panel-subtitle]" />
     </div>
     <ng-content select="[panel-actions]" />
   </header>

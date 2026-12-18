@@ -30,29 +30,6 @@ describe('Panel', () => {
     expect(element.querySelector('section > .body')?.textContent?.trim()).toBe('Corpo');
   });
 
-  it('mette prima del titolo ciò che lo precede, per esempio la freccia «Indietro» (D-122)', async () => {
-    @Component({
-      imports: [Panel],
-      template: `
-        <app-panel heading="Catalogo">
-          <button panel-leading type="button" class="before">Indietro</button>
-          <button panel-actions type="button" class="after">Fine</button>
-        </app-panel>
-      `,
-      changeDetection: ChangeDetectionStrategy.OnPush,
-    })
-    class WithLeading {}
-    const fixture = TestBed.createComponent(WithLeading);
-    await fixture.whenStable();
-    const element = fixture.nativeElement as HTMLElement;
-
-    expect(element.querySelector('header .start > .before + .titles h2')?.textContent?.trim()).toBe(
-      'Catalogo',
-    );
-    // «Fine» sta fuori dal gruppo a sinistra, dall'altra parte dell'intestazione
-    expect(element.querySelector('header > .after')?.textContent?.trim()).toBe('Fine');
-  });
-
   it('mette sotto il titolo la riga che lo accompagna (D-99)', async () => {
     const fixture = TestBed.createComponent(Host);
     await fixture.whenStable();

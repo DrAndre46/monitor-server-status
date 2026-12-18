@@ -76,7 +76,7 @@ const LIST_GENERIC_ERROR = 'Non sono riuscito a leggere l’elenco delle mod dal
 
 // Errori dopo i quali si sa che nessuna modifica è partita: il server li dà prima di toccare GIANTS, o GIANTS
 // ha rifiutato l'accesso. Per gli altri non si afferma nulla
-export const NOT_SENT: ReadonlySet<string> = new Set<ApiError['error']>([
+const NOT_SENT: ReadonlySet<string> = new Set<ApiError['error']>([
   'FORBIDDEN_ORIGIN',
   'COMMANDS_DISABLED',
   'COOLDOWN',
@@ -88,7 +88,7 @@ export const NOT_SENT: ReadonlySet<string> = new Set<ApiError['error']>([
 
 // Il server apre l'attesa di 60 s solo quando arriva a GIANTS: con questi errori non c'è stato alcun accesso, o la
 // pagina ha fatto rifiutare l'azione prima dell'invio (STATE_CONFLICT)
-export const NO_WAIT: ReadonlySet<string> = new Set<ApiError['error']>([
+const NO_WAIT: ReadonlySet<string> = new Set<ApiError['error']>([
   'FORBIDDEN_ORIGIN',
   'COMMANDS_DISABLED',
   'STATE_CONFLICT',
@@ -97,7 +97,7 @@ export const NO_WAIT: ReadonlySet<string> = new Set<ApiError['error']>([
 ]);
 
 // Dopo questi errori l'elenco che si ha davanti non è cambiato per colpa dell'azione: non serve rileggerlo
-export const NO_RELOAD: ReadonlySet<string> = new Set<ApiError['error']>([
+const NO_RELOAD: ReadonlySet<string> = new Set<ApiError['error']>([
   'FORBIDDEN_ORIGIN',
   'COMMANDS_DISABLED',
   'COOLDOWN',
@@ -108,9 +108,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 /** Codice e attesa dell'errore dell'API (`{ error, message, retryAfterSec }`), se la risposta ha quella forma. */
-export function readApiError(
-  error: unknown,
-): { code: string; retryAfterSec: number | null } | null {
+function readApiError(error: unknown): { code: string; retryAfterSec: number | null } | null {
   if (!(error instanceof HttpErrorResponse) || !isRecord(error.error)) return null;
   const { error: code, retryAfterSec } = error.error;
   if (typeof code !== 'string') return null;
@@ -121,7 +119,7 @@ export function readApiError(
   };
 }
 
-export function actionErrorMessage(error: unknown): string {
+function actionErrorMessage(error: unknown): string {
   if (error instanceof TimeoutError) return CLIENT_TIMEOUT_ERROR;
   if (error instanceof HttpErrorResponse && error.status === 0) return NETWORK_ERROR;
   return readApiMessage(error) ?? GENERIC_ERROR;
@@ -263,36 +261,6 @@ export class ModManageStore {
 
   clearSelection(): void {
     if (this.dialogState() === null) this.chosen.set([]);
-  }
-
-  /**
-   * Installa da ModHub (T-52, D-121) usa la stessa attesa di 60 s delle altre azioni sulle mod: parte dal clic,
-   * e dura `seconds` (il server può dire quanto manca, se l'attesa era già in corso).
-   */
-  startWait(seconds: number = MOD_COOLDOWN_SEC): void {
-    this.startCooldown(Date.now() + seconds * TICK_MS);
-  }
-
-  /** Toglie l'attesa: il server non è arrivato a GIANTS, quindi non l'ha aperta. */
-  clearWait(): void {
-    this.cooldownUntil.set(null);
-  }
-
-  /**
-   * Prende un elenco riletto da GIANTS fuori da `load()`: la risposta di Installa o una rilettura del dialogo di
-   * ModHub (D-121). Il salvataggio resta quello già letto. Le scelte di mod sparite si dimenticano.
-   */
-  adoptList(response: {
-    readonly mods: readonly InstalledMod[];
-    readonly checkedAt: string;
-  }): void {
-    this.current.set({
-      mods: response.mods,
-      savegame: this.current()?.savegame ?? null,
-      checkedAt: response.checkedAt,
-    });
-    this.failure.set(null);
-    this.dropVanished();
   }
 
   /**
