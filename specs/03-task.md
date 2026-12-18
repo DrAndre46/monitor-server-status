@@ -430,19 +430,16 @@ Tutti i task con 🔒 scrivono sul server di gioco: si provano solo in produzion
   - 🔒 👤 Prova reale con il permesso di Andrea e di Davide (T-54).
 
 - [ ] **T-52 · Mod: installa da ModHub** 🔒
-  - Requisiti: R-45, V-15, V-16, V-20, D-109, D-120
-  - File: `shared/commands.ts` (id da numero o link), `core/giants/parse-modhub-catalog.ts`, `server/sources/giants-web.ts` (`modHubPage`) e `giants-control.ts` (`installFromModHub`), le rotte `install` e `catalog` dentro `server/mod-handler.ts` e `api/mods/[action].ts` (non file nuovi: limite di 12 funzioni, D-119), vista «ModHub» di «Gestisci» (D-121, D-122: `src/app/mods/modhub*.ts`, `src/app/core/modhub-store.ts`, il pulsante in `mod-manage.*`, lo slot `panel-leading` di `Panel`), test Elenco a partita ferma letto da GIANTS (D-124): `api/mods.ts`, `server/mod-handler.ts`, `core/giants/parse-mods-page.ts` (DLC), `shared/api-types.ts` (`ModInfo.hash`), `src/app/mods/mods.ts` (tempo massimo).
-  - Completato quando: si installa per id, per link o scegliendo dal catalogo (5058 mod, 250 per pagina, a partita ferma; filtro per nome solo sulla pagina aperta, D-120); l'id si ricava da id o link e un altro sito o un'altra edizione si rifiutano; il sito non dice «installata» finché la mod non compare nell'elenco riletto e, se non compare subito, aspetta fino a 3 minuti con il dialogo aperto (D-121); V-16 e V-20 chiuse con una mod piccola (la mod compare tra le inattive).
-  - Test: unitari con `fetch` finto e con le pagine del campione del 5/12 (anonimizzate); prova reale con una mod piccola.
+  - **Esito (2026-12-18)**: chiuso senza farlo (D-127). Dal 16/12 la sezione «New Mods» della pagina Mod di GIANTS è vuota («No new mods are available at the moment»), la compone il server di gioco e la causa non si è trovata. Pulsante, catalogo, dialogo, rotte `catalog` e `install`, parser e comando `startmoddownload` sono stati tolti; V-16 e V-20 non si faranno.
+  - Resta fatto l'Elenco a partita ferma letto da GIANTS, con mod e DLC attivi (D-124), provato dal vivo il 16/12 (Elenco 1041): `api/mods.ts`, `server/mod-handler.ts` (`activeModsFromGiants`), `core/giants/parse-mods-page.ts` (DLC), `shared/api-types.ts` (`ModInfo.hash` può essere `null`), `src/app/mods/mods.ts` (tempo massimo di 45 s).
   - Dipende da: T-51
-  - 🔒 👤 Prova reale con il permesso di Andrea e di Davide (T-54).
 
 - [ ] **T-53 · Zip sotto 1 GB con Vercel Blob privato** 🔒 👤
   - Requisiti: R-46, V-17, D-110
   - File: le rotte `upload-token` e `upload-forward` dentro `api/mods/[action].ts` (non file nuovi: limite di 12 funzioni, D-119), componente di caricamento, `server/config.ts` (`BLOB_READ_WRITE_TOKEN`), `.env.example` (solo il nome), `01-requisiti.md`/`00-principi.md`/`02-design.md` (deroga a P-01 e D-08 già in D-110)
   - Completato quando: lo zip arriva a GIANTS e il Blob si cancella a fine inoltro, anche in caso di errore; sopra 1 GB il sito dice di caricare da GIANTS; nome duplicato rifiutato; avanzamento ed errori mostrati; V-17 chiusa (inoltro entro 300 s, quote reali).
   - Test: unitari con `fetch` e Blob finti; prova reale con uno zip da 50-100 MB, poi uno più grande.
-  - Dipende da: T-52, T-55
+  - Dipende da: T-51, T-55 (T-52 è stato chiuso senza farlo, D-127: l'attesa con riletture del dialogo di T-52 è stata tolta e, se serve, si rifà qui)
   - 🔒 La prova reale scrive sul server: permesso di Andrea e di Davide (T-54). Le quote Blob Hobby si controllano dopo la prova.
 
 - [x] **T-54 · Andrea: ok di Davide e finestra di prova** 👤
@@ -486,7 +483,7 @@ Mod          T-10 + T-19 → T-25;  T-22 → T-26;  T-25 + T-26 + T-24 → T-27
 Avvio        T-28 chiuso senza farlo (D-105)
 Chiusura     tutti tranne T-28 → T-29 (sicurezza e accessibilità);  T-29 → T-40 (rilascio v1, D-90, D-91)
 Rifinitura   T-29 → T-41 (D-94);  T-41 → T-42, T-43;  T-42 + T-43 → T-44;  T-42 → T-45 (D-100);  T-44 → T-46 (D-103);  T-46 → T-48 → T-47 (rilascio, D-104, D-106)
-Comandi      T-16 + T-48 → T-49 → T-50;  T-49 + T-27 → T-51 → T-52;  T-52 + T-55 (👤) → T-53;  T-54 (👤) prima di ogni prova reale (D-108…D-113)
+Comandi      T-16 + T-48 → T-49 → T-50;  T-49 + T-27 → T-51 → T-52 (chiuso senza farlo, D-127);  T-51 + T-55 (👤) → T-53;  T-54 (👤) prima di ogni prova reale (D-108…D-113)
 Rilascio v1.2  T-49 + T-50 + T-54 → T-56 (comandi in produzione, D-104)
 ```
 
