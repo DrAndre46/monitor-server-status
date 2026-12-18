@@ -429,7 +429,7 @@ Tutti i task con 🔒 scrivono sul server di gioco: si provano solo in produzion
   - Dipende da: T-49, T-27
   - 🔒 👤 Prova reale con il permesso di Andrea e di Davide (T-54).
 
-- [ ] **T-52 · Mod: installa da ModHub** 🔒
+- [x] ~~**T-52 · Mod: installa da ModHub**~~ 🔒 (chiuso senza farlo, D-127)
   - **Esito (2026-12-18)**: chiuso senza farlo (D-127). Dal 16/12 la sezione «New Mods» della pagina Mod di GIANTS è vuota («No new mods are available at the moment»), la compone il server di gioco e la causa non si è trovata. Pulsante, catalogo, dialogo, rotte `catalog` e `install`, parser e comando `startmoddownload` sono stati tolti; V-16 e V-20 non si faranno.
   - Resta fatto l'Elenco a partita ferma letto da GIANTS, con mod e DLC attivi (D-124), provato dal vivo il 16/12 (Elenco 1041): `api/mods.ts`, `server/mod-handler.ts` (`activeModsFromGiants`), `core/giants/parse-mods-page.ts` (DLC), `shared/api-types.ts` (`ModInfo.hash` può essere `null`), `src/app/mods/mods.ts` (tempo massimo di 45 s).
   - Dipende da: T-51
