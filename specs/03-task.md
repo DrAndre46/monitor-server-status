@@ -435,10 +435,10 @@ Tutti i task con 🔒 scrivono sul server di gioco: si provano solo in produzion
   - Dipende da: T-51
 
 - [ ] **T-53 · Zip sotto 1 GB con Vercel Blob privato** 🔒 👤
-  - Requisiti: R-46, V-17, D-110
-  - File: le rotte `upload-token` e `upload-forward` dentro `api/mods/[action].ts` (non file nuovi: limite di 12 funzioni, D-119), componente di caricamento, `server/config.ts` (`BLOB_READ_WRITE_TOKEN`), `.env.example` (solo il nome), `01-requisiti.md`/`00-principi.md`/`02-design.md` (deroga a P-01 e D-08 già in D-110)
-  - Completato quando: lo zip arriva a GIANTS e il Blob si cancella a fine inoltro, anche in caso di errore; sopra 1 GB il sito dice di caricare da GIANTS; nome duplicato rifiutato; avanzamento ed errori mostrati; V-17 chiusa (inoltro entro 300 s, quote reali).
-  - Test: unitari con `fetch` e Blob finti; prova reale con uno zip da 50-100 MB, poi uno più grande.
+  - Requisiti: R-46, V-17, D-110, D-128, D-129
+  - File: `package.json` (`@vercel/blob`), `server/sources/form-fetch.ts` (`formUpload`) e `giants-control.ts` (`uploadMod`), le rotte `upload-token` e `upload-forward` dentro `server/mod-handler.ts` e `api/mods/[action].ts` (non file nuovi: limite di 12 funzioni, D-119), `shared/api-types.ts` (`UPLOAD_NOT_CONFIGURED`), `server/config.ts` e `.env.example` (`BLOB_READ_WRITE_TOKEN`, solo il nome, facoltativa), `vercel.json` (`maxDuration` 300 e `connect-src`), componente `ModUploadDialog` e `ModManageStore` (D-129), test
+  - Completato quando: lo zip arriva a GIANTS e il Blob si cancella a fine inoltro, anche in caso di errore; sopra 1 GB il sito dice di caricare da GIANTS; nome duplicato rifiutato (nel browser e sul server); un solo file per volta; dialogo aperto fino all'esito con le due fasi (D-129); avanzamento ed errori mostrati; V-17 chiusa (inoltro entro 260 s, MB/s misurati, limite reale deciso, quote reali).
+  - Test: unitari con `@vercel/blob` e GIANTS finti; `formUpload` su un socket locale (byte, boundary, `Content-Length`, ordine dei campi); protezioni (`Origin`, Production, attesa solo su `upload-forward`); pulizia del Blob in `finally`; componenti del dialogo; prova reale con uno zip da 50-100 MB, poi uno più grande.
   - Dipende da: T-51, T-55 (T-52 è stato chiuso senza farlo, D-127: l'attesa con riletture del dialogo di T-52 è stata tolta e, se serve, si rifà qui)
   - 🔒 La prova reale scrive sul server: permesso di Andrea e di Davide (T-54). Le quote Blob Hobby si controllano dopo la prova.
 
