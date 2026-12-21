@@ -16,6 +16,7 @@ import { handleUpload, type HandleUploadBody } from '@vercel/blob/client';
 import type { ModsPage } from '../core/giants/parse-mods-page';
 import type { ModsActionResponse } from '../shared/api-types';
 import {
+  MOD_UPLOAD_BUDGET_SEC,
   MOD_UPLOAD_MAX_BYTES,
   isModActionAllowed,
   modActionRefusal,
@@ -42,7 +43,7 @@ const BLOB_TTL_DAYS = 1;
  * funzione Vercel Hobby (`maxDuration` in `vercel.json`); gli altri 40 s servono a rileggere la pagina Mod e a
  * cancellare il Blob (D-128).
  */
-export const UPLOAD_BUDGET_MS = 260_000;
+export const UPLOAD_BUDGET_MS = MOD_UPLOAD_BUDGET_SEC * 1000;
 /** Con meno tempo di questo l'invio non parte: un file lasciato a metà su GIANTS è peggio di un rifiuto. */
 const MIN_SEND_MS = 60_000;
 /** Dopo l'invio si rilegge la pagina Mod: subito e dopo queste attese (in ms), finché il file compare. */

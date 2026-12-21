@@ -77,6 +77,13 @@ export function modActionRefusal(state: ServerState): string {
  */
 export const MOD_UPLOAD_MAX_BYTES = 1024 ** 3;
 
+/**
+ * Secondi che l'inoltro dello zip a GIANTS può durare al massimo (D-128): la funzione del sito ne ha 300 e il resto
+ * serve a leggere il Blob, a rileggere l'elenco e a rispondere. Il server li usa come tempo, l'interfaccia li scrive
+ * accanto ai secondi trascorsi.
+ */
+export const MOD_UPLOAD_BUDGET_SEC = 260;
+
 const UUID = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
 // Il percorso del Blob: una cartella per ogni caricamento (l'UUID lo sceglie il browser), poi il nome dello zip
 const UPLOAD_PATHNAME = new RegExp(`^mod-upload/(${UUID})/([^/]+)$`);
