@@ -67,3 +67,12 @@ export function modActionRefusal(state: ServerState): string {
       return 'Il server non risponde: nessuna modifica alle mod.';
   }
 }
+
+// --- Zip dal sito (R-46, D-128) ----------------------------------------------------------------
+
+/**
+ * Peso massimo nominale di uno zip caricato dal sito: 1 GiB (D-110). Lo stesso numero lo usano il browser, prima di
+ * caricare, il token del Blob e l'inoltro. Il limite vero lo fissa una nuova decisione dopo V-17, quando si
+ * conosce la velocità verso GIANTS (260 s di tempo, servono almeno 3,9 MB/s per 1 GiB).
+ */
+export const MOD_UPLOAD_MAX_BYTES = 1024 ** 3;

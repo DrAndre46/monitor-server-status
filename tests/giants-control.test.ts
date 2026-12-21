@@ -16,17 +16,24 @@ import {
 } from 'vitest';
 import * as giantsControl from '../server/sources/giants-control';
 import {
+  GIANTS_UPLOAD_MAX_BYTES,
   GiantsControlError,
   MOD_COMMAND_TIMEOUT_MS,
+  MOD_UPLOAD_TIMEOUT_MS,
   activateMods,
   assertAllowedCommand,
+  assertAllowedUpload,
   deactivateMods,
   deleteMod,
   restartServer,
   startServer,
   stopServer,
+  uploadMod,
   type GiantsControlErrorReason,
+  type ModUpload,
+  type UploadRequest,
 } from '../server/sources/giants-control';
+import type { formUpload } from '../server/sources/form-fetch';
 import { GIANTS_TIMEOUT_MS, login, type OutgoingRequest } from '../server/sources/giants-web';
 
 const BASE = 'http://giants.example.test:8080';
@@ -184,17 +191,21 @@ function listFiles(dir: string): string[] {
 }
 
 describe('modulo: solo Ferma, Riavvia, Avvia e le azioni sulle mod', () => {
-  it('esporta solo i comandi della lista, il controllo puro, l’errore e il tempo delle mod', () => {
+  it('esporta solo i comandi della lista, i controlli puri, l’errore, i tempi e il limite dell’upload', () => {
     expect(Object.keys(giantsControl).sort()).toEqual([
+      'GIANTS_UPLOAD_MAX_BYTES',
       'GiantsControlError',
       'MOD_COMMAND_TIMEOUT_MS',
+      'MOD_UPLOAD_TIMEOUT_MS',
       'activateMods',
       'assertAllowedCommand',
+      'assertAllowedUpload',
       'deactivateMods',
       'deleteMod',
       'restartServer',
       'startServer',
       'stopServer',
+      'uploadMod',
     ]);
   });
 
@@ -867,4 +878,198 @@ describe('deleteMod', () => {
       expect(fetchMock).not.toHaveBeenCalled();
     },
   );
+});
+
+describe('assertAllowedUpload', () => {
+  const url = (path = '/mods.html?lang=en', base = BASE) => new URL(path, base);
+  const request = (overrides: Partial<UploadRequest> = {}): UploadRequest => ({
+    method: 'POST',
+    url: url(),
+    fileName: 'FS25_Uno.zip',
+    size: 1000,
+    ...overrides,
+  });
+
+  it('ammette solo POST /mods.html?lang=en con uno zip di nome e peso validi', () => {
+    expect(assertAllowedUpload(request(), BASE)).toBe('uploadMod');
+    expect(assertAllowedUpload(request({ size: 1 }), BASE)).toBe('uploadMod');
+    expect(assertAllowedUpload(request({ size: GIANTS_UPLOAD_MAX_BYTES }), BASE)).toBe('uploadMod');
+  });
+
+  it.each([
+    ['metodo GET', { method: 'GET' }],
+    ['metodo PUT', { method: 'PUT' }],
+    ['percorso della pagina iniziale', { url: url('/index.html?lang=en') }],
+    ['senza parametri', { url: url('/mods.html') }],
+    ['un parametro in più', { url: url('/mods.html?lang=en&x=1') }],
+    ['lingua diversa', { url: url('/mods.html?lang=it') }],
+    ['altra origine', { url: url('/mods.html?lang=en', 'http://altro.example.test:8080') }],
+    ['altra porta', { url: url('/mods.html?lang=en', 'http://giants.example.test:9090') }],
+    ['frammento', { url: url('/mods.html?lang=en#modUpload') }],
+    ['credenziali', { url: url('/mods.html?lang=en', 'http://u:p@giants.example.test:8080') }],
+    ['un DLC', { fileName: 'pdlc_extra.dlc' }],
+    ['un nome con la barra', { fileName: '../FS25_Uno.zip' }],
+    ['un nome con gli spazi', { fileName: 'FS25 Uno.zip' }],
+    ['un nome con le virgolette', { fileName: 'FS25"Uno.zip' }],
+    ['un nome vuoto', { fileName: '' }],
+    ['peso zero', { size: 0 }],
+    ['peso negativo', { size: -5 }],
+    ['peso con la virgola', { size: 10.5 }],
+    ['peso non numerico', { size: Number.NaN }],
+    ['peso oltre il limite di GIANTS', { size: GIANTS_UPLOAD_MAX_BYTES + 1 }],
+  ] as const)('rifiuta: %s', (_case, overrides) => {
+    try {
+      assertAllowedUpload(request(overrides), BASE);
+    } catch (error) {
+      expect(error).toBeInstanceOf(GiantsControlError);
+      expect((error as GiantsControlError).reason).toBe('FORBIDDEN_REQUEST');
+      return;
+    }
+    throw new Error('doveva rifiutare');
+  });
+
+  it('il corpo a campi di un upload non passa da assertAllowedCommand', () => {
+    const body = new URLSearchParams({ file_upload: 'Upload' });
+    expect(() => assertAllowedCommand({ method: 'POST', url: url(), body }, BASE)).toThrow(
+      GiantsControlError,
+    );
+  });
+});
+
+describe('uploadMod', () => {
+  const content = (): AsyncIterable<Uint8Array> =>
+    (async function* () {
+      await Promise.resolve();
+      yield new Uint8Array([1, 2, 3]);
+    })();
+  const zip = (overrides: Partial<ModUpload> = {}): ModUpload => ({
+    fileName: 'FS25_Uno.zip',
+    size: 3,
+    content: content(),
+    ...overrides,
+  });
+  type UploadMock = Mock<typeof formUpload>;
+  const fakeUpload = (impl: (...args: Parameters<typeof formUpload>) => Promise<Response>) =>
+    vi.fn<typeof formUpload>(impl);
+  const redirect = (): Response =>
+    new Response(null, {
+      status: 303,
+      headers: { Location: 'mods.html?lang=en&x-status=-2' },
+    });
+  const hanging = (): UploadMock =>
+    fakeUpload(
+      (_url, init) =>
+        new Promise((_resolve, reject) => {
+          init.signal?.addEventListener('abort', () => reject(init.signal?.reason));
+        }),
+    );
+
+  it('invia una sola POST /mods.html?lang=en con il file e il pulsante, con la sessione', async () => {
+    const session = await newSession();
+    const upload = fakeUpload(async () => redirect());
+    const file = zip();
+    const receipt = await uploadMod(CONFIG, session, file, { upload });
+
+    expect(upload).toHaveBeenCalledTimes(1);
+    const [url, init] = upload.mock.calls[0] ?? [];
+    expect(url?.href).toBe(`${BASE}/mods.html?lang=en`);
+    expect(init?.file).toEqual({
+      field: 'file',
+      fileName: 'FS25_Uno.zip',
+      contentType: 'application/zip',
+      size: 3,
+      content: file.content,
+    });
+    expect(init?.fields).toEqual([['file_upload', 'Upload']]);
+    const headers = init?.headers;
+    expect(headers?.get('Cookie')).toBe(`SessionID=${COOKIE_VALUE}`);
+    expect(headers?.get('Origin')).toBe(BASE);
+    expect(headers?.get('Referer')).toBe(`${BASE}/mods.html?lang=en`);
+    expect(receipt).toEqual({ status: 303, redirectPath: '/mods.html', xStatus: '-2' });
+  });
+
+  it('il tempo massimo è 260 s, meno dei 300 della funzione', () => {
+    expect(MOD_UPLOAD_TIMEOUT_MS).toBe(260_000);
+  });
+
+  it.each([
+    ['un DLC', { fileName: 'pdlc_extra.dlc' }],
+    ['un nome con la barra', { fileName: '../FS25_Uno.zip' }],
+    ['peso zero', { size: 0 }],
+    ['peso oltre il limite di GIANTS', { size: GIANTS_UPLOAD_MAX_BYTES + 1 }],
+  ])('con %s non invia nulla (FORBIDDEN_REQUEST)', async (_case, overrides) => {
+    const session = await newSession();
+    const upload = fakeUpload(async () => redirect());
+    const error = await expectControlError(
+      uploadMod(CONFIG, session, zip(overrides), { upload }),
+      'FORBIDDEN_REQUEST',
+    );
+    expect(error.command).toBeNull();
+    expect(upload).not.toHaveBeenCalled();
+  });
+
+  it('senza risposta entro il tempo dà TIMEOUT, ferma l’invio e non riprova', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    const session = await newSession();
+    const upload = hanging();
+    const pending = expectControlError(
+      uploadMod(CONFIG, session, zip(), { upload, timeoutMs: 5000 }),
+      'TIMEOUT',
+    );
+    await vi.advanceTimersByTimeAsync(5000);
+    const error = await pending;
+    expect(error.command).toBe('uploadMod');
+    expect(upload).toHaveBeenCalledTimes(1);
+    expect(upload.mock.calls[0]?.[1].signal?.aborted).toBe(true);
+  });
+
+  it.each([401, 403])('con lo stato %i la sessione è rifiutata (LOGIN_FAILED)', async (status) => {
+    const session = await newSession();
+    const upload = fakeUpload(async () => new Response('x', { status }));
+    await expectControlError(uploadMod(CONFIG, session, zip(), { upload }), 'LOGIN_FAILED');
+    expect(upload).toHaveBeenCalledTimes(1);
+  });
+
+  it('con uno stato 500 dà HTTP_STATUS e non riprova', async () => {
+    const session = await newSession();
+    const upload = fakeUpload(async () => new Response('x', { status: 500 }));
+    const error = await expectControlError(
+      uploadMod(CONFIG, session, zip(), { upload }),
+      'HTTP_STATUS',
+    );
+    expect(error.status).toBe(500);
+    expect(upload).toHaveBeenCalledTimes(1);
+  });
+
+  it('con un rimando verso un altro indirizzo dà REDIRECT e non lo segue', async () => {
+    const session = await newSession();
+    const upload = fakeUpload(
+      async () =>
+        new Response(null, { status: 302, headers: { Location: 'http://altro.example.test/' } }),
+    );
+    await expectControlError(uploadMod(CONFIG, session, zip(), { upload }), 'REDIRECT');
+    expect(upload).toHaveBeenCalledTimes(1);
+  });
+
+  it('con la pagina di accesso al posto della risposta la sessione è rifiutata', async () => {
+    const session = await newSession();
+    const upload = fakeUpload(async () => new Response(LOGIN_PAGE, { status: 200 }));
+    await expectControlError(uploadMod(CONFIG, session, zip(), { upload }), 'LOGIN_FAILED');
+  });
+
+  it('un errore di rete dà NETWORK con il solo codice, ferma il flusso e non riprova', async () => {
+    const session = await newSession();
+    const upload = fakeUpload(async () => {
+      throw new Error(`fallito su ${BASE} con ${COOKIE_VALUE}`, {
+        cause: Object.assign(new Error('x'), { code: 'ECONNRESET' }),
+      });
+    });
+    const error = await expectControlError(
+      uploadMod(CONFIG, session, zip(), { upload }),
+      'NETWORK',
+    );
+    expect(error.code).toBe('ECONNRESET');
+    expect(upload).toHaveBeenCalledTimes(1);
+    expect(upload.mock.calls[0]?.[1].signal?.aborted).toBe(true);
+  });
 });

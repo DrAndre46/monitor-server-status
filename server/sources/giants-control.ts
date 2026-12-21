@@ -1,5 +1,5 @@
-// Comandi di scrittura sull'interfaccia web GIANTS (T-49, T-50, T-51; R-44, R-45, P-03, P-04, P-12; D-108,
-// D-109, D-112; 02-design.md §6.5). È l'unico modulo che scrive sul server di gioco; la lettura sta in giants-web.ts.
+// Comandi di scrittura sull'interfaccia web GIANTS (T-49, T-50, T-51, T-53; R-44, R-45, R-46, P-03, P-04, P-12;
+// D-108, D-109, D-112, D-128; 02-design.md §6.5). È l'unico modulo che scrive sul server di gioco; la lettura sta in giants-web.ts.
 // Riusa il login di giants-web.ts (D-78): ogni comando riceve la sessione già aperta.
 // Solo le richieste di `COMMANDS` possono partire e ognuna passa da `assertAllowedCommand` prima di
 // aprire la connessione: non esiste una funzione generica «invia richiesta» (P-12). Qui non ci sono né
@@ -16,7 +16,7 @@ import {
 } from '../../core/giants/parse-home-page';
 import { MAX_MODS_PER_ACTION, MOD_FILE_PATTERN } from '../../shared/commands';
 import type { Config } from '../config';
-import { formFetch } from './form-fetch';
+import { formFetch, formUpload } from './form-fetch';
 import {
   GIANTS_TIMEOUT_MS,
   sessionCookieHeader,
@@ -45,7 +45,8 @@ export type ControlCommand =
   | 'activateMods'
   | 'deactivateMods'
   | 'deleteActiveMod'
-  | 'deleteInactiveMod';
+  | 'deleteInactiveMod'
+  | 'uploadMod';
 
 /**
  * Cosa ha risposto GIANTS al comando, solo per il log e per la verifica (D-117). Lo stato (303 a qualunque
@@ -87,6 +88,7 @@ const COMMAND_NAMES: readonly ControlCommand[] = [
   'deactivateMods',
   'deleteActiveMod',
   'deleteInactiveMod',
+  'uploadMod',
 ];
 
 /**
@@ -129,7 +131,20 @@ const COMMANDS: Readonly<Record<ControlCommand, CommandTemplate>> = {
   },
   deleteActiveMod: { method: 'POST', path: '/mods.html', query: { lang: 'en' }, fields: {} },
   deleteInactiveMod: { method: 'POST', path: '/mods.html', query: { lang: 'en' }, fields: {} },
+  // Upload di una mod (T-53, R-46): il form `modUpload` della pagina Mod, `multipart/form-data` con il campo
+  // `file` e il pulsante. Il corpo non è un form a campi: lo controlla `assertAllowedUpload`
+  uploadMod: {
+    method: 'POST',
+    path: '/mods.html',
+    query: { lang: 'en' },
+    fields: { file_upload: 'Upload' },
+  },
 };
+
+/** Il nome del campo del file nel form `modUpload` di GIANTS. */
+const UPLOAD_FILE_FIELD = 'file';
+/** Il limite della pagina GIANTS (3,5 GB, controllato anche dal suo JavaScript): oltre non si prova nemmeno. */
+export const GIANTS_UPLOAD_MAX_BYTES = 3_758_096_384;
 
 // Nome del campo che segna una mod: una casella per file (`modactivate_<file>=on`, come la manda Chrome per una
 // casella senza `value`); per Elimina il pulsante `deleteactive|deleteinactive` ha il file come valore
@@ -233,6 +248,9 @@ function bodyMatches(name: ControlCommand, body: URLSearchParams): boolean {
     case 'stopServer':
     case 'restartServer':
       return sameEntries(body, COMMANDS[name].fields);
+    case 'uploadMod':
+      // Un corpo a campi non è mai un upload: il corpo di un upload non passa da qui
+      return false;
   }
 }
 
@@ -265,6 +283,42 @@ export function assertAllowedCommand(
   );
   if (name === undefined) forbid("parametri dell'indirizzo o campi del corpo diversi");
   return name;
+}
+
+/** Una richiesta di upload da controllare: il corpo è il file a flusso, quindi si controllano nome e peso. */
+export interface UploadRequest {
+  readonly method: string;
+  readonly url: URL;
+  readonly fileName: string;
+  readonly size: number;
+}
+
+/**
+ * Controlla che un upload sia esattamente quello della lista chiusa (R-46, D-128): `POST /mods.html?lang=en`
+ * verso l'origine di GIANTS_BASE_URL, senza credenziali né frammento, un file `.zip` con un nome ammesso
+ * (`MOD_FILE_PATTERN`) e un peso intero tra 1 byte e il limite della pagina GIANTS. Funzione pura, non
+ * invia nulla; altrimenti lancia `FORBIDDEN_REQUEST`.
+ */
+export function assertAllowedUpload(request: UploadRequest, giantsBaseUrl: string): 'uploadMod' {
+  const { url } = request;
+  if (url.origin !== new URL(giantsBaseUrl).origin) forbid('origine diversa da GIANTS_BASE_URL');
+  if (url.username !== '' || url.password !== '' || url.hash !== '') {
+    forbid("credenziali o frammento nell'indirizzo");
+  }
+  const template = COMMANDS.uploadMod;
+  if (request.method !== template.method || url.pathname !== template.path) {
+    forbid('metodo o percorso fuori dalla lista');
+  }
+  if (!sameEntries(url.searchParams, template.query)) forbid("parametri dell'indirizzo diversi");
+  if (!MOD_FILE_PATTERN.test(request.fileName)) forbid('nome del file non ammesso');
+  if (
+    !Number.isSafeInteger(request.size) ||
+    request.size < 1 ||
+    request.size > GIANTS_UPLOAD_MAX_BYTES
+  ) {
+    forbid('peso del file non ammesso');
+  }
+  return 'uploadMod';
 }
 
 function forbid(detail: string): never {
@@ -312,6 +366,7 @@ const COMMAND_LABELS: Readonly<Record<ControlCommand, string>> = {
   deactivateMods: 'disattiva le mod',
   deleteActiveMod: 'elimina una mod attiva',
   deleteInactiveMod: 'elimina una mod non attiva',
+  uploadMod: 'carica una mod',
 };
 
 /** Errore tipizzato dei comandi: l'endpoint lo traduce in GIANTS_LOGIN_FAILED, TIMEOUT o COMMAND_FAILED. */
@@ -450,6 +505,74 @@ export function deleteMod(
   const name = active ? 'deleteActiveMod' : 'deleteInactiveMod';
   const body = new URLSearchParams([[DELETE_FIELD[name], file]]);
   return send(name, config, session, withModTimeout(deps), body);
+}
+
+/**
+ * Il tempo massimo di un upload: 260 s (D-128). La funzione Vercel dura al massimo 300 s e il resto serve a
+ * rileggere la pagina Mod e a cancellare il Blob.
+ */
+export const MOD_UPLOAD_TIMEOUT_MS = 260_000;
+
+/** Lo zip da caricare: nome, peso esatto e contenuto a flusso (dal Blob privato). */
+export interface ModUpload {
+  readonly fileName: string;
+  readonly size: number;
+  readonly content: AsyncIterable<Uint8Array>;
+}
+
+/** Dipendenze sostituibili nei test dell'upload. */
+export interface UploadDeps {
+  upload?: typeof formUpload;
+  timeoutMs?: number;
+}
+
+/**
+ * Carica uno zip nella cartella delle mod del server (R-46, D-128, T-53): il form `modUpload` della pagina
+ * Mod, un file per volta, con la sessione di `login`. Il contenuto passa a flusso, mai in memoria tutto
+ * insieme. Nome e peso li controlla `assertAllowedUpload` prima di aprire la connessione. Non si riprova mai
+ * da soli: lo stato HTTP non dice se GIANTS ha preso il file (risponde 303 a ogni POST, D-117), lo dice la
+ * pagina Mod riletta da chi chiama.
+ */
+export async function uploadMod(
+  config: Pick<Config, 'giantsBaseUrl'>,
+  session: GiantsSession,
+  file: ModUpload,
+  deps: UploadDeps = {},
+): Promise<CommandReceipt> {
+  const template = COMMANDS.uploadMod;
+  const url = new URL(template.path, config.giantsBaseUrl);
+  for (const [key, value] of Object.entries(template.query)) url.searchParams.append(key, value);
+  assertAllowedUpload(
+    { method: template.method, url, fileName: file.fileName, size: file.size },
+    config.giantsBaseUrl,
+  );
+
+  const doUpload = deps.upload ?? formUpload;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), deps.timeoutMs ?? MOD_UPLOAD_TIMEOUT_MS);
+  try {
+    // Gli header sono quelli di un form premuto in Chrome; `Content-Type` multipart lo scrive `formUpload`
+    const response = await doUpload(url, {
+      headers: formHeaders(url, sessionCookieHeader(session)),
+      file: {
+        field: UPLOAD_FILE_FIELD,
+        fileName: file.fileName,
+        contentType: 'application/zip',
+        size: file.size,
+        content: file.content,
+      },
+      fields: Object.entries(template.fields),
+      signal: controller.signal,
+    });
+    return await checkResponse(response, 'uploadMod', url);
+  } catch (error) {
+    const failure = toControlError(error, controller.signal, 'uploadMod');
+    // Si ferma anche la lettura del file: chi chiama ha già l'errore
+    controller.abort();
+    throw failure;
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 // Se chi chiama non ha scelto un tempo (i test lo scelgono) vale quello dei comandi sulle mod

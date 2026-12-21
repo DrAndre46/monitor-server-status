@@ -132,6 +132,36 @@ function newBoundary(): string {
   return `----WebKitFormBoundary${suffix}`;
 }
 
+/** Intestazione della parte del file e coda con i campi di testo e la chiusura, come le scrive Chrome. */
+function multipartFrame(
+  file: UploadFile,
+  fields: UploadInit['fields'],
+  boundary: string,
+): { head: Buffer; tail: Buffer } {
+  const head = Buffer.from(
+    `--${boundary}\r\nContent-Disposition: form-data; name="${file.field}"; filename="${file.fileName}"\r\n` +
+      `Content-Type: ${file.contentType}\r\n\r\n`,
+  );
+  const texts = fields.map(
+    ([name, value]) =>
+      `\r\n--${boundary}\r\nContent-Disposition: form-data; name="${name}"\r\n\r\n${value}`,
+  );
+  return { head, tail: Buffer.from(`${texts.join('')}\r\n--${boundary}--\r\n`) };
+}
+
+/** Il corpo a pezzi: intestazione, file (contando i byte) e coda; se i byte non sono quelli dichiarati, errore. */
+async function* multipartBody(file: UploadFile, frame: { head: Buffer; tail: Buffer }) {
+  yield frame.head;
+  let sent = 0;
+  for await (const chunk of file.content) {
+    sent += chunk.byteLength;
+    if (sent > file.size) throw new RangeError('Il file ha più byte del dichiarato');
+    yield Buffer.from(chunk.buffer, chunk.byteOffset, chunk.byteLength);
+  }
+  if (sent !== file.size) throw new RangeError('Il file ha meno byte del dichiarato');
+  yield frame.tail;
+}
+
 /**
  * Manda un `POST` `multipart/form-data` con un file e qualche campo di testo, come lo manda Chrome (stessa
  * forma delle parti, stessi nomi degli header, stesso ordine). Il file passa a flusso: in memoria c'è un
@@ -147,35 +177,12 @@ export async function formUpload(url: URL, init: UploadInit): Promise<Response> 
   if (!Number.isSafeInteger(file.size) || file.size < 0) throw new RangeError('Peso non valido');
 
   const boundary = newBoundary();
-  const head = Buffer.from(
-    `--${boundary}\r\nContent-Disposition: form-data; name="${file.field}"; filename="${file.fileName}"\r\n` +
-      `Content-Type: ${file.contentType}\r\n\r\n`,
-  );
-  const tail = Buffer.from(
-    fields
-      .map(
-        ([name, value]) =>
-          `\r\n--${boundary}\r\nContent-Disposition: form-data; name="${name}"\r\n\r\n${value}`,
-      )
-      .join('') + `\r\n--${boundary}--\r\n`,
-  );
+  const frame = multipartFrame(file, fields, boundary);
   const given = new Headers(init.headers);
   given.set('Content-Type', `multipart/form-data; boundary=${boundary}`);
-  const total = head.byteLength + file.size + tail.byteLength;
+  const total = frame.head.byteLength + file.size + frame.tail.byteLength;
   const headers = Object.fromEntries(chromeHeaders(url, given, total));
   const transport = url.protocol === 'https:' ? https : http;
-
-  async function* body(): AsyncGenerator<Buffer> {
-    yield head;
-    let sent = 0;
-    for await (const chunk of file.content) {
-      sent += chunk.byteLength;
-      if (sent > file.size) throw new RangeError('Il file ha più byte del dichiarato');
-      yield Buffer.from(chunk.buffer, chunk.byteOffset, chunk.byteLength);
-    }
-    if (sent !== file.size) throw new RangeError('Il file ha meno byte del dichiarato');
-    yield tail;
-  }
 
   return await new Promise<Response>((resolve, reject) => {
     const request = transport.request(
@@ -193,7 +200,7 @@ export async function formUpload(url: URL, init: UploadInit): Promise<Response> 
     request.on('error', reject);
     // `pipeline` chiude la richiesta a fine file, la interrompe se il flusso sbaglia e ferma il flusso se la
     // richiesta si chiude prima (GIANTS che risponde presto, un errore di rete)
-    pipeline(Readable.from(body(), { objectMode: false }), request, (error) => {
+    pipeline(Readable.from(multipartBody(file, frame), { objectMode: false }), request, (error) => {
       if (error) reject(error);
     });
   });
