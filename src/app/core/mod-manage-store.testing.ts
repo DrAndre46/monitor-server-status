@@ -1,7 +1,12 @@
 import { signal, type WritableSignal } from '@angular/core';
 import { vi, type Mock } from 'vitest';
 import type { InstalledMod } from '../../../shared/api-types';
-import { ModManageStore, type InstalledList, type ManageDialogState } from './mod-manage-store';
+import {
+  ModManageStore,
+  type InstalledList,
+  type ManageDialogState,
+  type UploadDialogState,
+} from './mod-manage-store';
 
 /**
  * ModManageStore finto per i test dei componenti: i signal si impostano a mano e i metodi sono spie, così
@@ -18,6 +23,9 @@ export interface FakeModManageStore {
   readonly toDeactivate: WritableSignal<readonly InstalledMod[]>;
   readonly dialog: WritableSignal<ManageDialogState | null>;
   readonly sending: WritableSignal<boolean>;
+  readonly upload: WritableSignal<UploadDialogState | null>;
+  readonly uploading: WritableSignal<boolean>;
+  readonly sendingSec: WritableSignal<number>;
   readonly cooldownSec: WritableSignal<number>;
   readonly open: Mock;
   readonly close: Mock;
@@ -27,6 +35,9 @@ export interface FakeModManageStore {
   readonly ask: Mock;
   readonly confirm: Mock;
   readonly dismiss: Mock;
+  readonly pickUpload: Mock;
+  readonly confirmUpload: Mock;
+  readonly dismissUpload: Mock;
 }
 
 export function fakeModManageStore(): FakeModManageStore {
@@ -41,6 +52,9 @@ export function fakeModManageStore(): FakeModManageStore {
     toDeactivate: signal<readonly InstalledMod[]>([]),
     dialog: signal<ManageDialogState | null>(null),
     sending: signal(false),
+    upload: signal<UploadDialogState | null>(null),
+    uploading: signal(false),
+    sendingSec: signal(0),
     cooldownSec: signal(0),
     open: vi.fn(),
     close: vi.fn(),
@@ -50,6 +64,9 @@ export function fakeModManageStore(): FakeModManageStore {
     ask: vi.fn(),
     confirm: vi.fn(),
     dismiss: vi.fn(),
+    pickUpload: vi.fn(),
+    confirmUpload: vi.fn(),
+    dismissUpload: vi.fn(),
   };
 }
 
