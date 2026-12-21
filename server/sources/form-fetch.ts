@@ -5,12 +5,15 @@
 // otteneva un `303` più corto di 12 byte di quello di Chrome (`&x-status=-2` in meno: nessun campo letto)
 // e la partita non si fermava. `node:http` manda i nomi come glieli si danno, quindi qui `Content-Length`,
 // `Host` e gli altri partono come nel browser.
+// `formUpload` fa lo stesso per l'upload di una mod (T-53, D-128): un form `multipart/form-data` con il file a
+// flusso, scritto come lo scrive Chrome, con il `Content-Length` calcolato prima di mandare il primo byte.
 // Solo trasporto: indirizzo, metodo e corpo li ha già controllati la lista chiusa di giants-control.ts (P-12).
 // Nessun log e nessun errore con dati ricevuti o inviati (P-04).
 
+import { randomBytes } from 'node:crypto';
 import http from 'node:http';
 import https from 'node:https';
-import { Readable } from 'node:stream';
+import { pipeline, Readable } from 'node:stream';
 import type { ReadableStream as NodeReadableStream } from 'node:stream/web';
 
 /** L'ordine con cui Chrome scrive gli header di un `POST` di un form; gli altri vanno in fondo. */
@@ -94,6 +97,105 @@ export async function formFetch(
     request.on('error', reject);
     // Intestazioni e corpo partono insieme in un solo invio, come fa il browser
     request.end(bodyText ?? undefined);
+  });
+}
+
+/** Il file di un upload: un campo `file` con il contenuto a flusso e il peso già noto. */
+export interface UploadFile {
+  /** Nome del campo del form (per GIANTS `file`). */
+  readonly field: string;
+  readonly fileName: string;
+  readonly contentType: string;
+  /** Byte del contenuto: servono al `Content-Length`, e il flusso deve darne esattamente quelli. */
+  readonly size: number;
+  readonly content: AsyncIterable<Uint8Array>;
+}
+
+export interface UploadInit {
+  /** Gli header di un POST di form (cookie, origine…); `Content-Type` lo scrive `formUpload`. */
+  readonly headers?: Headers;
+  readonly file: UploadFile;
+  /** I campi di testo dopo il file, nell'ordine del form (per GIANTS solo il pulsante `file_upload=Upload`). */
+  readonly fields: readonly (readonly [name: string, value: string])[];
+  readonly signal?: AbortSignal;
+}
+
+// Chrome: «----WebKitFormBoundary» e 16 caratteri casuali
+const BOUNDARY_ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
+// Questi caratteri chiuderebbero o spezzerebbero l'intestazione di una parte: i nomi che li hanno non partono
+const UNSAFE_PART_TEXT = /["\r\n]/;
+
+function newBoundary(): string {
+  let suffix = '';
+  for (const byte of randomBytes(16))
+    suffix += BOUNDARY_ALPHABET.charAt(byte % BOUNDARY_ALPHABET.length);
+  return `----WebKitFormBoundary${suffix}`;
+}
+
+/**
+ * Manda un `POST` `multipart/form-data` con un file e qualche campo di testo, come lo manda Chrome (stessa
+ * forma delle parti, stessi nomi degli header, stesso ordine). Il file passa a flusso: in memoria c'è un
+ * pezzo alla volta e la scrittura rallenta se GIANTS legge piano. Il corpo ha la lunghezza di
+ * `size` più le intestazioni delle parti, quindi `Content-Length` è noto subito. Se il flusso dà più o
+ * meno byte di `size` la richiesta si interrompe con un errore. Non segue i reindirizzamenti (D-76);
+ * il segnale annulla la richiesta.
+ */
+export async function formUpload(url: URL, init: UploadInit): Promise<Response> {
+  const { file, fields } = init;
+  const texts = [file.field, file.fileName, file.contentType, ...fields.flat()];
+  if (texts.some((text) => UNSAFE_PART_TEXT.test(text))) throw new TypeError('Testo non ammesso');
+  if (!Number.isSafeInteger(file.size) || file.size < 0) throw new RangeError('Peso non valido');
+
+  const boundary = newBoundary();
+  const head = Buffer.from(
+    `--${boundary}\r\nContent-Disposition: form-data; name="${file.field}"; filename="${file.fileName}"\r\n` +
+      `Content-Type: ${file.contentType}\r\n\r\n`,
+  );
+  const tail = Buffer.from(
+    fields
+      .map(
+        ([name, value]) =>
+          `\r\n--${boundary}\r\nContent-Disposition: form-data; name="${name}"\r\n\r\n${value}`,
+      )
+      .join('') + `\r\n--${boundary}--\r\n`,
+  );
+  const given = new Headers(init.headers);
+  given.set('Content-Type', `multipart/form-data; boundary=${boundary}`);
+  const total = head.byteLength + file.size + tail.byteLength;
+  const headers = Object.fromEntries(chromeHeaders(url, given, total));
+  const transport = url.protocol === 'https:' ? https : http;
+
+  async function* body(): AsyncGenerator<Buffer> {
+    yield head;
+    let sent = 0;
+    for await (const chunk of file.content) {
+      sent += chunk.byteLength;
+      if (sent > file.size) throw new RangeError('Il file ha più byte del dichiarato');
+      yield Buffer.from(chunk.buffer, chunk.byteOffset, chunk.byteLength);
+    }
+    if (sent !== file.size) throw new RangeError('Il file ha meno byte del dichiarato');
+    yield tail;
+  }
+
+  return await new Promise<Response>((resolve, reject) => {
+    const request = transport.request(
+      url,
+      {
+        method: 'POST',
+        headers,
+        agent: false,
+        ...(init.signal ? { signal: init.signal } : {}),
+      },
+      (message) => {
+        resolve(toResponse(message));
+      },
+    );
+    request.on('error', reject);
+    // `pipeline` chiude la richiesta a fine file, la interrompe se il flusso sbaglia e ferma il flusso se la
+    // richiesta si chiude prima (GIANTS che risponde presto, un errore di rete)
+    pipeline(Readable.from(body(), { objectMode: false }), request, (error) => {
+      if (error) reject(error);
+    });
   });
 }
 
