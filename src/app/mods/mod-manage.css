@@ -4,6 +4,23 @@
   min-width: 0;
 }
 
+/* «Carica zip» e «Fine» vicini; le cifre della stessa larghezza, e niente a capo, per i secondi dell'attesa */
+.head-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.head-actions .btn {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* Il selettore dei file non si vede e non si raggiunge: lo apre il pulsante */
+.zip-input {
+  display: none;
+}
+
 .read-at {
   display: block;
   color: var(--text-muted);

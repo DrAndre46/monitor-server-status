@@ -1,5 +1,5 @@
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { InstalledMod } from '../../../shared/api-types';
 import type { InstalledList } from '../core/mod-manage-store';
 import {
@@ -357,6 +357,115 @@ describe('ModManage', () => {
       expect(isOff(barButton(fixture, 'Attiva'))).toBe(false);
       expect(isOff(trash(items(fixture)[2] as HTMLElement))).toBe(false);
       expect(root(fixture).querySelector('.note')).toBeNull();
+    });
+  });
+
+  describe('Carica zip (D-129)', () => {
+    beforeEach(() => store.list.set(list()));
+
+    const upload = (fixture: ComponentFixture<ModManage>): HTMLButtonElement => {
+      const found = Array.from(
+        root(fixture).querySelectorAll<HTMLButtonElement>('.head-actions button'),
+      ).find((button) => text(button).startsWith('Carica zip'));
+      if (found === undefined) throw new Error('pulsante «Carica zip» mancante');
+      return found;
+    };
+    const fileInput = (fixture: ComponentFixture<ModManage>): HTMLInputElement =>
+      root(fixture).querySelector('input[type="file"]') as HTMLInputElement;
+
+    // Il selettore del browser non si apre in jsdom: si guarda solo se il pulsante lo chiede
+    function spyOnPicker(fixture: ComponentFixture<ModManage>): ReturnType<typeof vi.spyOn> {
+      return vi.spyOn(fileInput(fixture), 'click').mockImplementation(() => undefined);
+    }
+
+    function choose(fixture: ComponentFixture<ModManage>, files: File[]): void {
+      const input = fileInput(fixture);
+      Object.defineProperty(input, 'files', {
+        configurable: true,
+        value: { length: files.length, item: (index: number) => files[index] ?? null },
+      });
+      input.dispatchEvent(new Event('change'));
+    }
+
+    it('sta nell’intestazione accanto a «Fine», con l’icona, ed è acceso quando si può', async () => {
+      const fixture = await render();
+
+      const labels = Array.from(root(fixture).querySelectorAll('.head-actions button')).map(text);
+      expect(labels).toEqual(['Carica zip', 'Fine']);
+      expect(upload(fixture).querySelector('svg')?.getAttribute('data-icon')).toBe('upload');
+      expect(isOff(upload(fixture))).toBe(false);
+    });
+
+    it('il selettore prende un solo zip: niente «multiple» e solo .zip', async () => {
+      const fixture = await render();
+
+      const input = fileInput(fixture);
+      expect(input.multiple).toBe(false);
+      expect(input.accept).toBe('.zip,application/zip');
+    });
+
+    it('il clic apre il selettore dei file', async () => {
+      const fixture = await render();
+      const picker = spyOnPicker(fixture);
+      upload(fixture).click();
+
+      expect(picker).toHaveBeenCalledOnce();
+    });
+
+    it('con la partita non ferma è spento e non apre il selettore', async () => {
+      const fixture = await render({
+        kind: 'blocked',
+        text: 'Le mod si cambiano a partita ferma: ferma prima la partita.',
+      });
+      const picker = spyOnPicker(fixture);
+
+      expect(isOff(upload(fixture))).toBe(true);
+      upload(fixture).click();
+      expect(picker).not.toHaveBeenCalled();
+    });
+
+    it('durante l’attesa di 60 s mostra i secondi e non apre il selettore', async () => {
+      store.cooldownSec.set(41);
+      const fixture = await render();
+      const picker = spyOnPicker(fixture);
+
+      expect(text(upload(fixture))).toBe('Carica zip · 41 s');
+      expect(isOff(upload(fixture))).toBe(true);
+      upload(fixture).click();
+      expect(picker).not.toHaveBeenCalled();
+    });
+
+    it('mentre l’elenco si rilegge è spento', async () => {
+      store.loading.set(true);
+      const fixture = await render();
+      const picker = spyOnPicker(fixture);
+
+      expect(isOff(upload(fixture))).toBe(true);
+      upload(fixture).click();
+      expect(picker).not.toHaveBeenCalled();
+    });
+
+    it('il file scelto passa allo store, e il selettore si azzera per poterlo riscegliere', async () => {
+      const fixture = await render();
+      const file = new File(['PK'], 'FS25_New.zip', { type: 'application/zip' });
+      choose(fixture, [file]);
+
+      expect(store.pickUpload).toHaveBeenCalledOnce();
+      expect(store.pickUpload).toHaveBeenCalledWith(file);
+      expect(fileInput(fixture).value).toBe('');
+    });
+
+    it('un selettore chiuso senza scegliere non fa nulla', async () => {
+      const fixture = await render();
+      choose(fixture, []);
+
+      expect(store.pickUpload).not.toHaveBeenCalled();
+    });
+
+    it('contiene il dialogo del caricamento, che sa se la partita è ferma', async () => {
+      const fixture = await render();
+
+      expect(root(fixture).querySelector('app-mod-upload-dialog')).not.toBeNull();
     });
   });
 

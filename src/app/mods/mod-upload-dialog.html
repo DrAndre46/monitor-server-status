@@ -1,0 +1,118 @@
+<!-- Proposta A (D-129): dialogo centrato, come quello delle altre azioni sulle mod. Resta aperto fino all'esito: conferma → caricato sul sito → invio a GIANTS → fatto o errore -->
+<dialog
+  #dialog
+  class="dialog"
+  tabindex="-1"
+  aria-labelledby="mod-upload-dialog-title"
+  aria-describedby="mod-upload-dialog-body"
+  (cancel)="onCancel($event)"
+>
+  @if (view(); as current) { @if (state(); as upload) {
+  <div class="head" [class.ok]="current.tone === 'ok'">
+    <app-icon [name]="current.icon" />
+    <h2 id="mod-upload-dialog-title" class="title">{{ current.title }}</h2>
+  </div>
+
+  <!-- Le percentuali e i secondi cambiano di continuo: sono nascosti agli screen reader, che sentono solo i cambi di schermata -->
+  <div id="mod-upload-dialog-body" class="body" aria-live="polite">
+    @switch (current.phase) { @case ('confirm') {
+    <div class="file">
+      <span class="file-name">{{ upload.fileName }}</span>
+      <span class="file-meta">{{ size() }} · scelto dal tuo computer</span>
+    </div>
+    <ul class="checks" aria-label="Controlli prima di caricare">
+      @for (check of checks(); track check.id) {
+      <li class="check" [class.bad]="!check.ok">
+        <app-icon [name]="check.ok ? 'check' : 'alert'" />
+        <span>{{ check.text }}</span>
+      </li>
+      }
+    </ul>
+    <p class="muted">
+      La mod resta non attiva finché non la attivi da Gestisci. Un file per volta.
+    </p>
+    } @case ('uploading') {
+    <ol class="steps">
+      <li class="step">
+        <div class="step-head">
+          <span class="step-name">1 · Caricato sul sito</span>
+          <span class="step-value" aria-hidden="true">{{ upload.percent }}%</span>
+        </div>
+        <progress
+          class="meter"
+          max="100"
+          [value]="upload.percent"
+          aria-label="Caricamento sul sito"
+        ></progress>
+      </li>
+      <li class="step waiting">
+        <div class="step-head">
+          <span class="step-name">2 · Invio a GIANTS</span>
+          <span class="step-value">In attesa</span>
+        </div>
+      </li>
+    </ol>
+    <p class="muted">Tieni aperta la pagina fino alla fine.</p>
+    } @case ('sending') {
+    <ol class="steps">
+      <li class="step">
+        <div class="step-head done">
+          <app-icon name="check" />
+          <span class="step-name">1 · Caricato sul sito</span>
+          <span class="step-value">{{ uploaded() }}</span>
+        </div>
+      </li>
+      <li class="step">
+        <div class="step-head">
+          <span class="step-name">2 · Invio a GIANTS</span>
+          <span class="step-value" aria-hidden="true">
+            {{ sendingSec() }} s su {{ budgetSec }} s al massimo
+          </span>
+        </div>
+        <div class="meter busy" role="progressbar" aria-label="Invio a GIANTS"></div>
+      </li>
+    </ol>
+    <p class="progress">
+      <span class="spinner" aria-hidden="true"></span>Sto inviando lo zip a GIANTS…
+    </p>
+    <p class="muted">
+      Tieni aperta la pagina. Se si interrompe, aggiorna l’elenco: potrebbe essere arrivato.
+    </p>
+    } @case ('done') {
+    <p>
+      <span class="strong">{{ upload.fileName }}</span> è sul server e non è attiva. L’elenco è
+      stato riletto da GIANTS: attivala da Gestisci quando vuoi.
+    </p>
+    } @case ('failed') {
+    <p>{{ upload.message }}</p>
+    @if (upload.notSent) {
+    <p class="muted">Nessun file è arrivato a GIANTS.</p>
+    } @else {
+    <p class="muted">
+      Guarda l’elenco: se il file c’è ed è incompleto, eliminalo da Gestisci prima di riprovare.
+    </p>
+    } @if (cooldownSec() > 0) {
+    <p class="muted" aria-live="off">
+      Non riprovo da solo: potrai riprovare tra {{ cooldownSec() }} secondi.
+    </p>
+    } } }
+  </div>
+
+  @if (current.phase === 'confirm') {
+  <div class="actions">
+    <button class="btn text" type="button" data-autofocus (click)="close()">Annulla</button>
+    <button
+      class="btn btn-primary"
+      type="button"
+      [attr.aria-disabled]="blocked() ? 'true' : null"
+      (click)="confirm()"
+    >
+      Carica
+    </button>
+  </div>
+  } @else if (current.phase === 'done' || current.phase === 'failed') {
+  <div class="actions">
+    <button class="btn btn-primary" type="button" data-autofocus (click)="close()">Chiudi</button>
+  </div>
+  } } }
+</dialog>

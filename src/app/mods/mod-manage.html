@@ -8,7 +8,26 @@
     </button>
   </span>
   }
-  <button panel-actions type="button" class="btn" (click)="finish()">Fine</button>
+  <!-- Proposta A (D-129): «Carica zip» accanto a «Fine»; il selettore prende un solo .zip e si azzera a ogni scelta -->
+  <div panel-actions class="head-actions">
+    <button
+      type="button"
+      class="btn"
+      [attr.aria-disabled]="actionsEnabled() ? null : 'true'"
+      (click)="chooseZip(zipInput)"
+    >
+      <app-icon name="upload" />
+      <span>{{ uploadLabel() }}</span>
+    </button>
+    <button type="button" class="btn" (click)="finish()">Fine</button>
+  </div>
+  <input
+    #zipInput
+    class="zip-input"
+    type="file"
+    accept=".zip,application/zip"
+    (change)="onZipChosen(zipInput)"
+  />
 
   @if (error(); as text) {
   <div class="error">
@@ -145,3 +164,4 @@
 </app-panel>
 
 <app-mod-manage-dialog [stopped]="availability().kind === 'ready'" />
+<app-mod-upload-dialog [stopped]="availability().kind === 'ready'" />

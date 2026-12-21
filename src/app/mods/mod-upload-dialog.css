@@ -1,0 +1,276 @@
+/* Il dialogo nativo sta fuori dal flusso (showModal): l'host non occupa spazio */
+:host {
+  display: block;
+}
+
+/* Stesso dialogo dei comandi del server: centrato, con il velo scuro dietro */
+.dialog {
+  width: min(28rem, calc(100% - 2 * var(--space-4)));
+  max-height: calc(100% - 2 * var(--space-4));
+  margin: auto;
+  padding: var(--space-5);
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface-raised);
+  color: var(--text);
+}
+
+.dialog::backdrop {
+  background: var(--scrim);
+  opacity: 0.62;
+}
+
+.dialog:focus {
+  outline: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .dialog[open] {
+    animation: appear var(--motion-medium2) var(--ease-emphasized-decelerate) both;
+  }
+}
+
+@keyframes appear {
+  from {
+    opacity: 0;
+    transform: scale(0.94);
+  }
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  color: var(--status-unreachable);
+}
+
+.head.ok {
+  color: var(--accent);
+}
+
+.title {
+  color: var(--text);
+  font: var(--type-section-title);
+}
+
+.body {
+  display: grid;
+  gap: var(--space-3);
+  margin-top: var(--space-4);
+  overflow-wrap: anywhere;
+}
+
+.muted {
+  color: var(--text-muted);
+  font: var(--type-support);
+}
+
+/* Le mod dell'azione, al massimo 5: titolo e nome tecnico */
+.progress {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  margin-top: var(--space-5);
+}
+
+.btn.text {
+  border-color: transparent;
+}
+
+/* Stessa forma dell'indicatore di caricamento dei comandi del server, che qui gira soltanto */
+.spinner {
+  flex: none;
+  width: 1.25rem;
+  height: 1.25rem;
+  background: var(--accent);
+  clip-path: polygon(
+    50% 0%,
+    59% 15%,
+    68% 18%,
+    85% 15%,
+    82% 32%,
+    85% 41%,
+    100% 50%,
+    85% 59%,
+    82% 68%,
+    85% 85%,
+    68% 82%,
+    59% 85%,
+    50% 100%,
+    41% 85%,
+    32% 82%,
+    15% 85%,
+    18% 68%,
+    15% 59%,
+    0% 50%,
+    15% 41%,
+    18% 32%,
+    15% 15%,
+    32% 18%,
+    41% 15%
+  );
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .spinner {
+    animation: spin 2.4s linear infinite;
+  }
+}
+
+@keyframes spin {
+  to {
+    rotate: 360deg;
+  }
+}
+
+.strong {
+  font: var(--type-item);
+}
+
+/* Il file scelto: nome (anche lungo, va a capo) e peso */
+.file {
+  display: grid;
+  gap: 0;
+  padding: var(--space-3);
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+}
+
+.file-name {
+  font: var(--type-item);
+}
+
+.file-meta {
+  color: var(--text-muted);
+  font: var(--type-support);
+}
+
+/* I tre controlli: icona e testo, il colore non è l'unico indicatore (P-08) */
+.checks {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.check {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+}
+
+.check app-icon {
+  flex: none;
+  margin-top: 0.125rem;
+  color: var(--accent);
+}
+
+.check.bad app-icon {
+  color: var(--status-unreachable);
+}
+
+/* I due passi: nome a sinistra, valore a destra, sotto la barra */
+.steps {
+  display: grid;
+  gap: var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.step {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.step.waiting {
+  color: var(--text-muted);
+}
+
+.step-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-1) var(--space-3);
+}
+
+.step-head.done {
+  align-items: center;
+  justify-content: flex-start;
+  color: var(--accent);
+}
+
+.step-head.done .step-value {
+  margin-left: auto;
+}
+
+.step-name {
+  font: var(--type-item);
+}
+
+.step-head.done .step-name {
+  color: var(--text);
+}
+
+.step-value {
+  color: var(--text-muted);
+  font: var(--type-support);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Barra della fase 1: la percentuale vera. Si riempie con l'accento, su una pista di colore neutro */
+.meter {
+  display: block;
+  width: 100%;
+  height: 0.5rem;
+  overflow: hidden;
+  appearance: none;
+  background: var(--border);
+  border: 0;
+  border-radius: var(--radius-sm);
+}
+
+.meter::-webkit-progress-bar {
+  background: var(--border);
+}
+
+.meter::-webkit-progress-value {
+  background: var(--accent);
+}
+
+.meter::-moz-progress-bar {
+  background: var(--accent);
+}
+
+/* Barra della fase 2: senza percentuale, perché non si sa a che punto è l'invio. Righe che scorrono */
+.meter.busy {
+  background: repeating-linear-gradient(
+    -45deg,
+    var(--accent) 0 0.5rem,
+    var(--secondary-container) 0.5rem 1rem
+  );
+  /* Lato 2 rem / √2: la diagonale contiene due periodi interi, così le righe si ripetono senza giunture */
+  background-size: 1.414rem 1.414rem;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .meter.busy {
+    animation: slide 1.2s linear infinite;
+  }
+}
+
+@keyframes slide {
+  to {
+    background-position-x: 1.414rem;
+  }
+}

@@ -14,6 +14,7 @@ import {
   type ManageRow,
 } from './mod-manage-view';
 import { ModManageDialog } from './mod-manage-dialog';
+import { ModUploadDialog } from './mod-upload-dialog';
 import { searchRows } from './mod-view';
 
 const FILTERS: readonly { readonly id: ManageFilter; readonly label: string }[] = [
@@ -36,11 +37,12 @@ const SAVEGAME_UNKNOWN =
  * «Gestisci» dell'elenco delle mod (R-45, D-109, D-119; 02-design.md §6.5, scelte 1B 2A): la stessa lista, ma
  * letta da GIANTS, con le caselle per attivare e disattivare fino a 5 mod per volta e il cestino per eliminarne
  * una. Le mod richieste da altre mod attive hanno il lucchetto e nessuna azione: GIANTS non le lascia toccare.
- * Le azioni partono dal dialogo di conferma (ModManageDialog); qui non si invia nulla.
+ * Le azioni partono dal dialogo di conferma (ModManageDialog); qui non si invia nulla. «Carica zip» (R-46, D-129)
+ * sta accanto a «Fine»: sceglie un solo file e apre il suo dialogo (ModUploadDialog), con le stesse condizioni.
  */
 @Component({
   selector: 'app-mod-manage',
-  imports: [FilterChips, Icon, ModManageDialog, Panel, SearchField],
+  imports: [FilterChips, Icon, ModManageDialog, ModUploadDialog, Panel, SearchField],
   templateUrl: './mod-manage.html',
   styleUrl: './mod-manage.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -134,6 +136,12 @@ export class ModManage {
     return seconds > 0 ? `${name} (${count}) · ${seconds} s` : `${name} (${count})`;
   }
 
+  /** «Carica zip», con l'attesa dei 60 s scritta nel pulsante come per Attiva e Disattiva (la larghezza non cambia). */
+  protected readonly uploadLabel = computed(() => {
+    const seconds = this.cooldownSec();
+    return seconds > 0 ? `Carica zip · ${seconds} s` : 'Carica zip';
+  });
+
   protected isSelected(row: ManageRow): boolean {
     return this.selectedSet().has(row.mod.file);
   }
@@ -158,6 +166,18 @@ export class ModManage {
   // Una mod richiesta da altre non si elimina: il cestino è spento e il clic non fa nulla
   protected askDelete(row: ManageRow): void {
     if (!row.needed) this.ask('delete', row.mod.file);
+  }
+
+  /** Il pulsante apre il selettore dei file, ma solo se il caricamento è possibile ora: spento = nessun selettore. */
+  protected chooseZip(input: HTMLInputElement): void {
+    if (this.actionsEnabled()) input.click();
+  }
+
+  /** Un solo file: lo store apre il dialogo con i controlli. Il selettore si azzera, così lo stesso file si può riscegliere. */
+  protected onZipChosen(input: HTMLInputElement): void {
+    const file = input.files?.item(0) ?? null;
+    input.value = '';
+    if (file !== null) this.store.pickUpload(file);
   }
 
   protected reload(): void {
