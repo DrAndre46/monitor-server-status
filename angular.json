@@ -19,7 +19,13 @@
             "browser": "src/main.ts",
             "tsConfig": "tsconfig.app.json",
             "assets": [{ "glob": "**/*", "input": "public" }],
-            "styles": ["src/styles/base.css"]
+            "styles": ["src/styles/base.css"],
+            "allowedCommonJsDependencies": [
+              "@vercel/oidc",
+              "async-retry",
+              "is-buffer",
+              "throttleit"
+            ]
           },
           "configurations": {
             "production": {
