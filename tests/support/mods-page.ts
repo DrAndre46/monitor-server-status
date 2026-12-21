@@ -45,3 +45,11 @@ export function setOnline(html: string): string {
     'status-indicator online"><span>ONLINE',
   );
 }
+
+/** Aggiunge una mod non attiva con il nome `file`, come la pagina dopo un upload (la riga è quella di Silver). */
+export function addMod(html: string, file: string): string {
+  const pieces = splitRows(html);
+  const silver = pieces.findIndex((piece) => piece.includes('title="FS25_ExampleSilver.zip"'));
+  const copy = (pieces[silver] ?? '').replaceAll('FS25_ExampleSilver.zip', file);
+  return [...pieces.slice(0, silver + 1), copy, ...pieces.slice(silver + 1)].join(ROW_START);
+}

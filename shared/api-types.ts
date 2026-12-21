@@ -21,6 +21,7 @@ export interface ApiError {
     | 'STATE_CONFLICT' // comando incoerente con lo stato riletto dal server (R-44)
     | 'COMMAND_FAILED' // GIANTS non ha confermato il comando (R-44)
     | 'INVALID_REQUEST' // corpo della richiesta mancante o fuori forma (R-45)
+    | 'UPLOAD_NOT_CONFIGURED' // manca BLOB_READ_WRITE_TOKEN: i caricamenti non partono (R-46, D-128)
     | 'INTERNAL';
   message: string; // in italiano, senza dati sensibili [R-05]
   retryAfterSec?: number;

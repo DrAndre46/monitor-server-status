@@ -76,3 +76,22 @@ export function modActionRefusal(state: ServerState): string {
  * conosce la velocità verso GIANTS (260 s di tempo, servono almeno 3,9 MB/s per 1 GiB).
  */
 export const MOD_UPLOAD_MAX_BYTES = 1024 ** 3;
+
+const UUID = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
+// Il percorso del Blob: una cartella per ogni caricamento (l'UUID lo sceglie il browser), poi il nome dello zip
+const UPLOAD_PATHNAME = new RegExp(`^mod-upload/(${UUID})/([^/]+)$`);
+
+/** Il percorso con cui il browser carica lo zip sul Blob privato: `mod-upload/<uuid>/<nome>.zip` (D-128). */
+export function modUploadPathname(id: string, fileName: string): string {
+  return `mod-upload/${id}/${fileName}`;
+}
+
+/**
+ * Il nome dello zip se `pathname` ha la forma di `modUploadPathname` con un UUID e un nome ammesso
+ * (`MOD_FILE_PATTERN`); altrimenti `null`. Lo usano il token e l'inoltro: un percorso diverso non si tocca mai.
+ */
+export function modUploadFileName(pathname: unknown): string | null {
+  if (typeof pathname !== 'string') return null;
+  const fileName = UPLOAD_PATHNAME.exec(pathname)?.[2];
+  return fileName !== undefined && MOD_FILE_PATTERN.test(fileName) ? fileName : null;
+}

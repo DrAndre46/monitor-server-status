@@ -13,6 +13,7 @@ interface HeaderRule {
 const root = new URL('../', import.meta.url);
 const vercel = JSON.parse(readFileSync(fileURLToPath(new URL('vercel.json', root)), 'utf8')) as {
   headers?: HeaderRule[];
+  functions?: Record<string, { maxDuration?: number }>;
 };
 const angular = JSON.parse(readFileSync(fileURLToPath(new URL('angular.json', root)), 'utf8')) as {
   projects: Record<
@@ -69,13 +70,11 @@ describe('vercel.json: header delle pagine statiche', () => {
 describe('vercel.json: Content-Security-Policy', () => {
   const csp = directives(headerValue('/', 'Content-Security-Policy') ?? '');
 
-  it("parte da default-src 'self' e non ammette indirizzi esterni", () => {
+  it("parte da default-src 'self' e ammette un solo indirizzo esterno: l'API del Blob in connect-src (D-128)", () => {
     expect(csp.get('default-src')).toEqual(["'self'"]);
     for (const [name, values] of csp) {
-      expect(
-        values.filter((v) => /^(https?:|\*|wss?:)/.test(v)),
-        name,
-      ).toEqual([]);
+      const external = values.filter((v) => /^(https?:|\*|wss?:)/.test(v));
+      expect(external, name).toEqual(name === 'connect-src' ? ['https://vercel.com'] : []);
     }
   });
 
@@ -96,7 +95,7 @@ describe('vercel.json: Content-Security-Policy', () => {
 
   it('immagini dal sito e da data:, richieste solo al sito', () => {
     expect(csp.get('img-src')).toEqual(["'self'", 'data:']);
-    expect(csp.get('connect-src')).toEqual(["'self'"]);
+    expect(csp.get('connect-src')).toEqual(["'self'", 'https://vercel.com']);
   });
 
   it('chiude object, base, moduli e incorniciamento, che non ereditano da default-src', () => {
@@ -104,6 +103,12 @@ describe('vercel.json: Content-Security-Policy', () => {
     expect(csp.get('base-uri')).toEqual(["'self'"]);
     expect(csp.get('form-action')).toEqual(["'self'"]);
     expect(csp.get('frame-ancestors')).toEqual(["'none'"]);
+  });
+});
+
+describe('vercel.json: durata delle funzioni', () => {
+  it("l'unica funzione delle mod ha 300 s, il massimo di Hobby, per l'inoltro dello zip (D-128)", () => {
+    expect(vercel.functions).toEqual({ 'api/mods/[action].ts': { maxDuration: 300 } });
   });
 });
 

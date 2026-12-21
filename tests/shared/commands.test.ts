@@ -4,10 +4,13 @@ import type { ServerState } from '../../shared/api-types';
 import {
   MAX_MODS_PER_ACTION,
   MOD_FILE_PATTERN,
+  MOD_UPLOAD_MAX_BYTES,
   commandRefusal,
   isCommandAllowed,
   isModActionAllowed,
   modActionRefusal,
+  modUploadFileName,
+  modUploadPathname,
   type ServerCommand,
 } from '../../shared/commands';
 
@@ -90,5 +93,37 @@ describe('azioni sulle mod (R-45, D-109)', () => {
     'FS25_è.zip',
   ])('«%s» non è un nome di mod valido', (name) => {
     expect(MOD_FILE_PATTERN.test(name)).toBe(false);
+  });
+});
+
+describe('percorso del Blob per lo zip (T-53, D-128)', () => {
+  const id = '0b3e5d3a-6a7f-4a0e-9d44-5b8f7f1d2c11';
+
+  it('il limite nominale è 1 GiB', () => {
+    expect(MOD_UPLOAD_MAX_BYTES).toBe(1_073_741_824);
+  });
+
+  it('un percorso fatto da `modUploadPathname` rende il nome del file', () => {
+    expect(modUploadPathname(id, 'FS25_Uno.zip')).toBe(`mod-upload/${id}/FS25_Uno.zip`);
+    expect(modUploadFileName(modUploadPathname(id, 'FS25_Uno.zip'))).toBe('FS25_Uno.zip');
+  });
+
+  it.each([
+    ['non testo', 5],
+    ['non testo (null)', null],
+    ['vuoto', ''],
+    ['senza cartella', 'FS25_Uno.zip'],
+    ['senza UUID', 'mod-upload/FS25_Uno.zip'],
+    ['UUID in maiuscolo', `mod-upload/${id.toUpperCase()}/FS25_Uno.zip`],
+    ['UUID troppo corto', `mod-upload/${id.slice(1)}/FS25_Uno.zip`],
+    ['altra cartella', `altro/${id}/FS25_Uno.zip`],
+    ['cartella con prefisso', `x-mod-upload/${id}/FS25_Uno.zip`],
+    ['sottocartella in più', `mod-upload/${id}/a/FS25_Uno.zip`],
+    ['un DLC', `mod-upload/${id}/pdlc_extra.dlc`],
+    ['nome con spazi', `mod-upload/${id}/FS25 Uno.zip`],
+    ['nome che sale', `mod-upload/${id}/../FS25_Uno.zip`],
+    ['a capo in fondo', `mod-upload/${id}/FS25_Uno.zip\n`],
+  ])('%s non è un percorso ammesso', (_case, pathname) => {
+    expect(modUploadFileName(pathname)).toBeNull();
   });
 });

@@ -231,3 +231,19 @@ describe('guardCommand con l’attesa delle mod (T-51, D-119)', () => {
     expect((await refusal(withMod({ method: 'GET' }))).status).toBe(405);
   });
 });
+
+describe('guardCommand senza attesa (il token dello zip, T-53, D-128)', () => {
+  it('con `null` ignora il cookie dell’attesa, ma tiene tutte le altre protezioni', async () => {
+    const mods = cooldownCookie(SECRET, NOW - 1_000, MOD_COOLDOWN).split(';')[0] ?? '';
+    const free = (options: Options, env: Record<string, string> = PRODUCTION) =>
+      guardCommand(commandRequest(options), CONFIG, env, NOW, null);
+    expect(free({ cookies: [mods] })).toEqual({ ok: true });
+    expect((await refusal(free({ session: false }))).status).toBe(401);
+    expect((await refusal(free({ origin: 'https://altro.example' }))).status).toBe(403);
+    expect((await refusal(free({ origin: null }))).body?.error).toBe('FORBIDDEN_ORIGIN');
+    expect((await refusal(free({}, { VERCEL_ENV: 'preview' }))).body?.error).toBe(
+      'COMMANDS_DISABLED',
+    );
+    expect((await refusal(free({ method: 'GET' }))).status).toBe(405);
+  });
+});

@@ -1,6 +1,8 @@
 // Gestione delle mod dal sito (T-51; R-45, P-12; D-109, D-117, D-119; 02-design.md §3.2, §6.5). Le quattro
 // rotte `/api/mods/installed|activate|deactivate|delete` passano da `handleModsRoute`, chiamato dall'unica
 // funzione `api/mods/[action].ts`: Vercel Hobby ammette 12 funzioni per deploy e `api/` ne aveva già 11 (D-119).
+// Le due rotte dello zip dal sito (`upload-token`, `upload-forward`; T-53, D-128) passano dallo stesso punto e
+// stanno in `mod-upload.ts`.
 // Installa da ModHub (T-52, D-120) è stato tolto (D-127). L'Elenco a partita ferma legge da qui le mod attive di
 // GIANTS (`activeModsFromGiants`, D-124).
 // Elenco (GET): sessione, Production, login e pagina Mod di GIANTS, più il salvataggio per segnare le mod usate.
@@ -32,6 +34,7 @@ import { loadConfig, type Config } from './config';
 import { guardCommand, guardRead } from './guards';
 import { apiHeaders, errorResponse, internalErrorResponse, jsonResponse, redact } from './http';
 import { giantsErrorResponse, isGiantsError, readPage, type Stage } from './mod-common';
+import { handleUploadForward, handleUploadToken } from './mod-upload';
 import { FeedError, fetchSavegame } from './sources/feed';
 import {
   activateMods,
@@ -53,12 +56,17 @@ const VERIFY_BUDGET_MS = 15_000;
 const MAX_BODY_CHARS = 2048;
 
 const ACTIONS: readonly ModAction[] = ['activate', 'deactivate', 'delete'];
-const ROUTE = /^\/api\/mods\/([a-z]+)\/?$/;
+const ROUTE = /^\/api\/mods\/([a-z-]+)\/?$/;
 
-/** Sceglie la rotta dall'indirizzo: `GET installed` e `POST activate|deactivate|delete`; altro `404`. */
+/**
+ * Sceglie la rotta dall'indirizzo: `GET installed`, `POST activate|deactivate|delete` e, per lo zip dal sito
+ * (`mod-upload.ts`, T-53), `POST upload-token|upload-forward`; altro `404`.
+ */
 export function handleModsRoute(request: Request): Promise<Response> {
   const route = ROUTE.exec(new URL(request.url).pathname)?.[1];
   if (route === 'installed') return handleInstalledMods(request);
+  if (route === 'upload-token') return handleUploadToken(request);
+  if (route === 'upload-forward') return handleUploadForward(request);
   const action = ACTIONS.find((candidate) => candidate === route);
   if (action !== undefined) return handleModAction(request, action);
   return Promise.resolve(new Response(null, { status: 404, headers: apiHeaders() }));

@@ -1,6 +1,6 @@
 // Vercel Hobby ammette al massimo 12 funzioni per deploy (T-51, D-119): ogni file di `api/` che esporta un
 // gestore ne conta una. Con troppe il deploy fallisce, e lo si scoprirebbe solo su Vercel. Questo test lo
-// scopre prima. T-52 e T-53 aggiungono le loro rotte in `api/mods/[action].ts`, non nuovi file.
+// scopre prima. Le rotte dello zip dal sito (T-53, D-128) stanno in `api/mods/[action].ts`, non in file nuovi.
 import { readdirSync } from 'node:fs';
 import { basename } from 'node:path';
 import { describe, expect, it } from 'vitest';

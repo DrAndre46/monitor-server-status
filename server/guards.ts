@@ -57,14 +57,15 @@ export function guardRead(
 
 /**
  * Metodo, sessione, `Origin`, Production e attesa: se uno manca, la risposta da restituire così com'è.
- * L'attesa è quella dei comandi del server, o di un altro conto (le azioni sulle mod, T-51).
+ * L'attesa è quella dei comandi del server, o di un altro conto (le azioni sulle mod, T-51); con `null` non
+ * c'è attesa (il token dello zip, T-53, non contatta GIANTS).
  */
 export function guardCommand(
   request: Request,
   config: Config,
   env: EnvSource = process.env,
   now: number = Date.now(),
-  scope: CooldownScope = COMMAND_COOLDOWN,
+  scope: CooldownScope | null = COMMAND_COOLDOWN,
 ): GuardResult {
   if (request.method !== 'POST') {
     return {
@@ -76,6 +77,7 @@ export function guardCommand(
   if (!session.ok) return session;
   if (!hasSameOrigin(request)) return { ok: false, response: errorResponse('FORBIDDEN_ORIGIN') };
   if (!commandsEnabled(env)) return { ok: false, response: errorResponse('COMMANDS_DISABLED') };
+  if (scope === null) return { ok: true };
   const cooldown = checkCooldown(request, config.sessionSecret, now, scope);
   if (!cooldown.allowed) {
     return {

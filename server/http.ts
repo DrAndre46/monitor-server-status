@@ -35,6 +35,10 @@ const ERROR_DETAILS: Readonly<Record<ApiErrorCode, { status: number; message: st
     message: 'Il server non ha confermato il comando: controlla lo stato prima di riprovare.',
   },
   INVALID_REQUEST: { status: 400, message: 'Richiesta non valida.' },
+  UPLOAD_NOT_CONFIGURED: {
+    status: 503,
+    message: 'Il caricamento degli zip non è attivo su questo sito.',
+  },
   INTERNAL: { status: 500, message: 'Errore interno: riprova più tardi.' },
 };
 
