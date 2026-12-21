@@ -55,6 +55,18 @@ describe('loadConfig', () => {
     });
   });
 
+  it("BLOB_READ_WRITE_TOKEN è facoltativa: senza, la configurazione è valida e il campo non c'è (T-53)", () => {
+    expect(loadConfig(VALID_ENV)).not.toHaveProperty('blobReadWriteToken');
+    expect(loadConfig({ ...VALID_ENV, BLOB_READ_WRITE_TOKEN: '   ' })).not.toHaveProperty(
+      'blobReadWriteToken',
+    );
+  });
+
+  it('con BLOB_READ_WRITE_TOKEN la tiene tale e quale', () => {
+    const config = loadConfig({ ...VALID_ENV, BLOB_READ_WRITE_TOKEN: 'vercel_blob_rw_x_finto' });
+    expect(config.blobReadWriteToken).toBe('vercel_blob_rw_x_finto');
+  });
+
   it('di default legge process.env', () => {
     for (const [name, value] of Object.entries(VALID_ENV)) vi.stubEnv(name, value);
     expect(loadConfig().gamePort).toBe(10823);
@@ -151,6 +163,12 @@ describe('loadConfig', () => {
 });
 
 describe('sensitiveValues', () => {
+  it("include il token del Blob se c'è (P-04)", () => {
+    const config = loadConfig({ ...VALID_ENV, BLOB_READ_WRITE_TOKEN: 'vercel_blob_rw_x_finto' });
+    expect(sensitiveValues(config)).toContain('vercel_blob_rw_x_finto');
+    expect(sensitiveValues(loadConfig(VALID_ENV))).not.toContain(undefined);
+  });
+
   it("include credenziali, codici e tutte le forme dell'indirizzo", () => {
     const values = sensitiveValues(loadConfig(VALID_ENV));
     expect(values).toEqual(

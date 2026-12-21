@@ -15,6 +15,11 @@ export interface Config {
   sessionSecret: string;
   /** Fuso IANA degli orari del log, per esempio Europe/Berlin. */
   serverTimezone: string;
+  /**
+   * Token dello store Vercel Blob per lo zip dal sito (T-53, D-128). Facoltativo: senza, il sito funziona e si
+   * fermano solo le rotte dello zip (`UPLOAD_NOT_CONFIGURED`).
+   */
+  blobReadWriteToken?: string;
 }
 
 export type EnvSource = Readonly<Record<string, string | undefined>>;
@@ -130,6 +135,12 @@ class EnvReader {
     }
   }
 
+  /** Una variabile facoltativa: assente o vuota vale «non impostata», mai un errore. */
+  readOptional(name: string): string | undefined {
+    const raw = this.env[name];
+    return raw === undefined || raw.trim() === '' ? undefined : raw;
+  }
+
   assertValid(): void {
     if (this.missing.length > 0 || this.invalid.length > 0) {
       throw new ConfigError(this.missing, this.invalid);
@@ -157,16 +168,19 @@ export function loadConfig(env: EnvSource = process.env): Config {
     serverTimezone: reader.read('SERVER_TIMEZONE', parseTimezone, ''),
   };
   reader.assertValid();
-  return config;
+  const blobReadWriteToken = reader.readOptional('BLOB_READ_WRITE_TOKEN');
+  return blobReadWriteToken === undefined ? config : { ...config, blobReadWriteToken };
 }
 
 /**
  * Valori che non devono mai comparire in log, errori o risposte (P-04): credenziali, codice del
- * feed, segreto di sessione e tutte le forme dell'indirizzo del server. Serve a `redact()`.
+ * feed, segreto di sessione, token del Blob e tutte le forme dell'indirizzo del server. Serve a `redact()`.
  */
 export function sensitiveValues(config: Config): string[] {
   const base = new URL(config.giantsBaseUrl);
+  const blob = config.blobReadWriteToken === undefined ? [] : [config.blobReadWriteToken];
   return [
+    ...blob,
     config.feedToken,
     config.giantsWebUser,
     config.giantsWebPassword,
