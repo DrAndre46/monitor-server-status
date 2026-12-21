@@ -43,6 +43,8 @@ export const ICONS = {
   // Gestione delle mod (T-51): elimina e mod richiesta da altre mod
   trash: ['M4 7h16', 'M9 7V4h6v3', 'M6 7l1 13h10l1-13', 'M10 11v5', 'M14 11v5'],
   lock: ['M6 11h12v9H6z', 'M8.5 11V8a3.5 3.5 0 0 1 7 0v3', 'M12 15v2'],
+  // Caricamento di uno zip dal sito (T-53): freccia in su sopra un vassoio
+  upload: ['M12 16V4', 'M7.5 8.5L12 4l4.5 4.5', 'M4 15v5h16v-5'],
 } as const satisfies Record<string, readonly string[]>;
 
 export type IconName = keyof typeof ICONS;

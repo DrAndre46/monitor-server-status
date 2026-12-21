@@ -9,6 +9,7 @@ const MEGABYTES = new Intl.NumberFormat('it-IT', { maximumFractionDigits: 1 });
 
 const KB = 1024;
 const MB = KB * 1024;
+const GB = MB * 1024;
 
 /** «21:08» da un orario ISO, nel fuso del browser; `null` se manca o non si legge. */
 export function formatTime(iso: string | null): string | null {
@@ -37,9 +38,10 @@ export function normalizeSearch(text: string): string {
   return text.normalize('NFD').replace(/\p{M}/gu, '').toLocaleLowerCase('it-IT');
 }
 
-/** Dimensione di un file, es. «612 KB» o «1,2 MB». */
+/** Dimensione di un file, es. «612 KB», «1,2 MB» o «1 GB». */
 export function formatSize(bytes: number): string {
   if (bytes < KB) return `${bytes} byte`;
   if (bytes < MB) return `${Math.round(bytes / KB)} KB`;
-  return `${MEGABYTES.format(bytes / MB)} MB`;
+  if (bytes < GB) return `${MEGABYTES.format(bytes / MB)} MB`;
+  return `${MEGABYTES.format(bytes / GB)} GB`;
 }

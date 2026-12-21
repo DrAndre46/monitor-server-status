@@ -27,6 +27,12 @@ describe('formatSize', () => {
     expect(formatSize(1.2 * 1024 * 1024)).toBe('1,2 MB');
     expect(formatSize(8 * 1024 * 1024)).toBe('8 MB');
   });
+
+  it('da 1 GB in su scrive i GB (R-46: il limite dello zip è 1 GB)', () => {
+    expect(formatSize(1024 ** 3 - 1024)).toMatch(/ MB$/);
+    expect(formatSize(1024 ** 3)).toBe('1 GB');
+    expect(formatSize(1.5 * 1024 ** 3)).toBe('1,5 GB');
+  });
 });
 
 describe('formatTimeOnDay', () => {
