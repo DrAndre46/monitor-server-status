@@ -25,6 +25,9 @@ export type AttributionClues = Record<AttributionMethod, string | null>;
 type CertainMethod = 'percorso' | 'citazione' | 'tag';
 type CertainClues = Pick<AttributionClues, CertainMethod>;
 
+/** Nessun metodo ha trovato una mod: «Gioco / sconosciuta». */
+export const UNATTRIBUTED: Attribution = { mod: null, certainty: null, method: null };
+
 /** Ciò che serve ai metodi, calcolato una volta per log. */
 interface Context {
   /** Nomi di `Available mod`: solo questi valgono, così una parola qualsiasi non diventa una mod (§5.2). */
@@ -75,15 +78,15 @@ export function findClues(
   const loading = loadingMods(messages, context.names);
   const stamps = messages.map((message) => millisecondsOf(message.timestamp));
   // La vicinanza guarda solo i vicini attribuiti con i metodi 1–3, senza le righe d'inventario (D-75)
-  const neighbours = messages.map((message, index) =>
-    INVENTORY_LINE.test(headLine(message.text)) ? null : firstCertain(certain[index]),
+  const neighbours = certain.map((clues, index) =>
+    INVENTORY_LINE.test(headLine(messages[index]?.text ?? '')) ? null : firstCertain(clues),
   );
   const byMs = countByMillisecond(neighbours, stamps);
-  return messages.map((message, index) => ({
-    ...certain[index],
-    'load-mod': loading[index],
-    vicinanza: nearbyMod(stamps[index], neighbours[index], byMs),
-    stack: stackMod(message.stack, context.names),
+  return certain.map((clues, index) => ({
+    ...clues,
+    'load-mod': loading[index] ?? null,
+    vicinanza: nearbyMod(stamps[index] ?? null, neighbours[index] ?? null, byMs),
+    stack: stackMod(messages[index]?.stack ?? [], context.names),
   }));
 }
 
@@ -113,7 +116,7 @@ function firstClue(clues: AttributionClues): Attribution {
     const mod = clues[method];
     if (mod !== null) return { mod, certainty: CERTAINTY[method], method };
   }
-  return { mod: null, certainty: null, method: null };
+  return UNATTRIBUTED;
 }
 
 function contextOf(inventory: ModInventory): Context {
@@ -143,7 +146,7 @@ function firstCertain(clues: CertainClues): string | null {
 /** Metodo 1, e metodo 6 su una voce di stack: il primo `/mods/NOME/` con un nome valido. */
 function pathMod(text: string, names: ReadonlySet<string>): string | null {
   for (const match of text.matchAll(MOD_PATH)) {
-    const name: string | undefined = match[1];
+    const name = match[1];
     if (name !== undefined && names.has(name)) return name;
   }
   return null;
@@ -182,7 +185,7 @@ function loadingMods(
   });
   let current: string | null = null;
   return messages.map((message, index) => {
-    const loaded = loads[index];
+    const loaded = loads[index] ?? null;
     if (loaded !== null) {
       current = loaded;
       return null;
@@ -197,7 +200,7 @@ function loadingMods(
  * nei campioni `Load mod: Screenshot Mode (v…) by …` sembra scritta dalla mod stessa mentre si carica (§5.2).
  */
 function loadedMod(message: LogMessage, names: ReadonlySet<string>): string | null {
-  const name = LOAD_MOD.exec(headLine(message.text))?.[1].trim();
+  const name = LOAD_MOD.exec(headLine(message.text))?.[1]?.trim();
   return name !== undefined && names.has(name) ? name : null;
 }
 
@@ -208,7 +211,7 @@ function countByMillisecond(
 ): Map<number, Map<string, number>> {
   const byMs = new Map<number, Map<string, number>>();
   neighbours.forEach((mod, index) => {
-    const ms = stamps[index];
+    const ms = stamps[index] ?? null;
     if (mod === null || ms === null) return;
     const counts = byMs.get(ms) ?? new Map<string, number>();
     counts.set(mod, (counts.get(mod) ?? 0) + 1);
@@ -233,7 +236,7 @@ function nearbyMod(
   }
   if (own !== null) counts.set(own, (counts.get(own) ?? 0) - 1);
   const mods = [...counts].filter(([, count]) => count > 0).map(([mod]) => mod);
-  return mods.length === 1 ? mods[0] : null;
+  return mods.length === 1 ? (mods[0] ?? null) : null;
 }
 
 /** Metodo 6: la prima voce del call stack con un `/mods/NOME/` valido. */

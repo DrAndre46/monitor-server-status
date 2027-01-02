@@ -308,6 +308,6 @@ export function classifyMessages(messages: readonly LogMessage[]): Classificatio
 export function discardOf(message: LogMessage): Discard | null {
   const rule = classifyMessage(message);
   if (rule?.discards !== true) return null;
-  const mod: string | undefined = rule.pattern.exec(message.text)?.groups?.['mod'];
+  const mod = rule.pattern.exec(message.text)?.groups?.['mod'];
   return mod === undefined ? null : { mod, rule };
 }

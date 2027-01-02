@@ -118,7 +118,7 @@ function fs22Hints(inventory: ModInventory): ConflictHint[] {
       confidence: 'media',
       detail: `«${entry.name}» ha il prefisso FS22_: è probabilmente una mod di Farming Simulator 22 e in FS25 può non funzionare. Il server ${added.has(entry.name) ? "l'ha aggiunta" : "non l'ha aggiunta"} alla partita.`,
     }))
-    .sort((a, b) => byName(a.mods[0], b.mods[0]));
+    .sort(byFirstMod);
 }
 
 // --- STACK_ALTRA_MOD ------------------------------------------------------------------------------
@@ -147,8 +147,9 @@ function stackHints(
     if (!isProblem(message) || message.stack.length === 0) return;
     const inStack = modsInStack(message.stack, names);
     for (const other of inStack) stacksWith.set(other, (stacksWith.get(other) ?? 0) + 1);
-    const { mod: owner, certainty } = attributions[index];
-    if (owner === null || certainty !== 'certa') return;
+    const attribution = attributions[index];
+    const owner = attribution?.certainty === 'certa' ? attribution.mod : null;
+    if (owner === null) return;
     for (const other of inStack.filter((mod) => mod !== owner)) {
       const key = `${owner}\n${other}`;
       const pair = pairs.get(key) ?? { owner, other, count: 0 };
@@ -183,7 +184,7 @@ function requiredMissingHints(savegame: ParsedSavegame, inventory: ModInventory)
       confidence: 'alta',
       detail: `Il salvataggio richiede «${mod.name}», ma il server non la elenca fra le mod presenti: la partita potrebbe non funzionare.`,
     }))
-    .sort((a, b) => byName(a.mods[0], b.mods[0]));
+    .sort(byFirstMod);
 }
 
 /** Mod nel salvataggio, presente sul server ma non aggiunta e senza motivo nel log → bassa (R-32, D-70). */
@@ -197,7 +198,7 @@ function notLoadedHints(savegame: ParsedSavegame, inventory: ModInventory): Conf
       confidence: 'bassa',
       detail: `Il salvataggio elenca «${entry.name}» e il server la vede, ma non l'ha aggiunta alla partita e il log non dice perché: salvataggio e server non concordano su questa mod.`,
     }))
-    .sort((a, b) => byName(a.mods[0], b.mods[0]));
+    .sort(byFirstMod);
 }
 
 // --- SPECIALIZZAZIONE_DOPPIA ----------------------------------------------------------------------
@@ -217,11 +218,12 @@ function doubleSpecializationHints(
     if (!isProblem(message)) continue;
     const found = SPECIALIZATION.exec(message.text);
     if (found === null) continue;
-    const mod = found[2].split('.')[0];
+    const [, specialization = '', vehicleType = ''] = found;
+    const [mod = ''] = vehicleType.split('.');
     // Senza una mod dell'inventario nel tipo di veicolo non c'è nessuno a cui attribuirlo
     if (!names.has(mod)) continue;
     const entry = byMod.get(mod) ?? { specializations: new Set<string>(), messages: 0 };
-    entry.specializations.add(found[1]);
+    entry.specializations.add(specialization);
     entry.messages += 1;
     byMod.set(mod, entry);
   }
@@ -232,7 +234,7 @@ function doubleSpecializationHints(
       confidence: 'bassa',
       detail: `Nei veicoli di «${mod}» la stessa funzione è registrata più volte (${listed(entry.specializations)}; ${entry.messages} ${plural(entry.messages, 'messaggio', 'messaggi')}): può essere un difetto della mod o un'altra mod che aggiunge le stesse funzioni agli stessi veicoli.`,
     }))
-    .sort((a, b) => byName(a.mods[0], b.mods[0]));
+    .sort(byFirstMod);
 }
 
 // --- Utilità ----------------------------------------------------------------------------------------
@@ -243,6 +245,9 @@ function isProblem(message: LogMessage): boolean {
 }
 
 const byName = (a: string, b: string): number => a.localeCompare(b, 'en');
+
+const byFirstMod = (a: ConflictHint, b: ConflictHint): number =>
+  byName(a.mods[0] ?? '', b.mods[0] ?? '');
 
 const plural = (count: number, one: string, many: string): string => (count === 1 ? one : many);
 

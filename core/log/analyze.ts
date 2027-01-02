@@ -11,7 +11,7 @@ import type {
   ModReport,
   RuleRef,
 } from '../../shared/api-types';
-import { ATTRIBUTION_ORDER, attributeMessages, noiseSource } from './attribute';
+import { ATTRIBUTION_ORDER, UNATTRIBUTED, attributeMessages, noiseSource } from './attribute';
 import type { ParsedSavegame } from '../savegame/parse-savegame';
 import { findConflicts } from './conflicts';
 import { buildInventory, type ModInventory } from './inventory';
@@ -103,7 +103,7 @@ function explainable(
   messages.forEach((message, index) => {
     const rule = classifyMessage(message);
     if (rule === null && message.level !== 'error' && message.level !== 'warning') return;
-    entries.push({ message, rule, attribution: attributions[index] });
+    entries.push({ message, rule, attribution: attributions[index] ?? UNATTRIBUTED });
   });
   return entries;
 }

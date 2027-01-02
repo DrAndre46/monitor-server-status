@@ -2,6 +2,7 @@
 // qui solo ciò che il lettore garantisce da solo: forma dell'albero, BOM, entità ed errore neutro.
 import { describe, expect, it } from 'vitest';
 import { XmlSyntaxError, decodeEntities, readXml } from '../../core/xml/read-xml';
+import { itemAt } from '../support/item-at';
 
 describe('readXml', () => {
   it('legge elementi, attributi e testo, e ignora il BOM iniziale', () => {
@@ -9,7 +10,7 @@ describe('readXml', () => {
     expect(root.name).toBe('a');
     expect(root.attributes.get('x')).toBe('1');
     expect(root.children.map((child) => child.name)).toEqual(['b', 'c']);
-    expect(root.children[0].text).toBe('testo & altro');
+    expect(itemAt(root.children, 0).text).toBe('testo & altro');
   });
 
   it('lancia un errore neutro, con la riga e senza testo del documento', () => {

@@ -12,6 +12,7 @@ import {
 import { buildInventory } from '../../core/log/inventory';
 import { classifyMessages } from '../../core/log/rules';
 import { tokenizeLog, type LogMessage } from '../../core/log/tokenize';
+import { itemAt } from '../support/item-at';
 
 // Le righe sintetiche ricalcano quelle vere dei log, con nomi di mod inventati.
 // I conteggi sui fixture sono misurati con il modulo (T-21); quelli del percorso sono ricontrollati con grep.
@@ -60,7 +61,7 @@ function attributionOf(
   header: readonly string[] = HEADER,
 ): Attribution {
   const { messages, attributions } = attributionsOf(lines, header);
-  return attributions[indexOf(messages, needle)];
+  return itemAt(attributions, indexOf(messages, needle));
 }
 
 const NO_CLUE = 'Error: g_configurationManager is not available anymore.';
@@ -319,7 +320,7 @@ describe('noiseSource (§5.1, passo 3)', () => {
 
   function sourceOf(lines: readonly string[]): string | null {
     const { messages, inventory } = attributionsOf(lines);
-    return noiseSource(messages, inventory, messages[indexOf(messages, NOISE)].line);
+    return noiseSource(messages, inventory, itemAt(messages, indexOf(messages, NOISE)).line);
   }
 
   it('sceglie la mod caricata più vicina alla prima ripetizione', () => {
@@ -417,8 +418,8 @@ describe('attributeMessages sui log di Bisect', () => {
       const explained = messages
         .map((message, index) => ({
           message,
-          attribution: attributions[index],
-          clues: clues[index],
+          attribution: itemAt(attributions, index),
+          clues: itemAt(clues, index),
         }))
         .filter(({ message }) => explain.has(message));
 
@@ -470,7 +471,8 @@ describe('attributeMessages sui log di Bisect', () => {
             found.stack !== null && (found.percorso ?? found.citazione ?? found.tag) !== null,
         );
         expect(compared).toHaveLength(1);
-        expect(compared[0].clues.stack).not.toBe(compared[0].attribution.mod);
+        const only = itemAt(compared, 0);
+        expect(only.clues.stack).not.toBe(only.attribution.mod);
         const byStack = explained.filter(({ attribution }) => attribution.method === 'stack');
         expect(new Set(byStack.map(({ attribution }) => attribution.mod))).toEqual(
           new Set(['FS25_Vehicle_Years']),

@@ -9,6 +9,7 @@ import {
   NOISE_THRESHOLD,
 } from '../../core/log/noise';
 import { tokenizeLog } from '../../core/log/tokenize';
+import { itemAt } from '../support/item-at';
 
 // I log di Bisect non hanno il rumore `Current located pallets` (01-requisiti.md, F-LOG): il caso positivo si prova
 // su righe sintetiche, mentre i due log veri servono a dimostrare che la soglia non scatta.
@@ -85,8 +86,8 @@ describe('filterNoise su righe sintetiche', () => {
       'Error: altro problema',
     ]);
     // La prima occorrenza è quella dopo `Load mod:`: da qui T-21 cercherà l'origine
-    expect(result.noise[0].firstLine).toBe(2);
-    expect(result.noise[0].firstTimestamp).toBe(stamp(1));
+    expect(itemAt(result.noise, 0).firstLine).toBe(2);
+    expect(itemAt(result.noise, 0).firstTimestamp).toBe(stamp(1));
   });
 
   it('non tocca le righe con livello, nemmeno se si ripetono oltre la soglia (vanno spiegate)', () => {
@@ -147,7 +148,7 @@ describe('filterNoise sui log di Bisect', () => {
 
       it('nessuna riga senza livello supera 100 ripetizioni, quindi la soglia non scatta', () => {
         // Conteggio indipendente fatto a parte con awk sul file: 88 al massimo
-        const top = groupUnlevelled(messages)[0];
+        const top = itemAt(groupUnlevelled(messages), 0);
         expect(top.count).toBeLessThanOrEqual(100);
         expect(top.count).toBeLessThan(NOISE_THRESHOLD);
       });

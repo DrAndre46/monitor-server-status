@@ -27,7 +27,9 @@ export function createIsoConverter(timeZone: string): IsoConverter {
   return (timestamp) => {
     const match = timestamp === null ? null : STAMP.exec(timestamp);
     if (match === null) return null;
-    const [year, month, day, hour, minute, second, ms] = match.slice(1).map(Number);
+    const [year = NaN, month = NaN, day = NaN, hour, minute, second, ms] = match
+      .slice(1)
+      .map(Number);
     const wall = Date.UTC(year, month - 1, day, hour, minute, second, ms);
     // `Date.UTC` non rifiuta un mese 13 o un giorno 45: li sposta nel mese dopo. Un orario così non è del log
     if (new Date(wall).getUTCMonth() !== month - 1 || new Date(wall).getUTCDate() !== day) {
@@ -54,15 +56,17 @@ function zoneOffsetReader(timeZone: string): (instantMs: number) => number {
     second: 'numeric',
   });
   return (instantMs) => {
-    const parts: Record<string, number> = {};
-    for (const part of format.formatToParts(instantMs)) parts[part.type] = Number(part.value);
+    const parts = new Map<string, number>();
+    for (const part of format.formatToParts(instantMs)) parts.set(part.type, Number(part.value));
+    // Le parti ci sono sempre, perché `format` le chiede: se ne mancasse una, NaN fa fallire la conversione
+    const read = (type: string): number => parts.get(type) ?? NaN;
     const local = Date.UTC(
-      parts['year'],
-      parts['month'] - 1,
-      parts['day'],
-      parts['hour'],
-      parts['minute'],
-      parts['second'],
+      read('year'),
+      read('month') - 1,
+      read('day'),
+      read('hour'),
+      read('minute'),
+      read('second'),
     );
     // Il formato arriva ai secondi: si toglie dall'istante la parte dei millisecondi
     return local - Math.floor(instantMs / 1000) * 1000;

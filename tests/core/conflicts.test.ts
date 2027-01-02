@@ -10,6 +10,7 @@ import { findConflicts } from '../../core/log/conflicts';
 import { buildInventory } from '../../core/log/inventory';
 import { tokenizeLog } from '../../core/log/tokenize';
 import { parseSavegame, type ParsedSavegame } from '../../core/savegame/parse-savegame';
+import { itemAt } from '../support/item-at';
 
 const fixtures = fileURLToPath(new URL('../fixtures', import.meta.url));
 const read = (name: string): string => readFileSync(join(fixtures, name)).toString('utf8');
@@ -89,7 +90,7 @@ describe('findConflicts: DUPLICATO', () => {
     const hints = ofKind(conflictsOf(edited), 'DUPLICATO');
     const high = hints.filter((hint) => hint.confidence === 'alta');
     expect(high.map((hint) => hint.mods)).toEqual([['FS25_pigShedModern', 'FS25_pigSheds']]);
-    expect(high[0].detail).toContain('stesso file');
+    expect(itemAt(high, 0).detail).toContain('stesso file');
     // Il gruppo «stesso titolo» di quelle due mod è già coperto dall'indizio alto: restano gli altri 7
     expect(hints.filter((hint) => hint.confidence === 'media')).toHaveLength(7);
   });
@@ -122,7 +123,7 @@ describe('findConflicts: FS22', () => {
 
   it('se il server non l’ha aggiunta lo dice', () => {
     const log = miniLog([available('FS22_Vecchia'), available('FS25_Nuova', HASH_B)]);
-    const [hint] = ofKind(conflictsOf(log, null), 'FS22');
+    const hint = itemAt(ofKind(conflictsOf(log, null), 'FS22'), 0);
     expect(hint.detail).toContain("non l'ha aggiunta");
   });
 
@@ -149,7 +150,7 @@ describe('findConflicts: STACK_ALTRA_MOD', () => {
   );
 
   it('il dettaglio dice quante volte la mod compare negli stack del log (può essere di passaggio, D-75)', () => {
-    const [hint] = ofKind(conflictsOf(LOG_2354), 'STACK_ALTRA_MOD');
+    const hint = itemAt(ofKind(conflictsOf(LOG_2354), 'STACK_ALTRA_MOD'), 0);
     expect(hint.detail).toContain('1 messaggio attribuito a «FS25_SLH_smallseries» ha');
     expect(hint.detail).toContain('stack di 11 messaggi');
     expect(hint.detail).toContain('solo di passaggio');
@@ -166,7 +167,7 @@ describe('findConflicts: STACK_ALTRA_MOD', () => {
 
   it('conta ogni messaggio e dice «messaggi» al plurale', () => {
     const twice = miniLog([...STACK_LOG, ...STACK_LOG.slice(2)]);
-    const [hint] = ofKind(conflictsOf(twice, null), 'STACK_ALTRA_MOD');
+    const hint = itemAt(ofKind(conflictsOf(twice, null), 'STACK_ALTRA_MOD'), 0);
     expect(hint.mods).toEqual(['FS25_A', 'FS25_B']);
     expect(hint.detail).toContain('2 messaggi attribuiti a «FS25_A» hanno');
   });
@@ -215,11 +216,11 @@ describe('findConflicts: RICHIESTA_ASSENTE', () => {
     expect(hints).toEqual([
       expect.objectContaining({ mods: ['FS25_MappaAssente'], confidence: 'alta' }),
     ]);
-    expect(hints[0].detail).toContain('richiede «FS25_MappaAssente»');
+    expect(itemAt(hints, 0).detail).toContain('richiede «FS25_MappaAssente»');
   });
 
   it('un DLC richiesto che sta solo tra gli `Available dlc` non è assente', () => {
-    const dlc = buildInventory(tokenizeLog(LOG_2354).messages).availableDlc[0].name;
+    const dlc = itemAt(buildInventory(tokenizeLog(LOG_2354).messages).availableDlc, 0).name;
     expect(dlc.startsWith('pdlc_')).toBe(true);
     expect(ofKind(conflictsOf(LOG_2354, withRequired(dlc)), 'RICHIESTA_ASSENTE')).toEqual([]);
   });
@@ -309,7 +310,7 @@ describe('findConflicts: SPECIALIZZAZIONE_DOPPIA', () => {
   });
 
   it('il dettaglio elenca le funzioni registrate due volte', () => {
-    const crai = ofKind(conflictsOf(LOG_2354), 'SPECIALIZZAZIONE_DOPPIA')[0];
+    const crai = itemAt(ofKind(conflictsOf(LOG_2354), 'SPECIALIZZAZIONE_DOPPIA'), 0);
     expect(crai.detail).toContain('dischargeable, foldable, woodCrusher');
   });
 
@@ -318,9 +319,12 @@ describe('findConflicts: SPECIALIZZAZIONE_DOPPIA', () => {
       (spec) =>
         `2026-10-28 23:56:11.349   Error: Specialization '${spec}' already exists for vehicle type 'FS25_A.tipo'!`,
     );
-    const [hint] = ofKind(
-      conflictsOf(miniLog([available('FS25_A'), ...lines]), null),
-      'SPECIALIZZAZIONE_DOPPIA',
+    const hint = itemAt(
+      ofKind(
+        conflictsOf(miniLog([available('FS25_A'), ...lines]), null),
+        'SPECIALIZZAZIONE_DOPPIA',
+      ),
+      0,
     );
     expect(hint.detail).toContain('(a, b, c, d, e e altre 2; 7 messaggi)');
   });

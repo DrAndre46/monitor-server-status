@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { parseLogPage } from '../../core/log/parse-log-page';
 import { tokenizeLog, type LogMessage, type TokenizedLog } from '../../core/log/tokenize';
+import { itemAt } from '../support/item-at';
 
 // I conteggi attesi sui fixture sono stati ricavati a parte, con grep e awk sul file, non dal tokenizer.
 // I fixture hanno solo LF (il file vero del server ha CRLF) e 1192 righe di intestazione prima del primo timestamp.
@@ -30,8 +31,9 @@ function countBy<T>(items: readonly T[], key: (item: T) => string): Record<strin
 /** Quante volte ogni riga (da 1) è coperta da un messaggio o da un evento: deve essere esattamente una. */
 function coverage(tokens: TokenizedLog, totalLines: number): number[] {
   const seen = new Array<number>(totalLines + 1).fill(0);
-  for (const m of tokens.messages) for (let l = m.line; l <= m.endLine; l++) seen[l] += 1;
-  for (const e of tokens.events) seen[e.line] += 1;
+  for (const m of tokens.messages)
+    for (let l = m.line; l <= m.endLine; l++) seen[l] = (seen[l] ?? NaN) + 1;
+  for (const e of tokens.events) seen[e.line] = (seen[e.line] ?? NaN) + 1;
   return seen.slice(1);
 }
 
@@ -322,7 +324,7 @@ function only(text: string): LogMessage {
   const { messages, events } = tokenizeLog(text);
   expect(events).toEqual([]);
   expect(messages).toHaveLength(1);
-  return messages[0];
+  return itemAt(messages, 0);
 }
 
 describe('tokenizeLog: timestamp', () => {

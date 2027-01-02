@@ -10,6 +10,7 @@ import { classifyMessage, classifyMessages } from '../../core/log/rules';
 import { tokenizeLog } from '../../core/log/tokenize';
 import { parseSavegame, type ParsedSavegame } from '../../core/savegame/parse-savegame';
 import type { Impact, LogAnalysis, MessageGroup } from '../../shared/api-types';
+import { itemAt } from '../support/item-at';
 
 // Le righe sintetiche ricalcano quelle vere dei log, con nomi di mod inventati.
 // I conteggi sui due log sono ricalcolati nei test per un'altra strada (rules, attribute, inventory) e,
@@ -62,7 +63,7 @@ function groupOf(analysis: LogAnalysis, ruleId: string | null, mod?: string | nu
       (group.rule?.id ?? null) === ruleId && (mod === undefined || group.attribution.mod === mod),
   );
   expect(found, `gruppi per ${String(ruleId)} / ${String(mod)}`).toHaveLength(1);
-  return found[0];
+  return itemAt(found, 0);
 }
 
 // --- Messaggio di una sola mod, sintetico -------------------------------------------------------
@@ -137,7 +138,7 @@ describe('analyzeLog: sessione (R-11, R-14)', () => {
   });
 
   it('senza `Entered Gameplay` (avvio in corso) e senza salvataggi i campi sono null', () => {
-    const { session } = analyze([EVENTS[0]]);
+    const { session } = analyze([itemAt(EVENTS, 0)]);
     expect(session.enteredGameplayAt).toBeNull();
     expect(session.lastSaveAt).toBeNull();
   });
@@ -208,8 +209,10 @@ describe('analyzeLog: gruppi di messaggi (§5.1, passo 6)', () => {
     expect(MAX_EXAMPLES).toBe(3);
     expect(examples).toHaveLength(3);
     expect(new Set(examples.map((example) => example.text)).size).toBe(3);
-    expect(examples[0].text).toBe(`Error: Can't load resource '${MOD_DIR}/FS25_Esempio/f1.lua'.`);
-    expect(examples[0].stack).toEqual([`${MOD_DIR}/FS25_Esempio/main.lua:1 funzione`]);
+    expect(itemAt(examples, 0).text).toBe(
+      `Error: Can't load resource '${MOD_DIR}/FS25_Esempio/f1.lua'.`,
+    );
+    expect(itemAt(examples, 0).stack).toEqual([`${MOD_DIR}/FS25_Esempio/main.lua:1 funzione`]);
   });
 
   it('un messaggio ripetuto uguale conta ogni volta ma resta un esempio solo', () => {
@@ -463,7 +466,7 @@ function countsByMod(text: string): Map<string, Record<Impact, number>> {
   const byMod = new Map<string, Record<Impact, number>>();
   messages.forEach((message, index) => {
     const rule = classifyMessage(message);
-    const { mod } = attributions[index];
+    const { mod } = itemAt(attributions, index);
     if (rule === null || mod === null) return;
     const counts = byMod.get(mod) ?? { alto: 0, medio: 0, basso: 0 };
     counts[rule.impact] += 1;
@@ -555,7 +558,7 @@ describe.each(LOGS)(
       const rank: Record<Impact, number> = { alto: 0, medio: 1, basso: 2 };
       const ruled = analysis.groups.filter((group) => group.rule !== null);
       for (let i = 1; i < ruled.length; i += 1) {
-        const [before, after] = [ruled[i - 1], ruled[i]];
+        const [before, after] = [itemAt(ruled, i - 1), itemAt(ruled, i)];
         const [a, b] = [rank[before.rule?.impact ?? 'basso'], rank[after.rule?.impact ?? 'basso']];
         expect(a < b || (a === b && before.count >= after.count)).toBe(true);
       }
@@ -599,13 +602,14 @@ describe.each(LOGS)(
     it('le mod sono ordinate per messaggi alti, poi medi, poi bassi', () => {
       const { reports } = analysis.mods;
       for (let i = 1; i < reports.length; i += 1) {
-        const [a, b] = [reports[i - 1].counts, reports[i].counts];
+        const [a, b] = [itemAt(reports, i - 1).counts, itemAt(reports, i).counts];
         const before = [a.alto, a.medio, a.basso];
         const after = [b.alto, b.medio, b.basso];
         const firstDifference = before.findIndex((value, index) => value !== after[index]);
-        expect(firstDifference === -1 || before[firstDifference] > after[firstDifference]).toBe(
-          true,
-        );
+        expect(
+          firstDifference === -1 ||
+            itemAt(before, firstDifference) > itemAt(after, firstDifference),
+        ).toBe(true);
       }
     });
 

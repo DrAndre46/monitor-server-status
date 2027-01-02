@@ -144,9 +144,9 @@ function collect(messages: readonly LogMessage[]): Collected {
     if (mod) keepFirst(found.present, availableEntry(mod, message.line));
     else if (dlc) keepFirst(found.availableDlc, availableEntry(dlc, message.line));
     else if (adding) {
-      const entry = parseAdding(adding[1], adding[2], message.line);
+      const entry = parseAdding(adding[1] ?? '', adding[2] ?? '', message.line);
       if (entry) found.added.push(entry);
-    } else if (load) found.loadNames.push(load[1].trim());
+    } else if (load) found.loadNames.push((load[1] ?? '').trim());
     else noteDiscard(found.discards, message, text);
   }
   return found;
@@ -175,7 +175,8 @@ function firstLine(text: string): string {
 }
 
 function availableEntry(found: RegExpExecArray, line: number): AvailableEntry {
-  return { hash: found[1], version: found[2], name: found[3], line };
+  const [, hash = '', version = '', name = ''] = found;
+  return { hash, version, name, line };
 }
 
 function keepFirst(map: Map<string, AvailableEntry>, entry: AvailableEntry): void {
@@ -189,13 +190,13 @@ function keepFirst(map: Map<string, AvailableEntry>, entry: AvailableEntry): voi
 function parseAdding(before: string, hash: string, line: number): AddedEntry | null {
   const fields = before.split(';');
   if (fields.length < 4) return null;
-  const name = fields[fields.length - 1].trim();
+  const [version = '', author = '', name = ''] = fields.slice(-3).map((field) => field.trim());
   if (name === '') return null;
   return {
     name,
     title: fields.slice(0, -3).join(';').trim(),
-    version: fields[fields.length - 3].trim(),
-    author: fields[fields.length - 2].trim(),
+    version,
+    author,
     hash,
     isDlc: name.startsWith(DLC_PREFIX),
     line,

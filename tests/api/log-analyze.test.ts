@@ -169,7 +169,7 @@ function cooldownCookieOf(response: Response): string {
     .getSetCookie()
     .find((line) => line.startsWith(`${COOLDOWN_COOKIE_NAME}=`));
   expect(found, 'Set-Cookie del cooldown').toBeDefined();
-  return (found ?? '').split(';')[0];
+  return (found ?? '').split(';')[0] ?? '';
 }
 
 let errorLog: MockInstance<typeof console.error>;

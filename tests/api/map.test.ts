@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } fr
 import type { ApiError } from '../../shared/api-types';
 import { SESSION_COOKIE_NAME, createSessionToken } from '../../server/auth/session';
 import { FEED_TIMEOUT_MS, MAP_MAX_BYTES } from '../../server/sources/feed';
+import { itemAt } from '../support/item-at';
 
 const USER = 'utente-finto';
 const SECRET = 'segreto-finto-della-sessione-0123456789';
@@ -65,7 +66,7 @@ function feedThat(impl: FetchImpl) {
 /** Ogni chiamata restituisce la risposta successiva della lista (l'ultima si ripete). */
 function feedAnswers(...answers: (() => Response)[]) {
   let index = 0;
-  return feedThat(async () => (answers[Math.min(index++, answers.length - 1)] ?? answers[0])());
+  return feedThat(async () => itemAt(answers, Math.min(index++, answers.length - 1))());
 }
 
 const jpegAnswer =

@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { buildInventory } from '../../core/log/inventory';
 import { RULES, classifyMessage, classifyMessages, discardOf } from '../../core/log/rules';
 import { tokenizeLog, type LogMessage } from '../../core/log/tokenize';
+import { itemAt } from '../support/item-at';
 
 // I conteggi attesi sui fixture sono stati ricavati a parte, con grep sul file, non dalle regole (T-20).
 // Le righe sintetiche ricalcano quelle vere dei log, con nomi di mod inventati.
@@ -18,7 +19,7 @@ const MOD_PATH = 'Z://home//profile//FS25-Profile/mods/FS25_Esempio';
 function messageOf(line: string): LogMessage {
   const { messages } = tokenizeLog(line);
   expect(messages).toHaveLength(1);
-  return messages[0];
+  return itemAt(messages, 0);
 }
 
 const isErrorOrWarning = (message: LogMessage): boolean =>
@@ -146,7 +147,7 @@ describe('elenco delle regole', () => {
   it('solo `missing-title` scarta la mod, e il suo pattern ha il gruppo `mod`', () => {
     const discarding = RULES.filter((rule) => rule.discards === true);
     expect(discarding.map((rule) => rule.id)).toEqual(['missing-title']);
-    expect(discarding[0].pattern.source).toContain('(?<mod>');
+    expect(itemAt(discarding, 0).pattern.source).toContain('(?<mod>');
   });
 
   it('ha le 24 regole di 02-design.md §5.3 con il loro impatto (D-74)', () => {

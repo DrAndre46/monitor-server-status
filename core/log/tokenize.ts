@@ -108,8 +108,8 @@ export function tokenizeLog(text: string): TokenizedLog {
   for (const [index, raw] of splitLines(text).entries()) {
     const stamped = STAMPED.exec(raw);
     if (stamped) {
-      const body: string | undefined = stamped[2];
-      readStamped(state, index + 1, stamped[1], (body ?? '').trim());
+      const [, timestamp = '', body = ''] = stamped;
+      readStamped(state, index + 1, timestamp, body.trim());
     } else {
       readUnstamped(state, index + 1, raw);
     }
@@ -147,7 +147,7 @@ function readUnstamped(state: State, line: number, raw: string): void {
   current.endLine = line;
   // `=file.lua:N funzione` è una voce di stack solo dopo `LUA call stack:`; altrove è testo come un altro
   const entry = current.inStack ? STACK_ENTRY.exec(raw) : null;
-  if (entry) current.stack.push(entry[1].trim());
+  if (entry) current.stack.push((entry[1] ?? '').trim());
   else current.lines.push(raw);
 }
 
@@ -176,11 +176,11 @@ function parseHead(body: string): Head {
   const found = LEVEL.exec(body);
   // Il tag può seguire il livello (`Info: [ADS] testo`) o aprire la riga (`[ADS] testo`)
   const rest = found ? body.slice(found[0].length).trimStart() : body;
-  const tag = TAG.exec(rest)?.[1].trim() ?? null;
+  const tag = TAG.exec(rest)?.[1]?.trim() ?? null;
   if (!found) return { level: null, qualifier: null, tag };
-  const qualifier: string | undefined = found[2];
+  const [, level = '', qualifier] = found;
   return {
-    level: levelOf(found[1]),
+    level: levelOf(level),
     qualifier: qualifier === undefined ? null : qualifierKind(qualifier),
     tag,
   };
@@ -199,7 +199,7 @@ function qualifierKind(qualifier: string): LogQualifier {
 function matchEvent(body: string, timestamp: string, line: number): LogEvent | null {
   if (SAVED.test(body)) return { kind: 'saved', line, timestamp, player: null };
   for (const [pattern, kind] of PLAYER_EVENTS) {
-    const player: string | undefined = pattern.exec(body)?.[1];
+    const player = pattern.exec(body)?.[1];
     if (player !== undefined) return { kind, line, timestamp, player: player.trim() };
   }
   return null;

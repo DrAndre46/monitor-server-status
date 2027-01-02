@@ -207,13 +207,12 @@ describe('ModManageStore', () => {
       http.expectOne(INSTALLED_URL).flush(listOf(SIX));
       for (const mod of SIX) store.toggle(mod.file);
 
-      expect(store.selected()).toHaveLength(5);
-      expect(store.selected()).not.toContain(SIX[5].file);
+      const files = SIX.map((mod) => mod.file);
+      expect(store.selected()).toEqual(files.slice(0, 5));
 
-      store.toggle(SIX[0].file);
-      store.toggle(SIX[5].file);
-      expect(store.selected()).toHaveLength(5);
-      expect(store.selected()).toContain(SIX[5].file);
+      // Si toglie la prima e si sceglie la sesta
+      for (const file of [...files.slice(0, 1), ...files.slice(5)]) store.toggle(file);
+      expect(store.selected()).toEqual(files.slice(1));
     });
 
     it('una mod che l’elenco non ha non si sceglie', () => {
