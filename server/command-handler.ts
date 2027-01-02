@@ -44,7 +44,7 @@ const ALREADY_STOPPED = 'La partita risulta già ferma';
 
 /**
  * Dopo Ferma e Avvia si rilegge la pagina GIANTS: subito, come fa il browser dopo il `303`, e poi dopo queste
- * attese (in ms), finché non mostra lo stato voluto. Il tempo totale resta sotto il limite di 30 s del
+ * attese (in ms), finché non mostra lo stato voluto. Il tempo totale resta sotto il limite di 45 s del
  * browser (`COMMAND_TIMEOUT_MS`): le attese danno 9 s e nessuna lettura parte oltre `VERIFY_BUDGET_MS`.
  */
 const VERIFY_WAITS_MS: readonly number[] = [0, 2000, 3000, 4000];

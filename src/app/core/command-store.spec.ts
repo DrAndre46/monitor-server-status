@@ -356,7 +356,7 @@ describe('CommandStore', () => {
       });
     });
 
-    it('nessuna risposta in 30 s nella lettura: errore, senza dire che il comando potrebbe essere partito', () => {
+    it('nessuna risposta in 45 s nella lettura: errore, senza dire che il comando potrebbe essere partito', () => {
       store.ask('start');
       http.expectOne(SETTINGS_URL);
 
@@ -571,7 +571,7 @@ describe('CommandStore', () => {
       expect(dialog?.notSent).toBe(false);
     });
 
-    it('nessuna risposta in 30 s: il comando potrebbe essere partito', () => {
+    it('nessuna risposta in 45 s: il comando potrebbe essere partito', () => {
       store.ask('stop');
       store.confirm();
       http.expectOne(URLS.stop);
