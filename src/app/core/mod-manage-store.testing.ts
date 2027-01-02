@@ -1,12 +1,8 @@
 import { signal, type WritableSignal } from '@angular/core';
 import { vi, type Mock } from 'vitest';
 import type { InstalledMod } from '../../../shared/api-types';
-import {
-  ModManageStore,
-  type InstalledList,
-  type ManageDialogState,
-  type UploadDialogState,
-} from './mod-manage-store';
+import { ModManageStore, type InstalledList, type ManageDialogState } from './mod-manage-store';
+import type { UploadDialogState } from './mod-upload-flow';
 
 /**
  * ModManageStore finto per i test dei componenti: i signal si impostano a mano e i metodi sono spie, così

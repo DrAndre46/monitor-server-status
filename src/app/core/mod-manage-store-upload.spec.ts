@@ -6,12 +6,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { InstalledModsResponse, ModsActionResponse } from '../../../shared/api-types';
 import { MOD_UPLOAD_MAX_BYTES } from '../../../shared/commands';
 import { BLOB_UPLOADER, type BlobUploadRequest, type BlobUploader } from './blob-upload';
-import {
-  MOD_COOLDOWN_SEC,
-  ModManageStore,
-  UPLOAD_FORWARD_TIMEOUT_MS,
-  UPLOAD_TOKEN_TIMEOUT_MS,
-} from './mod-manage-store';
+import { MOD_COOLDOWN_SEC, ModManageStore } from './mod-manage-store';
+import { UPLOAD_FORWARD_TIMEOUT_MS, UPLOAD_TOKEN_TIMEOUT_MS } from './mod-upload-flow';
 import { installedMod } from './mod-manage-store.testing';
 
 const INSTALLED_URL = '/api/mods/installed';

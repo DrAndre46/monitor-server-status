@@ -12,7 +12,8 @@ import {
   viewChild,
 } from '@angular/core';
 import { MOD_UPLOAD_BUDGET_SEC } from '../../../shared/commands';
-import { ModManageStore, type UploadPhase } from '../core/mod-manage-store';
+import { ModManageStore } from '../core/mod-manage-store';
+import type { UploadPhase } from '../core/mod-upload-flow';
 import { nameProblemText, sizeProblemText } from '../core/mod-upload';
 import { formatSize } from '../shared/format';
 import { Icon, type IconName } from '../shared/icon';

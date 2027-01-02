@@ -1,6 +1,6 @@
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import { beforeEach, describe, expect, it } from 'vitest';
-import type { UploadDialogState } from '../core/mod-manage-store';
+import type { UploadDialogState } from '../core/mod-upload-flow';
 import {
   fakeModManageStore,
   provideFakeModManageStore,
