@@ -760,13 +760,26 @@ describe('POST /api/mods/upload-forward: richieste non valide e protezioni', () 
     expect(fetch).not.toHaveBeenCalled();
   });
 
-  it('con l’attesa di 60 s ancora aperta risponde 429 e non tocca nulla', async () => {
+  it('con l’attesa di 60 s ancora aperta risponde 429 senza contattare GIANTS, e cancella il Blob', async () => {
     const { fetch } = giantsThat();
     const cookie = cooldownCookie(SECRET, T0 - 10_000, MOD_COOLDOWN).split(';')[0] ?? '';
     const response = await forward({ pathname: PATHNAME }, { cookies: [cookie] });
-    await expectUntouched(response, 429, 'COOLDOWN');
-    expect((await readError(response)).retryAfterSec).toBe(50);
+    expect(response.status).toBe(429);
+    const error = await readError(response);
+    expect(error.error).toBe('COOLDOWN');
+    expect(error.retryAfterSec).toBe(50);
     expect(fetch).not.toHaveBeenCalled();
+    expect(mocks.head).not.toHaveBeenCalled();
+    expect(mocks.get).not.toHaveBeenCalled();
+    // Lo zip non serve più: per riprovare il browser lo ricarica con un altro percorso
+    expect(mocks.del).toHaveBeenCalledTimes(1);
+    expect(mocks.del).toHaveBeenCalledWith(PATHNAME, deleteOptions());
+  });
+
+  it('con l’attesa aperta un percorso non ammesso non fa cancellare nulla', async () => {
+    const cookie = cooldownCookie(SECRET, T0 - 10_000, MOD_COOLDOWN).split(';')[0] ?? '';
+    const response = await forward({ pathname: 'foto/gatto.png' }, { cookies: [cookie] });
+    await expectUntouched(response, 400, 'INVALID_REQUEST');
   });
 });
 

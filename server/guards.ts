@@ -77,7 +77,19 @@ export function guardCommand(
   if (!session.ok) return session;
   if (!hasSameOrigin(request)) return { ok: false, response: errorResponse('FORBIDDEN_ORIGIN') };
   if (!commandsEnabled(env)) return { ok: false, response: errorResponse('COMMANDS_DISABLED') };
-  if (scope === null) return { ok: true };
+  return scope === null ? { ok: true } : guardCooldown(request, config, now, scope);
+}
+
+/**
+ * La sola attesa di 60 s. Sta a parte per l'inoltro dello zip, che la controlla dopo aver letto quale file
+ * cancellare: il rifiuto con `429` non deve lasciare lo zip sul Blob (T-53).
+ */
+export function guardCooldown(
+  request: Request,
+  config: Config,
+  now: number,
+  scope: CooldownScope,
+): GuardResult {
   const cooldown = checkCooldown(request, config.sessionSecret, now, scope);
   if (!cooldown.allowed) {
     return {

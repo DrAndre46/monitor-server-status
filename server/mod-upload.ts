@@ -6,7 +6,7 @@
 // inoltra a GIANTS (`uploadMod`), perché GIANTS accetta lo zip solo come upload multipart: nessun indirizzo da
 // cui scaricarlo. Il Blob si cancella sempre a fine inoltro, anche con un errore (`ttlDays` 1 è la rete di
 // sicurezza se la funzione muore prima).
-// Inoltro: protezioni (`guards.ts`, con l'attesa di 60 s delle mod) → percorso del Blob → stato dal feed (solo a
+// Inoltro: protezioni (`guards.ts`) → percorso del Blob → attesa di 60 s delle mod → stato dal feed (solo a
 // partita ferma) → peso del Blob → login e pagina Mod, che deve confermare partita ferma e nome assente → primi
 // byte del file (`PK\x03\x04`) → invio entro 260 s dall'inizio → rilettura della pagina Mod finché il file
 // compare (D-117: il `303` di GIANTS arriva a qualunque `POST`, eseguito o no).
@@ -25,7 +25,7 @@ import {
 import { MOD_COOLDOWN, cooldownCookie } from './auth/cooldown';
 import { readState } from './command-handler';
 import { loadConfig, type Config } from './config';
-import { guardCommand } from './guards';
+import { guardCommand, guardCooldown } from './guards';
 import { errorResponse, internalErrorResponse, jsonResponse, redact } from './http';
 import { giantsErrorResponse, isGiantsError, readPage, type Stage } from './mod-common';
 import { uploadMod, type CommandReceipt } from './sources/giants-control';
@@ -144,7 +144,8 @@ const refused = (response: Response): Outcome => ({ response, cooldown: false })
 
 /**
  * `POST /api/mods/upload-forward` con corpo `{ pathname }`: inoltra a GIANTS lo zip già caricato sul Blob e
- * risponde con l'elenco riletto. Il Blob si cancella sempre, a qualunque esito.
+ * risponde con l'elenco riletto. Da quando si conosce il percorso, il Blob si cancella a qualunque esito, anche con
+ * l'attesa di 60 s ancora aperta. Chi non supera sessione, `Origin` e Production non fa cancellare nulla.
  */
 export async function handleUploadForward(request: Request): Promise<Response> {
   const startedAt = Date.now();
@@ -152,11 +153,13 @@ export async function handleUploadForward(request: Request): Promise<Response> {
   let upload: Upload | null = null;
   try {
     config = loadConfig();
-    const guard = guardCommand(request, config, process.env, startedAt, MOD_COOLDOWN);
+    const guard = guardCommand(request, config, process.env, startedAt, null);
     if (!guard.ok) return guard.response;
     if (config.blobReadWriteToken === undefined) return errorResponse('UPLOAD_NOT_CONFIGURED');
     upload = parseUpload(await readJsonObject(request));
     if (upload === null) return errorResponse('INVALID_REQUEST');
+    const wait = guardCooldown(request, config, startedAt, MOD_COOLDOWN);
+    if (!wait.ok) return wait.response;
     const { response, cooldown } = await forward(upload, config, startedAt);
     if (cooldown) {
       response.headers.append(
