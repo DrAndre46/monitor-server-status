@@ -403,6 +403,8 @@ describe('ModManageStore', () => {
       expect(store.list()?.savegame).toEqual(new Set(['FS25_House']));
       // Le mod lavorate escono dalle scelte, le altre restano
       expect(store.selected()).toEqual([HOUSE.file]);
+      // La pagina Mod sa che il suo «Elenco» è da rileggere
+      expect(store.changes()).toBe(1);
       http.expectNone(INSTALLED_URL);
     });
 
@@ -460,6 +462,8 @@ describe('ModManageStore', () => {
         notSent: false,
       });
       expect(store.cooldownSec()).toBe(MOD_COOLDOWN_SEC);
+      // L'azione può essere riuscita lo stesso: anche l'«Elenco» della pagina Mod è da rileggere
+      expect(store.changes()).toBe(1);
       http.expectOne(INSTALLED_URL).flush(listOf());
     });
 
@@ -473,6 +477,7 @@ describe('ModManageStore', () => {
 
       expect(store.dialog()?.notSent).toBe(true);
       expect(store.cooldownSec()).toBe(25);
+      expect(store.changes()).toBe(0);
       http.expectNone(INSTALLED_URL);
     });
 

@@ -6,6 +6,7 @@ import {
   DOCUMENT,
   DestroyRef,
   computed,
+  effect,
   inject,
   signal,
 } from '@angular/core';
@@ -61,7 +62,7 @@ function errorMessage(error: unknown): string {
  * Nella scheda «Elenco» il pulsante «Gestisci» sostituisce la tabella con la gestione delle mod, letta da GIANTS
  * (T-51, R-45): c'è solo sul sito di produzione e a partita ferma, altrimenti la tabella dice perché non c'è (4A).
  * Chiede `/api/mods` una volta all'apertura, solo con la scheda visibile, senza polling: le mod cambiano
- * solo al riavvio del server (D-77, R-04). Le liste leggono l'analisi dallo store e non fanno richieste (D-82).
+ * solo al riavvio del server (D-77, R-04) o da «Gestisci», e allora si rilegge all'uscita. Le liste leggono l'analisi dallo store e non fanno richieste (D-82).
  */
 @Component({
   selector: 'app-mods',
@@ -137,6 +138,8 @@ export class Mods {
   });
 
   private request: Subscription | undefined;
+  // `manage.changes()` all'ultima lettura: se ora è diverso, l'«Elenco» è precedente a un'azione di «Gestisci»
+  private changesAtLoad = this.manage.changes();
 
   constructor() {
     // Pagina aperta in una scheda nascosta: si aspetta che torni visibile (R-04)
@@ -152,12 +155,22 @@ export class Mods {
     });
     if (this.isVisible()) this.load();
     else this.document.addEventListener('visibilitychange', onVisibilityChange);
+
+    // Uscita da «Gestisci» dopo un'azione: l'«Elenco» si rilegge. Se una lettura è già in corso, si aspetta che finisca
+    effect(() => {
+      const outdated = this.manage.changes() !== this.changesAtLoad;
+      if (!outdated || this.manage.managing() || this.loading()) return;
+      // «—» finché arriva la lista nuova: quella vecchia direbbe attiva una mod appena disattivata (P-09)
+      this.mods.set(null);
+      this.load();
+    });
   }
 
-  /** Prima lettura e «Riprova». L'errore precedente resta finché una lettura non riesce. */
+  /** Prima lettura, «Riprova» e uscita da «Gestisci» dopo un'azione. L'errore precedente resta finché una lettura non riesce. */
   protected load(): void {
     if (this.loading()) return;
     this.loading.set(true);
+    this.changesAtLoad = this.manage.changes();
     this.request = this.http
       .get<ModsResponse>(MODS_URL)
       .pipe(timeout(MODS_TIMEOUT_MS))

@@ -216,6 +216,7 @@ export class ModManageStore {
   private readonly pending = signal(false);
   private readonly failure = signal<string | null>(null);
   private readonly chosen = signal<readonly string[]>([]);
+  private readonly changeCount = signal(0);
   private readonly dialogState = signal<ManageDialogState | null>(null);
   private readonly uploadState = signal<UploadDialogState | null>(null);
   // Fine dell'attesa, in millisecondi; l'orologio è un signal così il template scende da solo ogni secondo
@@ -239,6 +240,11 @@ export class ModManageStore {
   readonly loading = this.pending.asReadonly();
   /** Errore dell'ultima lettura, in italiano; resta finché una lettura non riesce. */
   readonly error = this.failure.asReadonly();
+  /**
+   * Quante volte un'azione ha cambiato, o può aver cambiato, le mod attive: la pagina Mod lo guarda per sapere se
+   * rileggere l'«Elenco» uscendo da «Gestisci». Uno zip caricato non conta: la mod nuova resta non attiva (D-129).
+   */
+  readonly changes = this.changeCount.asReadonly();
   /** I file scelti con la casella, nell'ordine in cui sono stati scelti. */
   readonly selected = this.chosen.asReadonly();
   /** Il dialogo aperto; null = chiuso. */
@@ -578,6 +584,7 @@ export class ModManageStore {
       checkedAt: response.checkedAt,
     });
     this.failure.set(null);
+    this.changeCount.update((count) => count + 1);
     const done = new Set(dialog.mods.map((mod) => mod.file));
     this.chosen.set(this.chosen().filter((file) => !done.has(file)));
     this.dropVanished();
@@ -604,7 +611,10 @@ export class ModManageStore {
       notSent: api !== null && NOT_SENT.has(api.code),
     });
     // L'elenco che si ha davanti può non essere più quello vero: lo si rilegge subito, in silenzio
-    if (api === null || !NO_RELOAD.has(api.code)) this.load();
+    if (api === null || !NO_RELOAD.has(api.code)) {
+      this.changeCount.update((count) => count + 1);
+      this.load();
+    }
   }
 
   // Le mod scelte che l'elenco nuovo non ha più (eliminate, o tolte da un'altra parte) non restano scelte

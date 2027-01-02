@@ -27,6 +27,7 @@ export interface FakeModManageStore {
   readonly uploading: WritableSignal<boolean>;
   readonly sendingSec: WritableSignal<number>;
   readonly cooldownSec: WritableSignal<number>;
+  readonly changes: WritableSignal<number>;
   readonly open: Mock;
   readonly close: Mock;
   readonly load: Mock;
@@ -56,6 +57,7 @@ export function fakeModManageStore(): FakeModManageStore {
     uploading: signal(false),
     sendingSec: signal(0),
     cooldownSec: signal(0),
+    changes: signal(0),
     open: vi.fn(),
     close: vi.fn(),
     load: vi.fn(),

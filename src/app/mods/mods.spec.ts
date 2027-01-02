@@ -479,6 +479,55 @@ describe('Mods', () => {
       expect(root(fixture).querySelector('app-mod-table')).not.toBeNull();
     });
 
+    it('«Fine» dopo un’azione rilegge l’elenco, e intanto non mostra quello vecchio', async () => {
+      status.set(serverStatus('FERMA'));
+      const fixture = await open();
+      manage.managing.set(true);
+      manage.changes.set(1);
+      await fixture.whenStable();
+      // Con la gestione aperta l'«Elenco» non si vede: si legge una volta sola, all'uscita
+      http.expectNone(MODS_URL);
+
+      manage.managing.set(false);
+      await fixture.whenStable();
+      expect(root(fixture).querySelector('app-mod-table')?.textContent).not.toContain('FS25_Prova');
+
+      http.expectOne(MODS_URL).flush({ ...MODS, active: [] });
+      await fixture.whenStable();
+      expect(root(fixture).querySelector('app-mod-table .summary')?.textContent).toContain(
+        'Nessuna mod nel feed',
+      );
+      http.expectNone(MODS_URL);
+    });
+
+    it('«Fine» senza azioni non fa richieste', async () => {
+      status.set(serverStatus('FERMA'));
+      const fixture = await open();
+      manage.managing.set(true);
+      await fixture.whenStable();
+      manage.managing.set(false);
+      await fixture.whenStable();
+
+      http.expectNone(MODS_URL);
+      expect(root(fixture).querySelector('tbody .name')?.textContent).toContain('FS25_Prova');
+    });
+
+    it('se la rilettura all’uscita fallisce c’è l’errore con «Riprova», senza altri tentativi', async () => {
+      status.set(serverStatus('FERMA'));
+      const fixture = await open();
+      manage.managing.set(true);
+      manage.changes.set(1);
+      manage.managing.set(false);
+      await fixture.whenStable();
+
+      http
+        .expectOne(MODS_URL)
+        .flush({ error: 'TIMEOUT', message: 'troppo tempo' }, { status: 504, statusText: 'x' });
+      await fixture.whenStable();
+      expect(alertText(fixture)).toContain('troppo tempo');
+      http.expectNone(MODS_URL);
+    });
+
     it('a partita in corso niente pulsante: c’è il motivo scritto (4A)', async () => {
       status.set(serverStatus('IN_GIOCO'));
       const fixture = await open();
