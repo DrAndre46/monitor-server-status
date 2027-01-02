@@ -15,7 +15,7 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { TimeoutError, timeout, type Subscription } from 'rxjs';
 import type { ModsResponse } from '../../../shared/api-types';
 import { AnalysisStore } from '../core/analysis-store';
-import { readApiMessage } from '../core/auth';
+import { readApiMessage } from '../core/api-error';
 import { ModManageStore } from '../core/mod-manage-store';
 import { StatusStore } from '../core/status-store';
 import { formatTime } from '../shared/format';

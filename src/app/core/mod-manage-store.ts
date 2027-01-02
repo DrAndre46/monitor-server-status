@@ -8,7 +8,7 @@ import type {
   ModsActionResponse,
 } from '../../../shared/api-types';
 import { MAX_MODS_PER_ACTION, modUploadPathname, type ModAction } from '../../../shared/commands';
-import { readApiMessage } from './auth';
+import { readApiError, readApiMessage } from './api-error';
 import { BLOB_UPLOADER } from './blob-upload';
 import { nameProblem, sizeProblem, type NameProblem, type SizeProblem } from './mod-upload';
 
@@ -153,22 +153,6 @@ const NO_RELOAD: ReadonlySet<string> = new Set<ApiError['error']>([
   'COOLDOWN',
   'UPLOAD_NOT_CONFIGURED',
 ]);
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null;
-}
-
-/** Codice e attesa dell'errore dell'API (`{ error, message, retryAfterSec }`), se la risposta ha quella forma. */
-function readApiError(error: unknown): { code: string; retryAfterSec: number | null } | null {
-  if (!(error instanceof HttpErrorResponse) || !isRecord(error.error)) return null;
-  const { error: code, retryAfterSec } = error.error;
-  if (typeof code !== 'string') return null;
-  return {
-    code,
-    retryAfterSec:
-      typeof retryAfterSec === 'number' && Number.isFinite(retryAfterSec) ? retryAfterSec : null,
-  };
-}
 
 function actionErrorMessage(error: unknown): string {
   if (error instanceof TimeoutError) return CLIENT_TIMEOUT_ERROR;

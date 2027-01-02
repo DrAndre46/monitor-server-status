@@ -1,8 +1,9 @@
-import { HttpClient, HttpErrorResponse } from '@angular/common/http';
+import { HttpClient } from '@angular/common/http';
 import { Injectable, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import type { LoginRequest, SessionResponse } from '../../../shared/api-types';
+import { readApiMessage } from './api-error';
 
 const LOGIN_URL = '/api/login';
 const LOGOUT_URL = '/api/logout';
@@ -12,16 +13,6 @@ const GENERIC_LOGIN_ERROR = 'Impossibile completare l’accesso. Riprova tra poc
 const NO_SESSION_ERROR = 'Accesso riuscito, ma la sessione non risulta attiva. Controlla i cookie.';
 
 export type LoginResult = { ok: true } | { ok: false; message: string };
-
-// Le API rispondono sempre con { error, message } e `message` è già in italiano e senza dati
-// sensibili (R-05): si mostra così com'è, scartando qualsiasi altra forma di errore.
-// Esportata perché la usa anche StatusStore (T-11).
-export function readApiMessage(error: unknown): string | null {
-  if (!(error instanceof HttpErrorResponse)) return null;
-  const body: unknown = error.error;
-  if (typeof body !== 'object' || body === null || !('message' in body)) return null;
-  return typeof body.message === 'string' && body.message !== '' ? body.message : null;
-}
 
 /** Sessione dell'utente: login, logout e verifica con il server (R-01, R-02, R-03). */
 @Injectable({ providedIn: 'root' })

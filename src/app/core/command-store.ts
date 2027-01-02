@@ -3,7 +3,7 @@ import { DestroyRef, Injectable, computed, inject, signal } from '@angular/core'
 import { TimeoutError, timeout, type Subscription } from 'rxjs';
 import type { ApiError, ServerState, StartSettings } from '../../../shared/api-types';
 import type { ServerCommand } from '../../../shared/commands';
-import { readApiMessage } from './auth';
+import { readApiError, readApiMessage } from './api-error';
 
 /** I tre comandi dal sito: Ferma e Riavvia (T-49), Avvia (T-50). */
 export type DialogCommand = ServerCommand;
@@ -88,22 +88,6 @@ const NO_WAIT: ReadonlySet<string> = new Set<ApiError['error']>([
   'STATE_CONFLICT',
   'FEED_UNAVAILABLE',
 ]);
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null;
-}
-
-/** Codice e attesa dell'errore dell'API (`{ error, message, retryAfterSec }`), se la risposta ha quella forma. */
-function readApiError(error: unknown): { code: string; retryAfterSec: number | null } | null {
-  if (!(error instanceof HttpErrorResponse) || !isRecord(error.error)) return null;
-  const { error: code, retryAfterSec } = error.error;
-  if (typeof code !== 'string') return null;
-  return {
-    code,
-    retryAfterSec:
-      typeof retryAfterSec === 'number' && Number.isFinite(retryAfterSec) ? retryAfterSec : null,
-  };
-}
 
 function errorMessage(error: unknown): string {
   if (error instanceof TimeoutError) return CLIENT_TIMEOUT_ERROR;

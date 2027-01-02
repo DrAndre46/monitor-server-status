@@ -2,7 +2,7 @@ import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { DOCUMENT, DestroyRef, Injectable, computed, inject, signal } from '@angular/core';
 import { TimeoutError, timeout, type Subscription } from 'rxjs';
 import type { StatusResponse } from '../../../shared/api-types';
-import { readApiMessage } from './auth';
+import { readApiMessage } from './api-error';
 
 const STATUS_URL = '/api/status';
 

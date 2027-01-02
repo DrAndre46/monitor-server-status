@@ -2,7 +2,7 @@ import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { DOCUMENT, DestroyRef, Injectable, computed, inject, signal } from '@angular/core';
 import { TimeoutError, timeout, type Subscription } from 'rxjs';
 import type { ApiError, LogAnalysis } from '../../../shared/api-types';
-import { readApiMessage } from './auth';
+import { readApiError, readApiMessage } from './api-error';
 
 const ANALYZE_URL = '/api/log/analyze';
 
@@ -58,19 +58,6 @@ function isLogAnalysis(value: unknown): value is LogAnalysis {
     // Un'analisi salvata prima di T-26 non ha questo campo: sparisce, come ogni dato di un'altra versione
     typeof value['savegameRead'] === 'boolean'
   );
-}
-
-/** Codice e attesa dell'errore dell'API (`{ error, message, retryAfterSec }`), se la risposta ha quella forma. */
-function readApiError(error: unknown): (Pick<ApiError, 'retryAfterSec'> & { code: string }) | null {
-  if (!(error instanceof HttpErrorResponse) || !isRecord(error.error)) return null;
-  const { error: code, retryAfterSec } = error.error;
-  if (typeof code !== 'string') return null;
-  return {
-    code,
-    ...(typeof retryAfterSec === 'number' && Number.isFinite(retryAfterSec)
-      ? { retryAfterSec }
-      : {}),
-  };
 }
 
 function errorMessage(error: unknown): string {
@@ -153,7 +140,7 @@ export class AnalysisStore {
     if (api?.code === 'COOLDOWN') {
       // Cooldown già in corso per questo browser (es. pagina ricaricata): si riparte dal tempo del server,
       // senza un errore, perché non è un guasto
-      if (api.retryAfterSec !== undefined) {
+      if (api.retryAfterSec !== null) {
         this.startCooldown(Date.now() + api.retryAfterSec * TICK_MS);
       }
       return;
