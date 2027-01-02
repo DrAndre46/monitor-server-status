@@ -5,6 +5,7 @@
 // messaggio o `cause` dell'errore di fetch, che possono contenere host, porta o l'URL intero.
 
 import type { Config } from '../config';
+import { discardBody, readLimited } from './read-body';
 
 /** Timeout dell'intera lettura, download compreso (§4.1). */
 export const FEED_TIMEOUT_MS = 5000;
@@ -148,7 +149,8 @@ async function fetchLimited(url: URL, maxBytes: number, deps: FeedDeps): Promise
     const response = await doFetch(url, { redirect: 'manual', signal: controller.signal });
     const responseMs = now() - start;
     await rejectUnlessOk(response);
-    return { bytes: await readLimited(response, maxBytes), responseMs };
+    const tooLarge = () => new FeedError('TOO_LARGE', { maxBytes });
+    return { bytes: await readLimited(response, maxBytes, tooLarge), responseMs };
   } catch (error) {
     throw toFeedError(error, controller.signal);
   } finally {
@@ -183,45 +185,6 @@ async function rejectUnlessOk(response: Response): Promise<void> {
   const isRedirect =
     response.type === 'opaqueredirect' || (response.status >= 300 && response.status < 400);
   throw new FeedError(isRedirect ? 'REDIRECT' : 'HTTP_STATUS', { status: response.status });
-}
-
-/** Legge il corpo un pezzo alla volta e si ferma appena supera il limite, senza scaricarlo tutto. */
-async function readLimited(response: Response, maxBytes: number): Promise<Uint8Array<ArrayBuffer>> {
-  if (Number(response.headers.get('Content-Length')) > maxBytes) {
-    await discardBody(response);
-    throw new FeedError('TOO_LARGE', { maxBytes });
-  }
-  if (response.body === null) return new Uint8Array(0);
-  const reader = response.body.getReader();
-  const chunks: Uint8Array[] = [];
-  let bytes = 0;
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) return joinChunks(chunks, bytes);
-    bytes += value.byteLength;
-    if (bytes > maxBytes) {
-      await reader.cancel().catch(() => undefined);
-      throw new FeedError('TOO_LARGE', { maxBytes });
-    }
-    chunks.push(value);
-  }
-}
-
-// Un solo blocco di byte: il testo del feed si decodifica tutto insieme, anche se un carattere
-// è diviso tra due pezzi
-function joinChunks(chunks: readonly Uint8Array[], length: number): Uint8Array<ArrayBuffer> {
-  const joined = new Uint8Array(length);
-  let offset = 0;
-  for (const chunk of chunks) {
-    joined.set(chunk, offset);
-    offset += chunk.byteLength;
-  }
-  return joined;
-}
-
-// Il corpo non letto va chiuso, altrimenti la connessione resta occupata fino al timeout
-async function discardBody(response: Response): Promise<void> {
-  await response.body?.cancel().catch(() => undefined);
 }
 
 function toFeedError(error: unknown, signal: AbortSignal): FeedError {

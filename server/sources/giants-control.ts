@@ -8,6 +8,7 @@
 // dell'errore di fetch, che possono contenerli (P-04). Questo modulo non scrive log.
 // Nessun tentativo automatico: se una richiesta fallisce, l'errore sale a chi chiama (D-112).
 
+import { isLoginPage } from '../../core/giants/login-page';
 import {
   NEW_GAME_FIELDS,
   START_FIELD_NAMES,
@@ -24,6 +25,7 @@ import {
   type GiantsSession,
   type OutgoingRequest,
 } from './giants-web';
+import { discardBody, readPrefix } from './read-body';
 
 // Codici di Node come ECONNREFUSED o UND_ERR_SOCKET: costanti, quindi sicuri da mostrare
 const SAFE_CODE = /^[A-Z][A-Z0-9_]{1,40}$/;
@@ -33,8 +35,6 @@ const SAFE_CODE = /^[A-Z][A-Z0-9_]{1,40}$/;
  * la pagina della partita pesa oltre 2 MB (elenco delle mod) e non serve leggerla tutta.
  */
 const LOGIN_SCAN_BYTES = 64 * 1024;
-// Come in parse-log-page.ts (V-11, D-80): la pagina di accesso reale si riconosce dal campo password
-const LOGIN_FORM = /<input\b[^>]*\b(?:type\s*=\s*["']?password\b|name\s*=\s*["']?password\b)/i;
 
 // --- Lista chiusa (§6.5, P-12) ----------------------------------------------------------------
 
@@ -675,7 +675,7 @@ async function checkResponse(
     await discardBody(response);
     throw new GiantsControlError('HTTP_STATUS', { command: name, status });
   }
-  if (LOGIN_FORM.test(await readPrefix(response, LOGIN_SCAN_BYTES))) {
+  if (isLoginPage(await readPrefix(response, LOGIN_SCAN_BYTES))) {
     throw new GiantsControlError('LOGIN_FAILED', { command: name });
   }
   return { status, redirectPath: null, xStatus: null };
@@ -711,33 +711,6 @@ function pointsElsewhere(location: string | null, url: URL): boolean {
   } catch {
     return true;
   }
-}
-
-/** Legge solo i primi `limit` byte e chiude la connessione: il resto della pagina non serve. */
-async function readPrefix(response: Response, limit: number): Promise<string> {
-  if (response.body === null) return '';
-  const reader = response.body.getReader();
-  const chunks: Uint8Array[] = [];
-  let bytes = 0;
-  while (bytes < limit) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    chunks.push(value);
-    bytes += value.byteLength;
-  }
-  await reader.cancel().catch(() => undefined);
-  const joined = new Uint8Array(bytes);
-  let offset = 0;
-  for (const chunk of chunks) {
-    joined.set(chunk, offset);
-    offset += chunk.byteLength;
-  }
-  return new TextDecoder('utf-8').decode(joined);
-}
-
-// Il corpo non letto va chiuso, altrimenti la connessione resta occupata fino al timeout
-async function discardBody(response: Response): Promise<void> {
-  await response.body?.cancel().catch(() => undefined);
 }
 
 function toControlError(

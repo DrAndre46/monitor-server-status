@@ -7,6 +7,7 @@
 
 import type { InstalledMod } from '../../shared/api-types';
 import { decodeEntities, plainText } from './html-text';
+import { isLoginPage } from './login-page';
 
 /**
  * Un pacchetto DLC come lo elenca la pagina Mod (`.dlc`): sempre presente, senza azioni (D-124). Il nome è quello
@@ -51,8 +52,6 @@ export class ModsPageParseError extends Error {
   }
 }
 
-// Come in giants-control.ts: il campo password distingue la pagina di accesso
-const LOGIN_FORM = /<input\b[^>]*\b(?:type\s*=\s*["']?password\b|name\s*=\s*["']?password\b)/i;
 const STATUS_INDICATOR = /<div class="status-indicator (online|offline)">/;
 const TABLE_START = '<h2>Mods</h2>';
 // Il primo form è quello delle mod installate; poi viene il catalogo di ModHub (`<h2 id="newMods">`)
@@ -69,7 +68,7 @@ const SAFE_FILE_NAME = /^[^\p{Cc}"<>/\\]{1,255}$/u;
 
 /** Legge la pagina Mod. Lancia `ModsPageParseError` se non è quella attesa. */
 export function parseModsPage(html: string): ModsPage {
-  if (LOGIN_FORM.test(html.slice(0, 64 * 1024))) {
+  if (isLoginPage(html.slice(0, 64 * 1024))) {
     throw new ModsPageParseError('LOGIN_PAGE', 'campo password nella pagina');
   }
   const status = STATUS_INDICATOR.exec(html);

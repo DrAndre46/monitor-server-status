@@ -2,6 +2,8 @@
 // Funzione pura, senza I/O. Gli errori non riportano mai testo della pagina: il log contiene i nomi dei giocatori (P-06).
 // Il formato reale della pagina non è ancora stato visto (V-2, V-11): ci si fida solo di ciò che 01-requisiti.md §0 descrive.
 
+import { isLoginPage } from '../giants/login-page';
+
 export interface ParsedLogPage {
   /** Nome del file mostrato, dallo script della pagina (`var logFile = "…"`). */
   logFile: string;
@@ -37,14 +39,12 @@ const LOG_DIV_OPEN = /<div\b[^>]*\bid\s*=\s*["']log_textarea["'][^>]*>/i;
 const DIV_CLOSE = /<\/div\s*>/i;
 const LOG_FILE = /\blogFile\s*=\s*(?:"([^"]*)"|'([^']*)')/;
 const LOG_ACTIVE = /\blogActive\s*=\s*(\d+)/;
-// Verificato in V-11 (D-80): la pagina di accesso reale si riconosce dal campo password
-const LOGIN_FORM = /<input\b[^>]*\b(?:type\s*=\s*["']?password\b|name\s*=\s*["']?password\b)/i;
 
 /** Legge la pagina dei log e ne ricava nome del file, stato di scrittura e testo. */
 export function parseLogPage(html: string): ParsedLogPage {
   const textarea = findLogTextarea(html);
   if (!textarea) {
-    if (LOGIN_FORM.test(html)) {
+    if (isLoginPage(html)) {
       throw new LogPageParseError('LOGIN_PAGE', 'è arrivata la pagina di accesso');
     }
     throw new LogPageParseError('MISSING_LOG_TEXTAREA', 'manca il contenitore del log');

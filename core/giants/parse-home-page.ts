@@ -6,6 +6,8 @@
 // `checkSavegame`): qui si fa lo stesso. Un campo che non è nella lista chiusa, o un valore fuori forma,
 // fa rifiutare tutto: meglio non avviare che avviare con impostazioni sbagliate (P-12, P-09).
 
+import { isLoginPage } from './login-page';
+
 /**
  * I campi del form di avvio che il sito conosce (§6.5). Verificati sulla pagina vera a partita ferma l'11/12
  * (V-14, D-116): oltre ai dieci dei campioni a partita in corso ci sono nome della partita e le due password,
@@ -129,8 +131,6 @@ const OPTION = new RegExp(
   'gi',
 );
 const ATTRIBUTE = /([^\s"'<>/=]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+)))?/g;
-// Come in giants-control.ts: il campo password distingue la pagina di accesso
-const LOGIN_FORM = /<input\b[^>]*\b(?:type\s*=\s*["']?password\b|name\s*=\s*["']?password\b)/i;
 
 const ENTITIES: Readonly<Record<string, string>> = {
   amp: '&',
@@ -275,7 +275,7 @@ export function parseHomePage(html: string): HomePage {
     if (running && buttons.has('start_server')) unexpected('Start e Stop nello stesso form');
     return running ? { kind: 'RUNNING' } : { kind: 'STOPPED', ...startForm(controls) };
   }
-  throw new HomePageParseError(LOGIN_FORM.test(html) ? 'LOGIN_PAGE' : 'NO_CONFIG_FORM');
+  throw new HomePageParseError(isLoginPage(html) ? 'LOGIN_PAGE' : 'NO_CONFIG_FORM');
 }
 
 const EXPECTED_KIND: Readonly<Record<StartFieldName, Control['kind']>> = {

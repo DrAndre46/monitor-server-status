@@ -19,6 +19,7 @@ import {
 } from '../../core/giants/parse-mods-page';
 import { LogPageParseError, parseLogPage, type ParsedLogPage } from '../../core/log/parse-log-page';
 import type { Config } from '../config';
+import { discardBody, readLimited, readPrefix } from './read-body';
 
 /** Timeout di ogni richiesta, download compreso (§6.4). */
 export const GIANTS_TIMEOUT_MS = 8000;
@@ -351,7 +352,7 @@ export async function logsPage(
       await discardBody(response);
       throw error;
     }
-    const html = new TextDecoder('utf-8').decode(await readLimited(response, 'logsPage'));
+    const html = await readPage(response, 'logsPage', GIANTS_MAX_BYTES);
     return readLogsPage(html);
   });
 }
@@ -414,8 +415,7 @@ export async function modsPage(
         await discardBody(response);
         throw error;
       }
-      const bytes = await readLimited(response, 'modsPage', GIANTS_MODS_MAX_BYTES);
-      return readModsPage(new TextDecoder('utf-8').decode(bytes));
+      return readModsPage(await readPage(response, 'modsPage', GIANTS_MODS_MAX_BYTES));
     },
   );
 }
@@ -526,64 +526,10 @@ function readModsPage(html: string): ModsPage {
   }
 }
 
-// --- Lettura limitata (copiata da feed.ts, D-76) ----------------------------------------------
-
-/** Legge i primi `limit` byte e chiude la connessione: il resto della pagina non serve. */
-async function readPrefix(response: Response, limit: number): Promise<string> {
-  if (response.body === null) return '';
-  const reader = response.body.getReader();
-  const chunks: Uint8Array[] = [];
-  let bytes = 0;
-  while (bytes < limit) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    bytes += value.byteLength;
-    chunks.push(value);
-  }
-  await reader.cancel().catch(() => undefined);
-  return new TextDecoder('utf-8').decode(joinChunks(chunks, bytes));
-}
-
-/** Legge il corpo un pezzo alla volta e si ferma appena supera il limite, senza scaricarlo tutto. */
-async function readLimited(
-  response: Response,
-  name: AllowedName,
-  limit: number = GIANTS_MAX_BYTES,
-): Promise<Uint8Array> {
-  if (Number(response.headers.get('Content-Length')) > limit) {
-    await discardBody(response);
-    throw new GiantsWebError('TOO_LARGE', { request: name });
-  }
-  if (response.body === null) return new Uint8Array(0);
-  const reader = response.body.getReader();
-  const chunks: Uint8Array[] = [];
-  let bytes = 0;
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) return joinChunks(chunks, bytes);
-    bytes += value.byteLength;
-    if (bytes > limit) {
-      await reader.cancel().catch(() => undefined);
-      throw new GiantsWebError('TOO_LARGE', { request: name });
-    }
-    chunks.push(value);
-  }
-}
-
-// Un solo blocco di byte: un carattere diviso tra due pezzi si decodifica intero
-function joinChunks(chunks: readonly Uint8Array[], length: number): Uint8Array {
-  const joined = new Uint8Array(length);
-  let offset = 0;
-  for (const chunk of chunks) {
-    joined.set(chunk, offset);
-    offset += chunk.byteLength;
-  }
-  return joined;
-}
-
-// Il corpo non letto va chiuso, altrimenti la connessione resta occupata fino al timeout
-async function discardBody(response: Response): Promise<void> {
-  await response.body?.cancel().catch(() => undefined);
+/** Tutta la pagina come testo, al massimo `maxBytes`: oltre è `TOO_LARGE`. */
+async function readPage(response: Response, name: AllowedName, maxBytes: number): Promise<string> {
+  const tooLarge = () => new GiantsWebError('TOO_LARGE', { request: name });
+  return new TextDecoder('utf-8').decode(await readLimited(response, maxBytes, tooLarge));
 }
 
 function toGiantsError(error: unknown, signal: AbortSignal, name: AllowedName): GiantsWebError {
