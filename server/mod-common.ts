@@ -5,15 +5,24 @@ import type { ModsPage } from '../core/giants/parse-mods-page';
 import type { Config } from './config';
 import { errorResponse, internalErrorResponse, redact } from './http';
 import { GiantsControlError } from './sources/giants-control';
-import { GiantsWebError, modsPage, type GiantsSession } from './sources/giants-web';
+import {
+  GIANTS_MODS_TIMEOUT_MS,
+  GiantsWebError,
+  modsPage,
+  type GiantsSession,
+} from './sources/giants-web';
 
 /** A che punto è l'operazione quando succede un errore: `read` = si legge soltanto; `before` = nulla è partito; `sent` = inviata. */
 export type Stage = 'read' | 'before' | 'sent';
 
-/** La pagina Mod adesso; `null` se non si riesce a leggerla. */
-export async function readPage(config: Config, session: GiantsSession): Promise<ModsPage | null> {
+/** La pagina Mod adesso; `null` se non si riesce a leggerla, o non entro `timeoutMs` se chi chiama ha meno tempo. */
+export async function readPage(
+  config: Config,
+  session: GiantsSession,
+  timeoutMs: number = GIANTS_MODS_TIMEOUT_MS,
+): Promise<ModsPage | null> {
   try {
-    return await modsPage(config, session);
+    return await modsPage(config, session, { timeoutMs });
   } catch (error) {
     if (error instanceof GiantsWebError) return null;
     throw error;

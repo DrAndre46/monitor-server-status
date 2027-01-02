@@ -162,6 +162,17 @@ interface Seen {
   cookie: string | null;
 }
 
+/** Come il fetch vero: se il limite di tempo scatta prima della risposta, la richiesta si interrompe. */
+function untilAborted(
+  reply: Response | Promise<Response>,
+  signal: AbortSignal | null | undefined,
+): Promise<Response> {
+  return new Promise((resolve, reject) => {
+    signal?.addEventListener('abort', () => reject(new Error('richiesta interrotta')));
+    Promise.resolve(reply).then(resolve, reject);
+  });
+}
+
 /** fetch finto: smista per percorso e ricorda cosa ha ricevuto. Non ha nessun POST: l'upload non passa da qui. */
 function giantsThat(replies: Giants = {}) {
   const requests: Seen[] = [];
@@ -177,7 +188,7 @@ function giantsThat(replies: Giants = {}) {
     }
     if (url.pathname === '/mods.html' && method === 'GET') {
       const page = pages[Math.min(pageReads++, pages.length - 1)] ?? '';
-      return typeof page === 'function' ? page() : new Response(page);
+      return typeof page === 'function' ? untilAborted(page(), init?.signal) : new Response(page);
     }
     return new Response('non trovato', { status: 404 });
   });
@@ -288,6 +299,12 @@ function setBlob(data: Buffer | null, chunkSize = 100): void {
   });
   mocks.del.mockResolvedValue(undefined);
 }
+
+/** Le opzioni attese di `del`: il token e un limite di tempo, perché la libreria riprova da sola. */
+const deleteOptions = (): unknown => ({
+  token: BLOB_TOKEN,
+  abortSignal: expect.any(AbortSignal) as unknown,
+});
 
 // --- Verifiche comuni ---------------------------------------------------------------------------
 
@@ -493,7 +510,7 @@ describe('POST /api/mods/upload-forward: il caso riuscito', () => {
       'GET /mods.html',
     ]);
     expect(pageReads()).toHaveLength(2);
-    expect(mocks.del).toHaveBeenCalledWith(PATHNAME, { token: BLOB_TOKEN });
+    expect(mocks.del).toHaveBeenCalledWith(PATHNAME, deleteOptions());
     expect(mocks.del).toHaveBeenCalledTimes(1);
     // Dopo il contatto con GIANTS parte l'attesa di 60 s
     expect(modCooldownOf(response)).toContain(`Path=${MOD_COOLDOWN.path}`);
@@ -610,7 +627,7 @@ describe('POST /api/mods/upload-forward: i rifiuti prima di inviare', () => {
       await expectNothingSent(response, 409, 'STATE_CONFLICT');
       expect((await readError(response)).message).toContain('è già sul server');
       expect(mocks.get).not.toHaveBeenCalled();
-      expect(mocks.del).toHaveBeenCalledWith(pathname, { token: BLOB_TOKEN });
+      expect(mocks.del).toHaveBeenCalledWith(pathname, deleteOptions());
     },
   );
 
@@ -875,6 +892,48 @@ describe('POST /api/mods/upload-forward: il tempo', () => {
     expect(mocks.del).toHaveBeenCalledTimes(1);
     // GIANTS è stato contattato: l'attesa parte
     expect(modCooldownOf(response)).toBeDefined();
+  });
+});
+
+describe('POST /api/mods/upload-forward: la verifica resta nei 300 s della funzione', () => {
+  /** L'invio finisce a `sentMs` dall'inizio e da lì ogni lettura della pagina Mod dura `pageMs`; il file non compare. */
+  async function forwardWithSlowGiants(sentMs: number, pageMs: number) {
+    useFakeTimers();
+    const slowPage: Reply = () =>
+      new Promise((resolve) => {
+        setTimeout(() => resolve(new Response(MODS_PAGE)), pageMs);
+      });
+    const { pageReads } = giantsThat({ pages: [MODS_PAGE, slowPage] });
+    mocks.formUpload.mockImplementation(async (url, init) => {
+      const response = await upload303(url, init);
+      vi.setSystemTime(T0 + sentMs);
+      return response;
+    });
+    let deletedMs = 0;
+    mocks.del.mockImplementation(() => {
+      deletedMs = Date.now() - T0;
+      return Promise.resolve();
+    });
+    const response = await afterWaiting(forward());
+    return { response, deletedMs, reads: pageReads().length - 1 };
+  }
+
+  it.each([
+    ['pagine da 10 s', 255_000, 10_000],
+    ['pagine da 10 s e tutti i 260 s dell’invio usati', 260_000, 10_000],
+    ['pagine che arrivano appena prima del loro limite', 259_000, 24_000],
+  ])('%s: risponde e cancella il Blob entro 290 s', async (_case, sentMs, pageMs) => {
+    const { response, deletedMs, reads } = await forwardWithSlowGiants(sentMs, pageMs);
+    expect(reads).toBeGreaterThanOrEqual(1);
+    expect(deletedMs).toBeGreaterThan(sentMs);
+    expect(deletedMs).toBeLessThanOrEqual(290_000);
+    expect(response.status).toBe(502);
+    expect((await readError(response)).message).toContain('non compare tra le mod');
+  });
+
+  it('con un invio breve fa tutte e quattro le letture anche se sono lente', async () => {
+    const { reads } = await forwardWithSlowGiants(60_000, 10_000);
+    expect(reads).toBe(4);
   });
 });
 

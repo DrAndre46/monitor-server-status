@@ -29,7 +29,7 @@ import { guardCommand } from './guards';
 import { errorResponse, internalErrorResponse, jsonResponse, redact } from './http';
 import { giantsErrorResponse, isGiantsError, readPage, type Stage } from './mod-common';
 import { uploadMod, type CommandReceipt } from './sources/giants-control';
-import { login, modsPage, type GiantsSession } from './sources/giants-web';
+import { GIANTS_MODS_TIMEOUT_MS, login, modsPage, type GiantsSession } from './sources/giants-web';
 
 /** Il corpo di una richiesta è piccolo (un evento del Blob o un percorso): sopra questa lunghezza non è valido. */
 const MAX_BODY_CHARS = 2048;
@@ -48,6 +48,15 @@ export const UPLOAD_BUDGET_MS = MOD_UPLOAD_BUDGET_SEC * 1000;
 const MIN_SEND_MS = 60_000;
 /** Dopo l'invio si rilegge la pagina Mod: subito e dopo queste attese (in ms), finché il file compare. */
 const VERIFY_WAITS_MS: readonly number[] = [0, 3000, 5000, 10_000];
+/**
+ * La verifica finisce entro 290 s dall'inizio della richiesta, qualunque sia la lentezza di GIANTS: a 300 s Vercel
+ * chiude la funzione, e senza questo limite non partirebbero né la risposta né la cancellazione del Blob.
+ */
+const VERIFY_DEADLINE_MS = 290_000;
+/** Con meno tempo di questo una lettura della pagina Mod (circa 5 MB) non comincia nemmeno. */
+const MIN_READ_MS = 2000;
+/** La libreria del Blob riprova da sola anche a lungo: la cancellazione non deve superare i 300 s della funzione. */
+const DELETE_TIMEOUT_MS = 8000;
 
 const ZIP_START = [0x50, 0x4b, 0x03, 0x04] as const;
 
@@ -254,7 +263,8 @@ async function checkAndSend(
   const timeoutMs = startedAt + UPLOAD_BUDGET_MS - sentAt;
   const receipt = await uploadMod(config, session, file, { timeoutMs });
   logReceipt(receipt, size, Date.now() - sentAt);
-  return { response: await verified(upload.fileName, config, session), cooldown: true };
+  const deadline = startedAt + VERIFY_DEADLINE_MS;
+  return { response: await verified(upload.fileName, config, session, deadline), cooldown: true };
 }
 
 const TOO_SLOW =
@@ -371,7 +381,10 @@ function blobFailure(error: unknown, config: Config): Response {
 /** Cancella il Blob: se non riesce lo dice nel log, e `ttlDays` lo toglie comunque entro un giorno. */
 async function removeBlob(pathname: string, config: Config): Promise<void> {
   try {
-    await del(pathname, { token: config.blobReadWriteToken });
+    await del(pathname, {
+      token: config.blobReadWriteToken,
+      abortSignal: AbortSignal.timeout(DELETE_TIMEOUT_MS),
+    });
   } catch (error) {
     const reason = error instanceof Error ? error.message : 'errore del Blob';
     console.error(redact(`Zip dal sito: Blob non cancellato (scade da solo): ${reason}`, config));
@@ -382,17 +395,21 @@ async function removeBlob(pathname: string, config: Config): Promise<void> {
 
 /**
  * Rilegge la pagina Mod finché il file compare: 200 con l'elenco riletto se c'è, altrimenti `COMMAND_FAILED`.
- * Un errore di lettura vale «non ancora». Il `303` di GIANTS non dice nulla (D-117).
+ * Un errore di lettura vale «non ancora». Il `303` di GIANTS non dice nulla (D-117). Oltre `deadline` (ora in
+ * millisecondi) non si aspetta e non si legge più: l'ultima lettura ha solo il tempo che resta.
  */
 async function verified(
   fileName: string,
   config: Config,
   session: GiantsSession,
+  deadline: number,
 ): Promise<Response> {
   let last: ModsPage | null = null;
   for (const wait of VERIFY_WAITS_MS) {
+    if (deadline - Date.now() - wait < MIN_READ_MS) break;
     if (wait > 0) await new Promise((resolve) => setTimeout(resolve, wait));
-    const page = await readPage(config, session);
+    const readMs = Math.min(GIANTS_MODS_TIMEOUT_MS, deadline - Date.now());
+    const page = await readPage(config, session, readMs);
     if (page === null) continue;
     last = page;
     if (page.mods.some((mod) => mod.file === fileName)) {
